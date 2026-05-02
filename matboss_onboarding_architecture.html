@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: transparent; }
+
+.container {
+  display: grid;
+  grid-template-columns: 200px 1fr 1fr 1fr;
+  gap: 20px;
+  padding: 20px;
+  max-width: 100%;
+}
+
+.stage-list {
+  position: sticky;
+  top: 0;
+  height: fit-content;
+  border: 0.5px solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-lg);
+  padding: 12px;
+  background: var(--color-background-secondary);
+}
+
+.stage-item {
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  transition: all 0.2s;
+  border: 0.5px solid transparent;
+  color: var(--color-text-secondary);
+}
+
+.stage-item:hover {
+  background: var(--color-background-primary);
+  border: 0.5px solid var(--color-border-secondary);
+}
+
+.stage-item.active {
+  background: var(--color-background-primary);
+  border: 0.5px solid var(--color-border-info);
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.column-header {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+}
+
+.flow-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stage-content {
+  display: none;
+}
+
+.stage-content.active {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  border: 0.5px solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-md);
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.card.frontend {
+  background: rgba(56, 138, 221, 0.05);
+  border-color: rgba(56, 138, 221, 0.2);
+}
+
+.card.backend {
+  background: rgba(153, 76, 0, 0.05);
+  border-color: rgba(153, 76, 0, 0.2);
+}
+
+.card.database {
+  background: rgba(24, 95, 165, 0.05);
+  border-color: rgba(24, 95, 165, 0.2);
+}
+
+.card-title {
+  font-weight: 500;
+  color: var(--color-text-primary);
+  margin-bottom: 6px;
+}
+
+.card-desc {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.connection-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-border-tertiary), transparent);
+  margin: 8px 0;
+}
+
+.data-flow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  padding: 4px 0;
+}
+
+.flow-arrow {
+  color: var(--color-text-tertiary);
+}
+
+.metric-badge {
+  display: inline-block;
+  background: var(--color-background-info);
+  color: var(--color-text-info);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  margin-top: 6px;
+}
+
+.integration-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-background-secondary);
+  border: 0.5px solid var(--color-border-secondary);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  margin-top: 6px;
+}
+
+.legend {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 20px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--color-border-tertiary);
+  font-size: 12px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-color {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 0.5px solid var(--color-border-tertiary);
+}
+
+.legend-color.frontend {
+  background: rgba(56, 138, 221, 0.15);
+}
+
+.legend-color.backend {
+  background: rgba(153, 76, 0, 0.15);
+}
+
+.legend-color.database {
+  background: rgba(24, 95, 165, 0.15);
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Stage List -->
+  <div class="stage-list">
+    <div style="font-size: 11px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 12px; text-transform: uppercase;">Onboarding stages</div>
+    <div class="stage-item active" onclick="switchStage(0)">1. Landing & Signup</div>
+    <div class="stage-item" onclick="switchStage(1)">2. Email Verify</div>
+    <div class="stage-item" onclick="switchStage(2)">3. Account Setup</div>
+    <div class="stage-item" onclick="switchStage(3)">4. School Profile</div>
+    <div class="stage-item" onclick="switchStage(4)">5. Integration</div>
+    <div class="stage-item" onclick="switchStage(5)">6. Automation</div>
+    <div class="stage-item" onclick="switchStage(6)">7. Trial Config</div>
+    <div class="stage-item" onclick="switchStage(7)">8. Dashboard</div>
+    <div class="stage-item" onclick="switchStage(8)">9. Success</div>
+  </div>
+
+  <!-- Frontend Column -->
+  <div class="flow-column">
+    <div class="column-header">🖥️ Frontend</div>
+
+    <!-- Stage 1 -->
+    <div class="stage-content active" id="stage-0">
+      <div class="card frontend">
+        <div class="card-title">Landing Page</div>
+        <div class="card-desc">Hero section · Value prop · CTA button</div>
+      </div>
+      <div class="card frontend">
+        <div class="card-title">Signup Form</div>
+        <div class="card-desc">Email · Password · Owner name</div>
+        <span class="metric-badge">Client-side validation</span>
+      </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="stage-content" id="stage-1">
+      <div class="card frontend">
+        <div class="card-title">Email Verification UI</div>
+        <div class="card-desc">Enter OTP · Resend option · Timer</div>
+        <span class="metric-badge">30-min expiry</span>
+      </div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="stage-content" id="stage-2">
+      <div class="card frontend">
+        <div class="card-title">Account Setup</div>
+        <div class="card-desc">Subscription tier selection · Billing details · Terms</div>
+      </div>
+    </div>
+
+    <!-- Stage 4 -->
+    <div class="stage-content" id="stage-3">
+      <div class="card frontend">
+        <div class="card-title">School Profile Form</div>
+        <div class="card-desc">Dojo name · Location · Phone · Classes offered</div>
+        <span class="metric-badge">Auto-save</span>
+      </div>
+    </div>
+
+    <!-- Stage 5 -->
+    <div class="stage-content" id="stage-4">
+      <div class="card frontend">
+        <div class="card-title">Integration Connector</div>
+        <div class="card-desc">OAuth flow · API key entry · Connection test</div>
+        <span class="integration-badge">✓ Zen Planner</span>
+        <span class="integration-badge">✓ Mindbody</span>
+      </div>
+    </div>
+
+    <!-- Stage 6 -->
+    <div class="stage-content" id="stage-5">
+      <div class="card frontend">
+        <div class="card-title">Workflow Builder</div>
+        <div class="card-desc">No-show reminders · Trial follow-ups · Upsell sequences</div>
+        <span class="metric-badge">Drag-and-drop</span>
+      </div>
+    </div>
+
+    <!-- Stage 7 -->
+    <div class="stage-content" id="stage-6">
+      <div class="card frontend">
+        <div class="card-title">Trial Config</div>
+        <div class="card-desc">Trial duration · Auto-follow-up timing · Enrollment thresholds</div>
+      </div>
+    </div>
+
+    <!-- Stage 8 -->
+    <div class="stage-content" id="stage-7">
+      <div class="card frontend">
+        <div class="card-title">Dashboard Walkthrough</div>
+        <div class="card-desc">Metrics overview · Active automations · Recent conversions</div>
+        <span class="metric-badge">Interactive tooltips</span>
+      </div>
+    </div>
+
+    <!-- Stage 9 -->
+    <div class="stage-content" id="stage-8">
+      <div class="card frontend">
+        <div class="card-title">Onboarding Complete</div>
+        <div class="card-desc">Success page · Next steps · Support resources</div>
+        <span class="metric-badge">Account active</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backend Column -->
+  <div class="flow-column">
+    <div class="column-header">⚙️ Backend Services</div>
+
+    <!-- Stage 1 -->
+    <div class="stage-content active" id="backend-0">
+      <div class="card backend">
+        <div class="card-title">Auth Service</div>
+        <div class="card-desc">Validates credentials · Generates JWT · Session mgmt</div>
+      </div>
+      <div class="connection-line"></div>
+      <div class="card backend">
+        <div class="card-title">User Creation API</div>
+        <div class="card-desc">POST /users · Hashes password · Rate limited</div>
+      </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="stage-content" id="backend-1">
+      <div class="card backend">
+        <div class="card-title">OTP Service</div>
+        <div class="card-desc">Generates 6-digit code · Sets 30-min expiry · Logs attempt</div>
+      </div>
+      <div class="connection-line"></div>
+      <div class="card backend">
+        <div class="card-title">Email Queue</div>
+        <div class="card-desc">Sends OTP email · Webhook confirmation · Retry logic</div>
+      </div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="stage-content" id="backend-2">
+      <div class="card backend">
+        <div class="card-title">Billing Service</div>
+        <div class="card-desc">Stripe integration · Subscription creation · Invoice gen</div>
+      </div>
+    </div>
+
+    <!-- Stage 4 -->
+    <div class="stage-content" id="backend-3">
+      <div class="card backend">
+        <div class="card-title">School Profile Service</div>
+        <div class="card-desc">Stores dojo details · Validates location · Geo-indexing</div>
+      </div>
+    </div>
+
+    <!-- Stage 5 -->
+    <div class="stage-content" id="backend-4">
+      <div class="card backend">
+        <div class="card-title">Integration Orchestrator</div>
+        <div class="card-desc">Handles OAuth · Stores API keys (encrypted) · Syncs data</div>
+        <span class="metric-badge">12+ integrations</span>
+      </div>
+      <div class="connection-line"></div>
+      <div class="card backend">
+        <div class="card-title">API Connector</div>
+        <div class="card-desc">Pulls trial data · Maps fields · Error handling</div>
+      </div>
+    </div>
+
+    <!-- Stage 6 -->
+    <div class="stage-content" id="backend-5">
+      <div class="card backend">
+        <div class="card-title">Workflow Engine</div>
+        <div class="card-desc">Parses automation config · Sets triggers · Manages state</div>
+      </div>
+      <div class="connection-line"></div>
+      <div class="card backend">
+        <div class="card-title">Schedule Service</div>
+        <div class="card-desc">Creates cron jobs · Tracks execution · Logs outcomes</div>
+      </div>
+    </div>
+
+    <!-- Stage 7 -->
+    <div class="stage-content" id="backend-6">
+      <div class="card backend">
+        <div class="card-title">Trial Config Service</div>
+        <div class="card-desc">Stores trial rules · Calculates triggers · Activates automation</div>
+      </div>
+    </div>
+
+    <!-- Stage 8 -->
+    <div class="stage-content" id="backend-7">
+      <div class="card backend">
+        <div class="card-title">Analytics Aggregator</div>
+        <div class="card-desc">Fetches user metrics · Formats dashboard data · Caches results</div>
+      </div>
+    </div>
+
+    <!-- Stage 9 -->
+    <div class="stage-content" id="backend-8">
+      <div class="card backend">
+        <div class="card-title">Onboarding Webhook</div>
+        <div class="card-desc">Marks account "active" · Sends confirmation · Logs event</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Database Column -->
+  <div class="flow-column">
+    <div class="column-header">🗄️ Database Operations</div>
+
+    <!-- Stage 1 -->
+    <div class="stage-content active" id="db-0">
+      <div class="card database">
+        <div class="card-title">users table</div>
+        <div class="card-desc">INSERT: user_id, email, password_hash, created_at</div>
+      </div>
+      <div class="data-flow">
+        <span class="flow-arrow">→</span>
+        <span>Write: 1 row</span>
+      </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="stage-content" id="db-1">
+      <div class="card database">
+        <div class="card-title">otp_tokens table</div>
+        <div class="card-desc">INSERT: token, user_id, expires_at, attempts</div>
+      </div>
+      <div class="data-flow">
+        <span class="flow-arrow">→</span>
+        <span>Write: 1 row</span>
+      </div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="stage-content" id="db-2">
+      <div class="card database">
+        <div class="card-title">subscriptions table</div>
+        <div class="card-desc">INSERT: user_id, tier, stripe_id, status, billing_cycle</div>
+      </div>
+      <div class="card database">
+        <div class="card-title">users table</div>
+        <div class="card-desc">UPDATE: subscription_id, verified_at</div>
+      </div>
+    </div>
+
+    <!-- Stage 4 -->
+    <div class="stage-content" id="db-3">
+      <div class="card database">
+        <div class="card-title">schools table</div>
+        <div class="card-desc">INSERT: user_id, name, location, phone, classes, created_at</div>
+      </div>
+      <div class="data-flow">
+        <span class="flow-arrow">→</span>
+        <span>Write: 1 row</span>
+      </div>
+    </div>
+
+    <!-- Stage 5 -->
+    <div class="stage-content" id="db-4">
+      <div class="card database">
+        <div class="card-title">integrations table</div>
+        <div class="card-desc">INSERT: school_id, provider, api_key (encrypted), status, synced_at</div>
+      </div>
+      <div class="card database">
+        <div class="card-title">sync_logs table</div>
+        <div class="card-desc">INSERT: integration_id, records_synced, last_sync, errors</div>
+      </div>
+    </div>
+
+    <!-- Stage 6 -->
+    <div class="stage-content" id="db-5">
+      <div class="card database">
+        <div class="card-title">workflows table</div>
+        <div class="card-desc">INSERT: school_id, name, type, config_json, status</div>
+      </div>
+      <div class="card database">
+        <div class="card-title">workflow_steps table</div>
+        <div class="card-desc">INSERT: workflow_id, step_order, action, timing, conditions</div>
+      </div>
+    </div>
+
+    <!-- Stage 7 -->
+    <div class="stage-content" id="db-6">
+      <div class="card database">
+        <div class="card-title">trial_config table</div>
+        <div class="card-desc">INSERT: school_id, duration_days, follow_up_hours, threshold_amt</div>
+      </div>
+    </div>
+
+    <!-- Stage 8 -->
+    <div class="stage-content" id="db-7">
+      <div class="card database">
+        <div class="card-title">metrics view</div>
+        <div class="card-desc">SELECT: show_rate, convert_rate, revenue_recovered, automations_active</div>
+      </div>
+    </div>
+
+    <!-- Stage 9 -->
+    <div class="stage-content" id="db-8">
+      <div class="card database">
+        <div class="card-title">audit_log table</div>
+        <div class="card-desc">INSERT: user_id, action, timestamp, status = "ONBOARDING_COMPLETE"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-color frontend"></div>
+      <span>Frontend (User interaction)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color backend"></div>
+      <span>Backend (Business logic)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color database"></div>
+      <span>Database (Persistence)</span>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchStage(stageNum) {
+  // Update stage list
+  document.querySelectorAll('.stage-item').forEach((item, idx) => {
+    item.classList.toggle('active', idx === stageNum);
+  });
+
+  // Update frontend
+  document.querySelectorAll('#stage-0, #stage-1, #stage-2, #stage-3, #stage-4, #stage-5, #stage-6, #stage-7, #stage-8').forEach(el => {
+    el.classList.remove('active');
+  });
+  document.getElementById(`stage-${stageNum}`).classList.add('active');
+
+  // Update backend
+  document.querySelectorAll('#backend-0, #backend-1, #backend-2, #backend-3, #backend-4, #backend-5, #backend-6, #backend-7, #backend-8').forEach(el => {
+    el.classList.remove('active');
+  });
+  document.getElementById(`backend-${stageNum}`).classList.add('active');
+
+  // Update database
+  document.querySelectorAll('#db-0, #db-1, #db-2, #db-3, #db-4, #db-5, #db-6, #db-7, #db-8').forEach(el => {
+    el.classList.remove('active');
+  });
+  document.getElementById(`db-${stageNum}`).classList.add('active');
+}
+</script>
+
+</body>
+</html>

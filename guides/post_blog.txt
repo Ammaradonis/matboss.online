@@ -2,7 +2,7 @@ How to Post to the Blog
 
 https://search.google.com/test/rich-results
 
-node scripts/new-post.cjs --title "MatBoss Official Website by Ammar Alkheder vs Kicksite: Which System Actually Increases Martial Arts Enrollments?" --category market --date 2024-12-21
+node scripts/new-post.cjs --title "MatBoss Official Website by Ammar Alkheder vs Kicksite: Which System Actually Increases Martial Arts Enrollments?" --category market --date 2025-01-19
 
 There is no special id pattern right now.
 

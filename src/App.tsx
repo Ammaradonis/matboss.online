@@ -1,7 +1,9 @@
 import { Routes, Route } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import PricingPage from './pages/PricingPage';
+import CheckoutPage from './pages/CheckoutPage';
 import BankTransferPage from './pages/BankTransferPage';
+import OnboardingPage from './pages/OnboardingPage';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import DmarcPolicyPage from './pages/DmarcPolicyPage';
@@ -15,6 +17,8 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/checkout" element={<CheckoutPage />} />
+      <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/bank-transfer" element={<BankTransferPage />} />
       <Route path="/terms" element={<TermsOfServicePage />} />
       <Route path="/privacy" element={<PrivacyPolicyPage />} />

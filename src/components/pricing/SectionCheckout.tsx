@@ -1,11 +1,16 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import type { Appearance, PaymentIntent } from '@stripe/stripe-js';
 import StripePaymentForm from './StripePaymentForm';
+import {
+  PRICING_CHECKOUT_STORAGE_KEY,
+  persistCheckoutSeed,
+} from '../../lib/onboarding';
 
 const stripePromise = loadStripe(import.meta.env.VITE_PUBLISHABLE_KEY);
-const CHECKOUT_STORAGE_KEY = 'matboss-pricing-checkout';
+const CHECKOUT_STORAGE_KEY = PRICING_CHECKOUT_STORAGE_KEY;
 
 const stripeAppearance: Appearance = {
   theme: 'night',
@@ -130,6 +135,7 @@ function describeReturnedIntentStatus(status: PaymentIntent.Status): {
 }
 
 export default function SectionCheckout() {
+  const navigate = useNavigate();
   const returnClientSecret = getReturnClientSecret();
   const paymentPanelRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState<CheckoutFormData>(() => readStoredFormData());
@@ -165,6 +171,22 @@ export default function SectionCheckout() {
     if (typeof window === 'undefined') return;
     window.sessionStorage.setItem(CHECKOUT_STORAGE_KEY, JSON.stringify(formData));
   }, [formData]);
+
+  useEffect(() => {
+    if (paymentState !== 'succeeded') return;
+
+    persistCheckoutSeed({
+      ...formData,
+      payment_status: 'success',
+      payment_source: 'checkout',
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      navigate('/onboarding?payment_status=success&source=checkout', { replace: true });
+    }, 850);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [formData, navigate, paymentState]);
 
   useEffect(() => {
     if (!returnClientSecret) return;
@@ -257,12 +279,19 @@ export default function SectionCheckout() {
   const handlePaymentStateChange = useCallback((nextState: Exclude<CheckoutCompletionState, null>) => {
     setPaymentState(nextState);
     setPaymentError(null);
+    if (nextState === 'succeeded') {
+      persistCheckoutSeed({
+        ...formData,
+        payment_status: 'success',
+        payment_source: 'checkout',
+      });
+    }
     // Scroll to the confirmation panel — the section re-renders and the user
     // may be mid-form; bring them to the top of the checkout section.
     setTimeout(() => {
       document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
-  }, []);
+  }, [formData]);
 
   const inputClass = (field: keyof CheckoutFormData) =>
     `w-full px-4 py-3 rounded-xl bg-dojo-carbon border text-white text-sm font-body
@@ -344,8 +373,8 @@ export default function SectionCheckout() {
               ) : (
                 <>
                   {schoolName
-                    ? `We'll begin system mapping for ${schoolName} within 24 hours.`
-                    : 'We will begin system mapping within 24 hours.'}
+                    ? `We'll begin guided onboarding for ${schoolName} now.`
+                    : 'We will begin guided onboarding now.'}
                   {customerEmail ? ` Check ${customerEmail} for your receipt and onboarding details.` : ''}
                 </>
               )}

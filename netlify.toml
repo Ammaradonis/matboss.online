@@ -37,6 +37,18 @@
   conditions = {Role = ["admin"]}
 
 [[redirects]]
+  from = "/api/onboarding"
+  to = "/.netlify/functions/onboarding"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/onboarding/*"
+  to = "/.netlify/functions/onboarding"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200

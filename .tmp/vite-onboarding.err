@@ -1,0 +1,108 @@
+[2m1:20:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/get-availability?year=2026&month=5[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:20:30 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/get-availability?year=2026&month=5[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:21:13 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/create-subscription[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:21:34 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/create-subscription[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:21:52 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:09 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:18 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:20 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:21 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:28 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:31 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:32 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:39 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:45 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:53 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:54 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:57 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/get-availability?year=2026&month=5[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:22:57 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/get-availability?year=2026&month=5[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:08 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:22 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:29 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:35 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:41 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:50 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:23:53 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:24:18 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)
+[2m1:26:03 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /.netlify/functions/onboarding[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1134:18)
+    at afterConnectMultiple (node:net:1715:7)

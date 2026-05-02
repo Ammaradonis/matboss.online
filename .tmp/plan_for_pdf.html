@@ -1,0 +1,2628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MatBoss Perfect Onboarding Plan</title>
+<style>
+  @page { size: A4; margin: 17mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body {
+    color: #151515;
+    background: #ffffff;
+    font-family: Aptos, Calibri, 'Segoe UI', sans-serif;
+    font-size: 10.6pt;
+    line-height: 1.52;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    color: #111111;
+    line-height: 1.18;
+    page-break-after: avoid;
+    break-after: avoid;
+    font-weight: 750;
+  }
+  h1 {
+    font-size: 30pt;
+    letter-spacing: -0.8pt;
+    margin: 0 0 18pt;
+    padding-bottom: 12pt;
+    border-bottom: 2pt solid #9b1c1c;
+  }
+  h2 {
+    font-size: 18pt;
+    margin: 24pt 0 8pt;
+    padding-top: 4pt;
+    border-top: 0.6pt solid #d8d8d8;
+  }
+  h3 { font-size: 13.5pt; margin: 16pt 0 6pt; color: #701616; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 9pt 18pt; padding: 0; }
+  li { margin: 2.5pt 0; }
+  blockquote {
+    margin: 10pt 0 12pt;
+    padding: 8pt 11pt;
+    border-left: 3pt solid #9b1c1c;
+    background: #f8f2ef;
+    color: #2b2b2b;
+  }
+  blockquote p { margin: 0; }
+  code {
+    font-family: Consolas, 'Cascadia Mono', monospace;
+    background: #f2f2f2;
+    border: 0.5pt solid #e0e0e0;
+    border-radius: 3pt;
+    padding: 0.5pt 2.5pt;
+    font-size: 9.2pt;
+  }
+  pre {
+    margin: 8pt 0 11pt;
+    padding: 8pt 10pt;
+    background: #111111;
+    color: #f5f5f5;
+    border-radius: 5pt;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  pre code {
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-size: 8.8pt;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0 13pt;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    font-size: 8.8pt;
+  }
+  th {
+    text-align: left;
+    background: #1f1f1f;
+    color: white;
+    font-weight: 700;
+    padding: 6pt;
+    border: 0.5pt solid #1f1f1f;
+  }
+  td {
+    vertical-align: top;
+    padding: 5.5pt 6pt;
+    border: 0.5pt solid #d9d9d9;
+  }
+  tr:nth-child(even) td { background: #fafafa; }
+  a { color: #701616; text-decoration: none; }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<h1>MatBoss Perfect Onboarding Plan</h1>
+<p>This document defines the ideal onboarding process for MatBoss, based on the staged architecture in <code>matboss_onboarding_architecture.html</code> and the current product positioning in this repository.</p>
+<p>MatBoss is not positioned as a generic SaaS dashboard. It is the Enrollment Automation Engine for San Diego martial arts schools. Its job is to sit on top of the software a dojo already uses, seal the trial-to-enrollment leaks, automate the follow-up discipline most schools fail to maintain manually, and help the owner see measurable recovered revenue as quickly as possible.</p>
+<p>The perfect onboarding process therefore cannot feel like a normal account setup wizard. It must feel like an enrollment system audit, implementation, activation, and first performance review compressed into a clear guided path.</p>
+<p>The desired end state is simple:</p>
+<ul>
+<li>The owner knows exactly what MatBoss will do.</li>
+<li>The owner has paid or started the appropriate account path.</li>
+<li>The school profile is complete enough to personalize automation.</li>
+<li>The existing booking or member-management system is connected, or a fallback intake path is active.</li>
+<li>The no-show reminder, trial follow-up, and enrollment follow-up workflows are live.</li>
+<li>The dashboard shows baseline metrics and first targets.</li>
+<li>The owner receives a clear success page, support path, and next actions.</li>
+<li>The MatBoss team has the data needed to help the school recover missed enrollments.</li>
+</ul>
+<h2>1. Onboarding Thesis</h2>
+<p>The perfect MatBoss onboarding experience is built around one promise:</p>
+<blockquote><p>&quot;We will get your trial conversion system live without making you replace your current software.&quot;</p></blockquote>
+<p>Every screen, email, database record, automation, and support touchpoint must reinforce that promise.</p>
+<p>The owner should never feel like they are signing up for another tool they have to manage. They should feel like they are installing enrollment discipline into their school.</p>
+<p>MatBoss should not ask the owner to understand workflows, cron jobs, integrations, field mapping, or analytics models. It should ask concrete operational questions:</p>
+<ul>
+<li>&quot;How many trial classes do you book per month?&quot;</li>
+<li>&quot;What software currently stores those trial bookings?&quot;</li>
+<li>&quot;What happens when a trial student misses class?&quot;</li>
+<li>&quot;Who should receive enrollment alerts?&quot;</li>
+<li>&quot;How quickly should a parent or student be contacted after missing a class?&quot;</li>
+<li>&quot;What is one new paid student worth to your school?&quot;</li>
+</ul>
+<p>Then MatBoss should translate those answers into automation.</p>
+<h2>2. Core Onboarding Principles</h2>
+<h3>2.1 Keep the owner moving</h3>
+<p>The owner should always know:</p>
+<ul>
+<li>What step they are on.</li>
+<li>Why the step matters.</li>
+<li>How long the step should take.</li>
+<li>What data is required.</li>
+<li>What happens after they submit it.</li>
+</ul>
+<p>Every page should include a progress indicator that maps to the nine architecture stages:</p>
+<ol>
+<li>Landing and Signup</li>
+<li>Email Verify</li>
+<li>Account Setup</li>
+<li>School Profile</li>
+<li>Integration</li>
+<li>Automation</li>
+<li>Trial Config</li>
+<li>Dashboard</li>
+<li>Success</li>
+</ol>
+<p>The owner should be able to complete the core onboarding in 10 to 20 minutes if they have login access to their existing school software.</p>
+<h3>2.2 Sell the result while collecting the data</h3>
+<p>MatBoss onboarding is not only setup. It is also a guided diagnosis. The best onboarding screens should explain why each question matters.</p>
+<p>Example:</p>
+<p>Instead of asking:</p>
+<pre><code>Monthly trial volume</code></pre>
+<p>Use:</p>
+<pre><code>How many trial classes does your school book in a normal month?
+
+We use this to estimate your no-show leakage and set the first recovery target.
+Example: 20 trials/month with a 30 percent no-show rate means 6 missed trials before follow-up quality is even considered.</code></pre>
+<h3>2.3 Avoid the &quot;software replacement&quot; fear</h3>
+<p>Martial arts schools may already use Zen Planner, Mindbody, Kicksite, Gymdesk, PushPress, spreadsheets, Calendly, or manual texting. The onboarding must repeatedly clarify:</p>
+<pre><code>MatBoss does not replace your current booking or school management software.
+MatBoss connects to it, reads the enrollment moments that matter, and automates the follow-up your team does not have time to execute manually.</code></pre>
+<p>This point belongs on:</p>
+<ul>
+<li>The signup page.</li>
+<li>The integration screen.</li>
+<li>The automation builder screen.</li>
+<li>The success page.</li>
+<li>The first onboarding email.</li>
+</ul>
+<h3>2.4 Default to recommended automation</h3>
+<p>The owner should not be forced to build workflows from scratch. The workflow builder should offer a recommended preset named:</p>
+<pre><code>San Diego Trial Recovery Baseline</code></pre>
+<p>This preset should include:</p>
+<ul>
+<li>Trial booking confirmation.</li>
+<li>24-hour reminder.</li>
+<li>3-hour reminder.</li>
+<li>30-minute reminder.</li>
+<li>No-show recovery message within 15 minutes after the missed class.</li>
+<li>Second no-show recovery attempt 4 hours later.</li>
+<li>Next-day owner alert if no response.</li>
+<li>Post-trial enrollment follow-up after class.</li>
+<li>48-hour enrollment follow-up if not converted.</li>
+<li>7-day reactivation message for cold trial leads.</li>
+</ul>
+<p>The owner can customize later. Onboarding should get the first version live.</p>
+<h3>2.5 Treat time-to-activation as the most important product metric</h3>
+<p>The most important onboarding metric is not &quot;account created.&quot; It is:</p>
+<pre><code>Time from signup to first active enrollment automation.</code></pre>
+<p>Recommended targets:</p>
+<ul>
+<li>Ideal: under 20 minutes.</li>
+<li>Acceptable: under 24 hours if integration approval is delayed.</li>
+<li>High-risk: over 48 hours without at least one live workflow.</li>
+</ul>
+<h3>2.6 Build trust through precision, not hype</h3>
+<p>The brand guide says the tone should be precise, structured, analytical, and local. Onboarding copy should not sound like a generic growth-hacker tool.</p>
+<p>Good tone:</p>
+<pre><code>Your trial follow-up window is short. This step sets the exact timing MatBoss will use when a lead books, misses, or completes a trial class.</code></pre>
+<p>Bad tone:</p>
+<pre><code>Supercharge your dojo with AI-powered magic automations!</code></pre>
+<p>The product should feel like a performance coach, not a dashboard toy.</p>
+<h2>3. Architecture Summary</h2>
+<p>The HTML architecture defines three columns for every onboarding stage:</p>
+<ul>
+<li>Frontend: what the owner sees and interacts with.</li>
+<li>Backend services: business logic and external service orchestration.</li>
+<li>Database operations: persistent records, status updates, logs, metrics, and configuration.</li>
+</ul>
+<p>The stages from the architecture are:</p>
+<table>
+<thead><tr><th>Stage</th><th>Frontend</th><th>Backend</th><th>Database</th></tr></thead>
+<tbody>
+<tr><td>1. Landing and Signup</td><td>Landing page, signup form, client-side validation</td><td>Auth Service, User Creation API</td><td><code>users</code> insert</td></tr>
+<tr><td>2. Email Verify</td><td>OTP entry, resend option, timer</td><td>OTP Service, Email Queue</td><td><code>otp_tokens</code> insert</td></tr>
+<tr><td>3. Account Setup</td><td>Subscription selection, billing details, terms</td><td>Billing Service, Stripe</td><td><code>subscriptions</code> insert, <code>users</code> update</td></tr>
+<tr><td>4. School Profile</td><td>Dojo profile form with auto-save</td><td>School Profile Service</td><td><code>schools</code> insert</td></tr>
+<tr><td>5. Integration</td><td>OAuth, API key, connection test</td><td>Integration Orchestrator, API Connector</td><td><code>integrations</code>, <code>sync_logs</code></td></tr>
+<tr><td>6. Automation</td><td>Workflow builder</td><td>Workflow Engine, Schedule Service</td><td><code>workflows</code>, <code>workflow_steps</code></td></tr>
+<tr><td>7. Trial Config</td><td>Trial duration, follow-up timing, thresholds</td><td>Trial Config Service</td><td><code>trial_config</code></td></tr>
+<tr><td>8. Dashboard</td><td>Metrics walkthrough and tooltips</td><td>Analytics Aggregator</td><td><code>metrics view</code></td></tr>
+<tr><td>9. Success</td><td>Completion page, support, next steps</td><td>Onboarding Webhook</td><td><code>audit_log</code> insert</td></tr>
+</tbody>
+</table>
+<p>The perfect onboarding process expands those stages into a complete operational flow.</p>
+<h2>4. Ideal Timeline</h2>
+<h3>4.1 Pre-signup</h3>
+<p>Before the owner creates an account, MatBoss should have already framed the problem:</p>
+<ul>
+<li>Trial no-shows are a revenue leak.</li>
+<li>Manual follow-up breaks when staff get busy.</li>
+<li>Existing school software tracks bookings but does not guarantee disciplined conversion follow-up.</li>
+<li>MatBoss sits on top and automates the missing enrollment discipline.</li>
+<li>One extra student per month can cover the system.</li>
+</ul>
+<p>The landing page should drive one primary action:</p>
+<pre><code>Start Enrollment System Setup</code></pre>
+<p>Secondary action:</p>
+<pre><code>Book Leakage Diagnosis Call</code></pre>
+<h3>4.2 Day 0: Signup and payment</h3>
+<p>The owner creates an account, verifies email, chooses or confirms plan, and completes billing.</p>
+<p>Expected completion time:</p>
+<pre><code>3 to 7 minutes</code></pre>
+<h3>4.3 Day 0: School profile and integration</h3>
+<p>The owner enters the school profile, current software, trial volume, class types, and connects the existing system.</p>
+<p>Expected completion time:</p>
+<pre><code>5 to 10 minutes</code></pre>
+<p>If the owner cannot connect the integration immediately, MatBoss should provide fallback options:</p>
+<ul>
+<li>Upload CSV.</li>
+<li>Forward trial booking emails.</li>
+<li>Use a MatBoss hosted trial booking form temporarily.</li>
+<li>Schedule assisted setup.</li>
+</ul>
+<p>The onboarding must never dead-end at integration failure.</p>
+<h3>4.4 Day 0 or Day 1: Automation activation</h3>
+<p>The owner accepts the recommended workflow preset, adjusts timing if needed, and activates automation.</p>
+<p>Expected completion time:</p>
+<pre><code>2 to 5 minutes</code></pre>
+<h3>4.5 Day 1 to Day 7: First performance window</h3>
+<p>MatBoss monitors:</p>
+<ul>
+<li>Trial bookings imported.</li>
+<li>Reminders sent.</li>
+<li>No-shows detected.</li>
+<li>Recovery messages sent.</li>
+<li>Replies received.</li>
+<li>Conversions recorded.</li>
+</ul>
+<p>The dashboard should show early leading indicators even before revenue recovery appears.</p>
+<h3>4.6 Day 7: First optimization prompt</h3>
+<p>MatBoss should automatically prompt:</p>
+<pre><code>Your first 7-day enrollment discipline review is ready.</code></pre>
+<p>The review should compare:</p>
+<ul>
+<li>Baseline trial volume.</li>
+<li>Show rate.</li>
+<li>Reply rate.</li>
+<li>Rebooking rate.</li>
+<li>Follow-up speed.</li>
+<li>Potential recovered revenue.</li>
+</ul>
+<h3>4.7 Day 30: Success review</h3>
+<p>The first 30-day success moment should answer:</p>
+<pre><code>Did MatBoss create or recover enough enrollment opportunity to justify the system?</code></pre>
+<p>The owner should see:</p>
+<ul>
+<li>Recovered no-shows.</li>
+<li>Trial students rebooked.</li>
+<li>New enrollments influenced.</li>
+<li>Estimated revenue recovered.</li>
+<li>Admin hours saved.</li>
+<li>Next workflow improvements.</li>
+</ul>
+<h2>5. Stage 1: Landing and Signup</h2>
+<h3>5.1 Stage objective</h3>
+<p>The landing and signup stage converts an interested owner into a verified MatBoss account candidate without overwhelming them.</p>
+<p>This stage must answer three questions in the owner&#x27;s mind:</p>
+<ul>
+<li>&quot;Is this for my type of school?&quot;</li>
+<li>&quot;Will this replace my current software?&quot;</li>
+<li>&quot;Is setup going to be painful?&quot;</li>
+</ul>
+<p>The correct answers:</p>
+<ul>
+<li>&quot;Yes, if you run a martial arts school that books trials.&quot;</li>
+<li>&quot;No, MatBoss sits on top of your current software.&quot;</li>
+<li>&quot;No, setup is guided and can be completed quickly.&quot;</li>
+</ul>
+<h3>5.2 Landing page entry points</h3>
+<p>Primary CTA examples:</p>
+<pre><code>Start Enrollment System Setup</code></pre>
+<pre><code>Plug Your Trial Follow-Up Leaks</code></pre>
+<pre><code>Install the Trial Recovery System</code></pre>
+<p>Secondary CTA examples:</p>
+<pre><code>Book Free Leakage Diagnosis</code></pre>
+<pre><code>See How the Automation Works</code></pre>
+<pre><code>Calculate Lost Trial Revenue</code></pre>
+<p>The primary CTA should lead to the signup flow. The secondary CTA can open a booking modal or diagnosis call path.</p>
+<h3>5.3 Signup form fields</h3>
+<p>The architecture lists:</p>
+<ul>
+<li>Email</li>
+<li>Password</li>
+<li>Owner name</li>
+</ul>
+<p>The perfect version can add one lightweight qualifying field without slowing down the user:</p>
+<ul>
+<li>School name</li>
+</ul>
+<p>Recommended initial signup fields:</p>
+<pre><code>Owner name
+School name
+Work email
+Password
+Confirm password
+Terms checkbox</code></pre>
+<p>Do not ask for all school setup details yet. Save deeper profile questions for Stage 4.</p>
+<h3>5.4 Signup copy</h3>
+<p>Header:</p>
+<pre><code>Create your MatBoss Enrollment Engine account</code></pre>
+<p>Subheader:</p>
+<pre><code>Set up automated trial reminders, no-show recovery, and enrollment follow-up without replacing your current school software.</code></pre>
+<p>Field helper text:</p>
+<pre><code>Use the email where you want setup alerts, billing receipts, and enrollment recovery reports.</code></pre>
+<p>Button:</p>
+<pre><code>Continue to Email Verification</code></pre>
+<p>Trust note:</p>
+<pre><code>Setup usually takes 10 to 20 minutes. If your current software connection takes longer, your account will still be saved and MatBoss will give you a fallback setup path.</code></pre>
+<h3>5.5 Client-side validation</h3>
+<p>Validation should be fast, calm, and specific.</p>
+<p>Owner name:</p>
+<ul>
+<li>Required.</li>
+<li>Minimum 2 characters.</li>
+<li>Allow spaces, apostrophes, hyphens, and periods.</li>
+</ul>
+<p>School name:</p>
+<ul>
+<li>Required.</li>
+<li>Minimum 2 characters.</li>
+<li>Maximum 120 characters.</li>
+</ul>
+<p>Email:</p>
+<ul>
+<li>Required.</li>
+<li>Must be a valid email format.</li>
+<li>Trim whitespace.</li>
+<li>Lowercase before submission.</li>
+</ul>
+<p>Password:</p>
+<ul>
+<li>Required.</li>
+<li>Minimum 12 characters.</li>
+<li>Must include at least one uppercase letter, one lowercase letter, one number, and one symbol.</li>
+<li>Must not contain the email local-part.</li>
+<li>Must not be in a common password list if feasible.</li>
+</ul>
+<p>Terms:</p>
+<ul>
+<li>Required.</li>
+<li>Terms and privacy links should open in a new tab or modal.</li>
+</ul>
+<p>Example validation messages:</p>
+<pre><code>Enter the email address where setup and billing messages should be sent.</code></pre>
+<pre><code>Use at least 12 characters. Avoid school names, owner names, or obvious passwords.</code></pre>
+<pre><code>Confirm that you accept the MatBoss Terms and Privacy Policy before continuing.</code></pre>
+<h3>5.6 Backend behavior</h3>
+<p>The Auth Service and User Creation API should:</p>
+<ul>
+<li>Accept a <code>POST /users</code> or equivalent signup request.</li>
+<li>Normalize email.</li>
+<li>Check for an existing account.</li>
+<li>Hash the password with a strong password hashing algorithm.</li>
+<li>Create a pending user record.</li>
+<li>Issue a short-lived onboarding session token.</li>
+<li>Trigger OTP creation for email verification.</li>
+<li>Rate-limit attempts per IP and per email.</li>
+<li>Log signup attempts without storing raw passwords.</li>
+</ul>
+<p>Recommended signup states:</p>
+<pre><code>PENDING_EMAIL_VERIFICATION
+EMAIL_VERIFIED
+PROFILE_STARTED
+PROFILE_COMPLETE
+INTEGRATION_PENDING
+INTEGRATION_CONNECTED
+AUTOMATION_CONFIGURED
+AUTOMATION_ACTIVE
+ONBOARDING_COMPLETE</code></pre>
+<h3>5.7 Database writes</h3>
+<p>Initial <code>users</code> record:</p>
+<pre><code>user_id
+email
+password_hash
+owner_name
+school_name_initial
+role = OWNER
+email_verified_at = null
+onboarding_status = PENDING_EMAIL_VERIFICATION
+created_at
+updated_at
+last_login_at = null
+signup_source
+utm_source
+utm_medium
+utm_campaign
+ip_hash</code></pre>
+<p>The architecture lists:</p>
+<pre><code>INSERT: user_id, email, password_hash, created_at</code></pre>
+<p>The perfect process should expand this with onboarding status and source attribution so the team can analyze which acquisition path produces activated schools.</p>
+<h3>5.8 Failure states</h3>
+<p>Duplicate email:</p>
+<pre><code>An account already exists for this email. Sign in to continue setup, or reset your password.</code></pre>
+<p>Weak password:</p>
+<pre><code>Use a stronger password so your school and billing data stay protected.</code></pre>
+<p>Rate limited:</p>
+<pre><code>Too many signup attempts. Wait a few minutes before trying again.</code></pre>
+<p>Server error:</p>
+<pre><code>We could not create the account. Your payment has not been charged. Try again or contact support.</code></pre>
+<h3>5.9 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Landing page CTA click rate.</li>
+<li>Signup form start rate.</li>
+<li>Signup completion rate.</li>
+<li>Client-side validation error rate.</li>
+<li>Duplicate account rate.</li>
+<li>Signup API error rate.</li>
+<li>Time from landing page view to user creation.</li>
+<li>Signup source.</li>
+<li>Device type.</li>
+</ul>
+<p>Important funnel events:</p>
+<pre><code>landing_cta_clicked
+signup_started
+signup_validation_failed
+signup_submitted
+user_created
+otp_generated</code></pre>
+<h3>5.10 Perfect example</h3>
+<p>An owner named Daniel runs a BJJ academy in San Diego. He clicks &quot;Start Enrollment System Setup.&quot; The signup page says MatBoss will connect to his existing software and activate trial recovery automation. He enters:</p>
+<pre><code>Owner name: Daniel Reyes
+School name: Pacific Coast Jiu Jitsu
+Email: daniel@pacificcoastbjj.com
+Password: [strong password]</code></pre>
+<p>The account is created with <code>onboarding_status = PENDING_EMAIL_VERIFICATION</code>. An OTP is generated, and Daniel lands on the verification screen immediately.</p>
+<h2>6. Stage 2: Email Verification</h2>
+<h3>6.1 Stage objective</h3>
+<p>Email verification confirms the owner controls the email address before MatBoss creates billing records, stores school data, or allows integration credentials.</p>
+<p>This stage must be fast and should not feel like a blocker.</p>
+<h3>6.2 Frontend experience</h3>
+<p>The architecture specifies:</p>
+<ul>
+<li>Enter OTP.</li>
+<li>Resend option.</li>
+<li>Timer.</li>
+<li>30-minute expiry.</li>
+</ul>
+<p>Recommended UI:</p>
+<pre><code>Check your email
+
+We sent a 6-digit code to daniel@pacificcoastbjj.com.
+Enter it below to continue setting up your enrollment automation.
+
+[ _ _ _ _ _ _ ]
+
+Code expires in 29:41
+
+Resend code
+Change email</code></pre>
+<p>The input should:</p>
+<ul>
+<li>Auto-focus.</li>
+<li>Accept pasted codes.</li>
+<li>Strip spaces and hyphens.</li>
+<li>Auto-submit when six digits are entered.</li>
+<li>Show a clear timer.</li>
+<li>Allow resend after a short delay.</li>
+</ul>
+<h3>6.3 OTP email</h3>
+<p>Subject:</p>
+<pre><code>Your MatBoss verification code</code></pre>
+<p>Email body:</p>
+<pre><code>Your MatBoss verification code is:
+
+482913
+
+This code expires in 30 minutes.
+
+You are verifying the email used to set up enrollment automation for your martial arts school. If you did not request this, ignore this email.</code></pre>
+<p>The email should also include:</p>
+<ul>
+<li>School name if available.</li>
+<li>Support contact.</li>
+<li>Security note.</li>
+<li>Link fallback if code entry fails.</li>
+</ul>
+<h3>6.4 Backend behavior</h3>
+<p>The OTP Service should:</p>
+<ul>
+<li>Generate a 6-digit numeric code.</li>
+<li>Store only a hashed version of the code.</li>
+<li>Set <code>expires_at</code> 30 minutes after creation.</li>
+<li>Store attempt count.</li>
+<li>Store resend count.</li>
+<li>Invalidate previous unused OTPs when a new one is generated.</li>
+<li>Rate-limit verification attempts.</li>
+<li>Mark email as verified on success.</li>
+<li>Update onboarding status to <code>EMAIL_VERIFIED</code>.</li>
+</ul>
+<p>The Email Queue should:</p>
+<ul>
+<li>Send OTP email asynchronously.</li>
+<li>Retry transient delivery failures.</li>
+<li>Track provider delivery status.</li>
+<li>Store webhook confirmation if available.</li>
+<li>Alert if email delivery repeatedly fails.</li>
+</ul>
+<h3>6.5 Database writes</h3>
+<p>Initial OTP record:</p>
+<pre><code>otp_id
+user_id
+token_hash
+expires_at
+attempts = 0
+resend_count = 0
+status = ACTIVE
+created_at
+verified_at = null
+invalidated_at = null</code></pre>
+<p>On successful verification:</p>
+<pre><code>users.email_verified_at = current timestamp
+users.onboarding_status = EMAIL_VERIFIED
+otp_tokens.status = VERIFIED
+otp_tokens.verified_at = current timestamp</code></pre>
+<h3>6.6 Failure states</h3>
+<p>Incorrect code:</p>
+<pre><code>That code is not correct. Check the latest email from MatBoss and try again.</code></pre>
+<p>Expired code:</p>
+<pre><code>That code expired. Send a new code to continue.</code></pre>
+<p>Too many attempts:</p>
+<pre><code>Too many incorrect attempts. Send a new code or contact support.</code></pre>
+<p>Email not delivered:</p>
+<pre><code>If the code has not arrived, check spam or send a new code. You can also change the email address if it was typed incorrectly.</code></pre>
+<h3>6.7 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>OTP generated.</li>
+<li>OTP email queued.</li>
+<li>OTP email delivered.</li>
+<li>OTP email bounced.</li>
+<li>Verification success rate.</li>
+<li>Average time to verify.</li>
+<li>Resend rate.</li>
+<li>Attempt failure rate.</li>
+<li>Verification abandonment rate.</li>
+</ul>
+<p>Events:</p>
+<pre><code>otp_email_sent
+otp_email_delivered
+otp_verification_started
+otp_verification_failed
+otp_verified
+otp_resend_requested</code></pre>
+<h3>6.8 Perfect example</h3>
+<p>Daniel receives the code, pastes <code>482913</code>, and is verified in three seconds. The UI immediately transitions to account setup. The database records <code>verified_at</code>, and MatBoss now allows billing and deeper profile setup.</p>
+<h2>7. Stage 3: Account Setup</h2>
+<h3>7.1 Stage objective</h3>
+<p>Account setup converts the verified owner into an active customer or trial-configured account, depending on the offer strategy. It collects billing details, plan selection, and terms acceptance.</p>
+<p>The current repository includes Stripe subscription/payment logic for:</p>
+<pre><code>Setup fee: $119
+First month: $197
+Total initial payment: $316</code></pre>
+<p>The perfect onboarding process should support this current offer while staying flexible for future tiering.</p>
+<h3>7.2 Recommended account setup structure</h3>
+<p>The stage should have three substeps:</p>
+<ol>
+<li>Confirm plan.</li>
+<li>Enter billing information.</li>
+<li>Review terms and activate setup.</li>
+</ol>
+<p>The screen should clearly separate:</p>
+<ul>
+<li>What the owner pays today.</li>
+<li>What the recurring monthly subscription will be.</li>
+<li>What MatBoss will do after payment.</li>
+</ul>
+<h3>7.3 Plan presentation</h3>
+<p>If MatBoss has one primary offer, do not create fake complexity. The recommended card should be:</p>
+<pre><code>MatBoss Enrollment Engine
+
+$119 setup + $197/month
+
+Includes:
+- Trial booking automation
+- Reminder sequence
+- No-show recovery sequence
+- Enrollment follow-up sequence
+- Dashboard and recovered revenue reporting
+- Setup support for your current school software</code></pre>
+<p>If future tiers are introduced, the onboarding should default to the recommended plan and avoid forcing the owner to compare too many options.</p>
+<p>Future tier examples:</p>
+<pre><code>Launch
+For one-location schools that need trial reminders and basic no-show recovery.</code></pre>
+<pre><code>Growth
+For schools with steady trial volume that need advanced enrollment follow-up and staff alerts.</code></pre>
+<pre><code>Multi-School
+For owners managing more than one location.</code></pre>
+<h3>7.4 Billing copy</h3>
+<p>Header:</p>
+<pre><code>Activate your enrollment system</code></pre>
+<p>Subheader:</p>
+<pre><code>Your first payment covers setup and the first month. After activation, MatBoss runs your trial reminders, no-show recovery, and enrollment follow-up automatically.</code></pre>
+<p>Payment summary:</p>
+<pre><code>Due today
+$119 setup
+$197 first month
+$316 total
+
+Monthly after first month
+$197/month</code></pre>
+<p>Trust note:</p>
+<pre><code>You are not replacing Zen Planner, Mindbody, Kicksite, Gymdesk, PushPress, or your current booking tool. MatBoss connects to your existing flow and automates the follow-up layer.</code></pre>
+<h3>7.5 Billing form fields</h3>
+<p>Recommended required fields:</p>
+<ul>
+<li>Billing name.</li>
+<li>Billing email.</li>
+<li>Phone.</li>
+<li>Billing address if required by Stripe/tax.</li>
+<li>Payment method.</li>
+<li>Agreement checkbox.</li>
+</ul>
+<p>Pre-fill from signup:</p>
+<ul>
+<li>Owner name.</li>
+<li>Email.</li>
+<li>School name in Stripe metadata.</li>
+</ul>
+<p>Recommended optional fields:</p>
+<ul>
+<li>Billing contact if different from owner.</li>
+<li>Referral source.</li>
+<li>Tax ID if needed later.</li>
+</ul>
+<h3>7.6 Terms acceptance</h3>
+<p>The terms checkbox should be specific:</p>
+<pre><code>I agree to the MatBoss Terms of Service and authorize MatBoss to charge the setup fee, first month, and recurring monthly subscription shown above.</code></pre>
+<p>Do not hide billing commitments behind vague language.</p>
+<h3>7.7 Backend behavior</h3>
+<p>The Billing Service should:</p>
+<ul>
+<li>Create or reuse a Stripe customer.</li>
+<li>Store Stripe customer ID.</li>
+<li>Create PaymentIntent or Checkout Session for setup plus first month.</li>
+<li>Create subscription after successful first payment if that is the webhook-based design.</li>
+<li>Attach payment method for future monthly billing where supported.</li>
+<li>Store price ID, setup fee, first month, and plan metadata.</li>
+<li>Handle asynchronous Stripe webhooks.</li>
+<li>Mark subscription state accurately.</li>
+<li>Block automation activation if payment is required and failed.</li>
+<li>Allow support override for manually approved accounts.</li>
+</ul>
+<p>Recommended billing states:</p>
+<pre><code>BILLING_NOT_STARTED
+BILLING_STARTED
+PAYMENT_ACTION_REQUIRED
+PAYMENT_FAILED
+PAYMENT_SUCCEEDED
+SUBSCRIPTION_PENDING
+SUBSCRIPTION_ACTIVE
+SUBSCRIPTION_PAST_DUE
+SUBSCRIPTION_CANCELED</code></pre>
+<h3>7.8 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>subscriptions table
+INSERT: user_id, tier, stripe_id, status, billing_cycle
+
+users table
+UPDATE: subscription_id, verified_at</code></pre>
+<p>Recommended expanded subscription record:</p>
+<pre><code>subscription_id
+user_id
+school_id = null until school profile exists
+stripe_customer_id
+stripe_subscription_id
+stripe_payment_intent_id
+stripe_price_id
+plan_code
+tier
+setup_fee_cents
+first_month_cents
+currency = USD
+billing_cycle = MONTHLY
+status
+trial_ends_at = null unless used
+current_period_start
+current_period_end
+created_at
+updated_at
+activated_at
+canceled_at
+last_payment_error</code></pre>
+<p>Update user:</p>
+<pre><code>users.subscription_id = created subscription id
+users.onboarding_status = ACCOUNT_SETUP_COMPLETE</code></pre>
+<h3>7.9 Payment failure states</h3>
+<p>Card declined:</p>
+<pre><code>The payment was declined. Try another payment method or contact your bank.</code></pre>
+<p>3D Secure required:</p>
+<pre><code>Your bank needs one more verification step before MatBoss can activate your account.</code></pre>
+<p>Network failure:</p>
+<pre><code>The payment form lost connection. Your account is saved. Refresh this page and continue.</code></pre>
+<p>Webhook delay:</p>
+<pre><code>Payment received. We are confirming the subscription with Stripe. This usually takes a few seconds.</code></pre>
+<h3>7.10 Events and metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Plan viewed.</li>
+<li>Billing form started.</li>
+<li>Payment method entered.</li>
+<li>Payment submitted.</li>
+<li>Payment succeeded.</li>
+<li>Payment failed.</li>
+<li>Subscription created.</li>
+<li>Subscription webhook delayed.</li>
+<li>Terms accepted.</li>
+<li>Time from email verification to payment completion.</li>
+</ul>
+<p>Events:</p>
+<pre><code>account_setup_started
+plan_selected
+billing_started
+payment_submitted
+payment_failed
+payment_succeeded
+subscription_created
+account_setup_completed</code></pre>
+<h3>7.11 Perfect example</h3>
+<p>Daniel sees one recommended offer: MatBoss Enrollment Engine for $119 setup plus $197/month. The payment summary is clear. Stripe processes the $316 initial payment. The webhook creates the subscription, and MatBoss marks the account as <code>ACCOUNT_SETUP_COMPLETE</code>. Daniel is moved into the school profile form.</p>
+<h2>8. Stage 4: School Profile</h2>
+<h3>8.1 Stage objective</h3>
+<p>The school profile stage collects the operational facts MatBoss needs to personalize automation.</p>
+<p>This stage must feel like a professional diagnosis, not a generic profile form. The owner should understand that each answer improves the enrollment system.</p>
+<h3>8.2 Frontend experience</h3>
+<p>The architecture specifies:</p>
+<ul>
+<li>Dojo name.</li>
+<li>Location.</li>
+<li>Phone.</li>
+<li>Classes offered.</li>
+<li>Auto-save.</li>
+</ul>
+<p>The perfect version should group questions into sections:</p>
+<ol>
+<li>School identity.</li>
+<li>Location and contact.</li>
+<li>Current software.</li>
+<li>Trial class structure.</li>
+<li>Enrollment economics.</li>
+<li>Staff routing.</li>
+</ol>
+<p>The form should auto-save every few seconds and whenever the owner leaves a field.</p>
+<h3>8.3 School identity fields</h3>
+<p>Required:</p>
+<pre><code>School name
+Primary discipline
+Owner name
+Main website</code></pre>
+<p>Discipline options:</p>
+<pre><code>Brazilian Jiu Jitsu
+Karate
+Taekwondo
+MMA
+Muay Thai
+Judo
+Boxing
+Kickboxing
+Mixed martial arts school
+Other</code></pre>
+<p>Example:</p>
+<pre><code>School name: Pacific Coast Jiu Jitsu
+Primary discipline: Brazilian Jiu Jitsu
+Website: https://pacificcoastbjj.example</code></pre>
+<h3>8.4 Location and contact fields</h3>
+<p>Required:</p>
+<pre><code>Street address
+City
+State
+ZIP
+Main phone
+Timezone</code></pre>
+<p>Default timezone for San Diego:</p>
+<pre><code>America/Los_Angeles</code></pre>
+<p>Even if the user is currently outside California, the brand positioning and target geography are San Diego first. The product should not assume the browser timezone is the school timezone.</p>
+<p>Recommended helper text:</p>
+<pre><code>Use the timezone of the school location. MatBoss uses this for reminder timing and no-show recovery windows.</code></pre>
+<h3>8.5 Current software fields</h3>
+<p>Required:</p>
+<pre><code>What software currently handles your trial bookings?</code></pre>
+<p>Options:</p>
+<pre><code>Zen Planner
+Mindbody
+Kicksite
+Gymdesk
+PushPress
+Calendly
+Google Calendar
+Spreadsheet
+Manual texting
+Website form only
+Other</code></pre>
+<p>Follow-up:</p>
+<pre><code>Where do new trial requests first appear?</code></pre>
+<p>Options:</p>
+<pre><code>Inside school management software
+Email inbox
+Google Calendar
+CRM
+Website form notification
+Staff text message
+Other</code></pre>
+<p>This helps MatBoss choose integration or fallback method.</p>
+<h3>8.6 Trial class structure fields</h3>
+<p>Required:</p>
+<pre><code>How many trial classes do you book per month?
+How long is a standard trial period?
+Which classes can trial students attend?
+Do trial students book a specific class time?
+Do you currently send reminders before trial class?
+What happens if they miss the trial?</code></pre>
+<p>Recommended options for monthly trial volume:</p>
+<pre><code>0 to 5
+6 to 10
+11 to 20
+21 to 40
+41 to 75
+76+</code></pre>
+<p>Recommended trial duration:</p>
+<pre><code>Single intro class
+3-day trial
+7-day trial
+14-day trial
+30-day trial
+Custom</code></pre>
+<h3>8.7 Enrollment economics fields</h3>
+<p>Required:</p>
+<pre><code>Average monthly membership price
+Average enrollment fee
+Estimated average student lifetime</code></pre>
+<p>If the owner does not know lifetime value, ask simpler:</p>
+<pre><code>How long does an average student stay?</code></pre>
+<p>Options:</p>
+<pre><code>Less than 6 months
+6 to 12 months
+12 to 24 months
+24+ months
+Not sure</code></pre>
+<p>MatBoss can estimate lifetime value from those answers.</p>
+<p>Example:</p>
+<pre><code>Average monthly membership: $179
+Enrollment fee: $99
+Average student lifetime: 18 months
+Estimated value of one student: $3,321</code></pre>
+<p>This turns the profile into immediate revenue math.</p>
+<h3>8.8 Staff routing fields</h3>
+<p>Required:</p>
+<pre><code>Who should receive owner/staff alerts?</code></pre>
+<p>Fields:</p>
+<pre><code>Name
+Role
+Email
+Phone
+Alert types</code></pre>
+<p>Alert type options:</p>
+<pre><code>New trial booked
+Trial no-show
+Trial rebooked
+Trial completed
+Enrollment follow-up needed
+Integration issue
+Weekly report</code></pre>
+<p>Example:</p>
+<pre><code>Name: Daniel Reyes
+Role: Owner
+Phone: 619-555-0100
+Alerts: No-show, rebooked, weekly report</code></pre>
+<h3>8.9 Auto-save behavior</h3>
+<p>Auto-save should:</p>
+<ul>
+<li>Save after 800 to 1500ms of inactivity.</li>
+<li>Save on blur.</li>
+<li>Save before route transitions.</li>
+<li>Display &quot;Saved&quot; state.</li>
+<li>Display &quot;Saving...&quot; state.</li>
+<li>Display &quot;Could not save&quot; with retry.</li>
+<li>Maintain local draft if network fails.</li>
+</ul>
+<p>Draft states:</p>
+<pre><code>DRAFT_STARTED
+DRAFT_SAVED
+DRAFT_SAVE_FAILED
+PROFILE_COMPLETE</code></pre>
+<h3>8.10 Backend behavior</h3>
+<p>The School Profile Service should:</p>
+<ul>
+<li>Validate required fields.</li>
+<li>Normalize phone numbers.</li>
+<li>Validate address.</li>
+<li>Geo-index the school location.</li>
+<li>Store timezone explicitly.</li>
+<li>Link school to owner user.</li>
+<li>Compute early revenue leakage estimates.</li>
+<li>Create default settings for communication windows.</li>
+<li>Prevent duplicate school records for the same owner unless multi-location is enabled.</li>
+</ul>
+<h3>8.11 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>schools table
+INSERT: user_id, name, location, phone, classes, created_at</code></pre>
+<p>Recommended expanded school record:</p>
+<pre><code>school_id
+owner_user_id
+name
+discipline
+website
+phone
+address_line_1
+address_line_2
+city
+state
+postal_code
+country
+timezone
+latitude
+longitude
+current_software
+trial_source
+monthly_trial_volume
+average_membership_price_cents
+enrollment_fee_cents
+average_student_lifetime_months
+classes_offered_json
+staff_alerts_json
+profile_status
+created_at
+updated_at
+completed_at</code></pre>
+<h3>8.12 Failure states</h3>
+<p>Invalid phone:</p>
+<pre><code>Enter the phone number staff or prospects already recognize for your school.</code></pre>
+<p>Invalid address:</p>
+<pre><code>We could not validate that school address. You can still continue, but review the timezone before activating reminders.</code></pre>
+<p>Auto-save failure:</p>
+<pre><code>Your changes are stored on this device but were not saved to MatBoss yet. Check your connection and retry.</code></pre>
+<h3>8.13 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Profile started.</li>
+<li>Profile auto-save success rate.</li>
+<li>Required field completion rate.</li>
+<li>Current software distribution.</li>
+<li>Trial volume distribution.</li>
+<li>Profile completion rate.</li>
+<li>Time from account setup to profile completion.</li>
+</ul>
+<p>Events:</p>
+<pre><code>school_profile_started
+school_profile_autosaved
+school_profile_autosave_failed
+school_profile_completed
+school_revenue_estimate_generated</code></pre>
+<h3>8.14 Perfect example</h3>
+<p>Daniel completes the profile:</p>
+<pre><code>School: Pacific Coast Jiu Jitsu
+Discipline: Brazilian Jiu Jitsu
+Location: San Diego, CA
+Current software: Zen Planner
+Monthly trials: 21 to 40
+Trial type: 7-day trial
+Average membership: $179/month
+Enrollment fee: $99
+Average lifetime: 18 months</code></pre>
+<p>MatBoss estimates that one recovered student is worth about $3,321 before retention variation. The UI explains that even one recovered enrollment can materially cover the system cost.</p>
+<h2>9. Stage 5: Integration</h2>
+<h3>9.1 Stage objective</h3>
+<p>The integration stage connects MatBoss to the place where trial data already exists.</p>
+<p>This is the highest-risk onboarding step because integration failure can stop activation. The perfect process provides multiple paths, explains why connection matters, and gives fallback options.</p>
+<h3>9.2 Core integration message</h3>
+<p>The screen should open with:</p>
+<pre><code>Connect the system that already receives your trial bookings.
+
+MatBoss will not replace it. MatBoss reads the trial events, detects follow-up moments, and activates reminders, no-show recovery, and enrollment follow-up.</code></pre>
+<h3>9.3 Supported integration types</h3>
+<p>The architecture mentions:</p>
+<ul>
+<li>OAuth flow.</li>
+<li>API key entry.</li>
+<li>Connection test.</li>
+<li>Zen Planner.</li>
+<li>Mindbody.</li>
+<li>12+ integrations.</li>
+</ul>
+<p>The perfect connector should support:</p>
+<pre><code>OAuth connection
+API key connection
+Webhook connection
+Calendar connection
+Email parsing
+CSV import
+Manual hosted MatBoss form
+Assisted setup</code></pre>
+<p>This prevents the onboarding from collapsing if a provider does not offer clean OAuth.</p>
+<h3>9.4 Integration provider cards</h3>
+<p>Recommended provider cards:</p>
+<pre><code>Zen Planner
+Best if your trials are booked or managed in Zen Planner.
+Connection method: API or assisted credentials depending on account permissions.</code></pre>
+<pre><code>Mindbody
+Best if trial appointments, intro offers, or leads are managed in Mindbody.
+Connection method: OAuth or API credentials depending on account setup.</code></pre>
+<pre><code>Kicksite
+Best if your martial arts leads and prospects are tracked in Kicksite.
+Connection method: API, export, or email parser fallback.</code></pre>
+<pre><code>Gymdesk
+Best if you manage leads, trials, and members in Gymdesk.
+Connection method: API, webhook, or CSV fallback.</code></pre>
+<pre><code>Manual or Other
+Use this if your trial requests arrive by email, website form, spreadsheet, DMs, or staff text.
+MatBoss can still activate a fallback workflow.</code></pre>
+<h3>9.5 OAuth flow</h3>
+<p>Steps:</p>
+<ol>
+<li>Owner selects provider.</li>
+<li>MatBoss redirects to provider authorization.</li>
+<li>Owner approves access.</li>
+<li>Provider redirects back to MatBoss.</li>
+<li>Backend stores access token encrypted.</li>
+<li>Backend tests data access.</li>
+<li>Backend pulls a small sample of recent trial records.</li>
+<li>Owner confirms field mapping.</li>
+<li>Integration status becomes connected.</li>
+</ol>
+<h3>9.6 API key flow</h3>
+<p>Steps:</p>
+<ol>
+<li>Owner selects provider.</li>
+<li>UI shows exact instructions to find API key.</li>
+<li>Owner enters API key.</li>
+<li>Backend encrypts key before storage.</li>
+<li>Backend tests authentication.</li>
+<li>Backend pulls sample records.</li>
+<li>Owner confirms mapping.</li>
+</ol>
+<p>Example helper copy:</p>
+<pre><code>Paste the API key from your current school software. MatBoss encrypts this credential and uses it only to read trial and enrollment events needed for automation.</code></pre>
+<h3>9.7 Email parser fallback</h3>
+<p>If a school cannot connect through API or OAuth, MatBoss should generate a unique forwarding address:</p>
+<pre><code>pacific-coast-jiu-jitsu@intake.matboss.online</code></pre>
+<p>The owner can forward trial booking notification emails to that address.</p>
+<p>The parser extracts:</p>
+<ul>
+<li>Prospect name.</li>
+<li>Prospect email.</li>
+<li>Prospect phone.</li>
+<li>Trial class date.</li>
+<li>Trial class time.</li>
+<li>Class type.</li>
+<li>Source.</li>
+</ul>
+<p>The UI should provide provider-specific forwarding instructions.</p>
+<h3>9.8 CSV fallback</h3>
+<p>If the owner has trial data in a spreadsheet, MatBoss should support CSV upload with field mapping.</p>
+<p>Required columns:</p>
+<pre><code>Prospect name
+Phone or email
+Trial date
+Trial status</code></pre>
+<p>Recommended columns:</p>
+<pre><code>Source
+Class type
+Parent name
+Membership interest
+Staff owner
+Notes</code></pre>
+<p>CSV import should be treated as a temporary bridge, not the ideal ongoing setup.</p>
+<h3>9.9 Hosted MatBoss form fallback</h3>
+<p>If the school has no usable integration, MatBoss should offer a hosted form:</p>
+<pre><code>Use MatBoss Trial Intake Form</code></pre>
+<p>This form can be embedded or linked from the school&#x27;s website. It captures trial leads directly into MatBoss until the deeper integration is complete.</p>
+<p>Fields:</p>
+<pre><code>Student name
+Parent name if minor
+Email
+Phone
+Preferred class
+Preferred day/time
+Age
+Experience level
+How did you hear about us?</code></pre>
+<h3>9.10 Connection test</h3>
+<p>The connection test should show:</p>
+<pre><code>Authentication: Passed
+Recent trial records: 18 found
+Required fields: 5 of 5 mapped
+Upcoming trial classes: 7 found
+Last sync: Just now</code></pre>
+<p>If something fails:</p>
+<pre><code>Authentication: Passed
+Trial records: Not found
+Recommended fix: Choose where your trial bookings are stored, or use email forwarding.</code></pre>
+<h3>9.11 Field mapping</h3>
+<p>MatBoss must map external fields into canonical internal fields.</p>
+<p>Canonical prospect fields:</p>
+<pre><code>external_id
+first_name
+last_name
+student_name
+parent_name
+email
+phone
+age
+discipline_interest
+source
+notes</code></pre>
+<p>Canonical trial fields:</p>
+<pre><code>trial_id
+prospect_id
+school_id
+scheduled_start_at
+scheduled_end_at
+class_name
+status
+assigned_staff
+created_at_source
+updated_at_source</code></pre>
+<p>Canonical status values:</p>
+<pre><code>BOOKED
+CONFIRMED
+REMINDER_SENT
+SHOWED
+NO_SHOW
+REBOOKED
+ENROLLED
+LOST
+UNKNOWN</code></pre>
+<h3>9.12 Backend behavior</h3>
+<p>The Integration Orchestrator should:</p>
+<ul>
+<li>Manage provider-specific connection flows.</li>
+<li>Encrypt credentials.</li>
+<li>Store provider metadata.</li>
+<li>Run connection tests.</li>
+<li>Trigger initial sync.</li>
+<li>Create sync logs.</li>
+<li>Normalize records.</li>
+<li>Detect duplicates.</li>
+<li>Map provider fields to MatBoss fields.</li>
+<li>Schedule ongoing sync.</li>
+<li>Raise integration health alerts.</li>
+</ul>
+<p>The API Connector should:</p>
+<ul>
+<li>Pull trial data.</li>
+<li>Pull prospect data.</li>
+<li>Pull enrollment status where available.</li>
+<li>Handle rate limits.</li>
+<li>Retry transient errors.</li>
+<li>Back off on provider failure.</li>
+<li>Log permanent errors clearly.</li>
+</ul>
+<h3>9.13 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>integrations table
+INSERT: school_id, provider, api_key (encrypted), status, synced_at
+
+sync_logs table
+INSERT: integration_id, records_synced, last_sync, errors</code></pre>
+<p>Recommended expanded <code>integrations</code> record:</p>
+<pre><code>integration_id
+school_id
+provider
+connection_type
+credential_encrypted
+oauth_access_token_encrypted
+oauth_refresh_token_encrypted
+scopes
+status
+health_status
+last_tested_at
+last_synced_at
+sync_frequency_minutes
+field_mapping_json
+created_at
+updated_at
+disabled_at
+error_code
+error_message</code></pre>
+<p>Recommended <code>sync_logs</code> record:</p>
+<pre><code>sync_log_id
+integration_id
+school_id
+sync_started_at
+sync_finished_at
+status
+records_seen
+records_created
+records_updated
+records_skipped
+errors_json
+provider_rate_limited
+next_retry_at</code></pre>
+<h3>9.14 Security requirements</h3>
+<p>Integration credentials must:</p>
+<ul>
+<li>Be encrypted at rest.</li>
+<li>Never be returned to the frontend after save.</li>
+<li>Be masked in UI.</li>
+<li>Be scoped to minimum required access where possible.</li>
+<li>Be rotatable.</li>
+<li>Be deletable.</li>
+<li>Be logged only as metadata, never raw secrets.</li>
+</ul>
+<p>Access should be limited by role. Staff users should not be able to view credentials unless explicitly authorized.</p>
+<h3>9.15 Failure states</h3>
+<p>Invalid credentials:</p>
+<pre><code>The connection was rejected. Check the API key or reconnect with the correct account permissions.</code></pre>
+<p>No trial data found:</p>
+<pre><code>Connection succeeded, but MatBoss did not find trial records in this account. Choose where trial bookings are stored or use the forwarding fallback.</code></pre>
+<p>Provider outage:</p>
+<pre><code>The provider is not responding right now. Your account is saved. MatBoss will retry automatically and you can continue with a temporary fallback.</code></pre>
+<p>Field mapping incomplete:</p>
+<pre><code>MatBoss needs at least a name and phone or email to activate follow-up. Map the missing field or choose another intake source.</code></pre>
+<h3>9.16 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Integration provider selected.</li>
+<li>Connection started.</li>
+<li>OAuth returned.</li>
+<li>API key submitted.</li>
+<li>Connection test passed.</li>
+<li>Connection test failed.</li>
+<li>Initial sync records found.</li>
+<li>Field mapping completed.</li>
+<li>Fallback selected.</li>
+<li>Assisted setup requested.</li>
+</ul>
+<p>Events:</p>
+<pre><code>integration_started
+integration_provider_selected
+integration_credentials_submitted
+integration_test_passed
+integration_test_failed
+integration_initial_sync_started
+integration_initial_sync_completed
+integration_fallback_selected
+integration_connected</code></pre>
+<h3>9.17 Perfect example</h3>
+<p>Daniel selects Zen Planner. He connects through the available method. MatBoss tests the connection and finds:</p>
+<pre><code>23 recent prospect records
+9 upcoming trial classes
+4 no-shows in the last 14 days</code></pre>
+<p>MatBoss maps:</p>
+<pre><code>Zen Planner prospect name -&gt; MatBoss student_name
+Zen Planner contact email -&gt; MatBoss email
+Zen Planner mobile phone -&gt; MatBoss phone
+Zen Planner appointment date -&gt; MatBoss scheduled_start_at
+Zen Planner appointment status -&gt; MatBoss trial status</code></pre>
+<p>The owner sees &quot;Connection healthy&quot; and continues to automation.</p>
+<h2>10. Stage 6: Automation</h2>
+<h3>10.1 Stage objective</h3>
+<p>The automation stage turns profile and integration data into live workflows.</p>
+<p>The owner should not be asked to design complex automation logic from scratch. The perfect process gives them a recommended baseline, shows the sequence in plain English, and lets them make simple timing and copy adjustments.</p>
+<h3>10.2 Recommended workflow preset</h3>
+<p>Preset name:</p>
+<pre><code>San Diego Trial Recovery Baseline</code></pre>
+<p>Preset description:</p>
+<pre><code>A disciplined follow-up system for martial arts schools that book trial classes. It confirms the trial, sends reminders, recovers no-shows quickly, and follows up after class until the enrollment opportunity is resolved.</code></pre>
+<p>Included workflows:</p>
+<ol>
+<li>New trial booked confirmation.</li>
+<li>Trial reminder sequence.</li>
+<li>No-show recovery sequence.</li>
+<li>Trial completed enrollment follow-up.</li>
+<li>Cold trial reactivation.</li>
+<li>Owner/staff alert sequence.</li>
+</ol>
+<h3>10.3 Workflow 1: New trial booked confirmation</h3>
+<p>Trigger:</p>
+<pre><code>Trial status changes to BOOKED</code></pre>
+<p>Timing:</p>
+<pre><code>Immediately after booking</code></pre>
+<p>SMS example:</p>
+<pre><code>Hi Maya, you are booked for your trial class at Pacific Coast Jiu Jitsu on Tuesday at 5:30 PM. Reply YES to confirm or HELP if you need a different time.</code></pre>
+<p>Email example:</p>
+<pre><code>Subject: Your trial class is booked
+
+Hi Maya,
+
+Your trial class at Pacific Coast Jiu Jitsu is booked for Tuesday at 5:30 PM.
+
+Please arrive 10 minutes early. Wear comfortable athletic clothes and bring water.
+
+If you need to reschedule, reply to this email or call the school at 619-555-0100.</code></pre>
+<p>Owner alert example:</p>
+<pre><code>New trial booked: Maya Thompson, Tuesday 5:30 PM, Kids BJJ. Source: Website form.</code></pre>
+<h3>10.4 Workflow 2: Trial reminder sequence</h3>
+<p>Trigger:</p>
+<pre><code>Trial scheduled_start_at is approaching and trial status is BOOKED or CONFIRMED</code></pre>
+<p>Recommended reminder timing:</p>
+<pre><code>24 hours before trial
+3 hours before trial
+30 minutes before trial</code></pre>
+<p>24-hour SMS:</p>
+<pre><code>Reminder: Maya&#x27;s trial class at Pacific Coast Jiu Jitsu is tomorrow at 5:30 PM. Reply YES to confirm or RESCHEDULE if another time works better.</code></pre>
+<p>3-hour SMS:</p>
+<pre><code>Maya&#x27;s trial class is today at 5:30 PM. Please arrive 10 minutes early. Reply RESCHEDULE if you cannot make it.</code></pre>
+<p>30-minute SMS:</p>
+<pre><code>Pacific Coast Jiu Jitsu trial starts in 30 minutes. We will see you soon.</code></pre>
+<h3>10.5 Workflow 3: No-show recovery sequence</h3>
+<p>Trigger:</p>
+<pre><code>Trial status changes to NO_SHOW</code></pre>
+<p>or:</p>
+<pre><code>Trial scheduled_end_at passed and status is still BOOKED or CONFIRMED</code></pre>
+<p>Recommended timing:</p>
+<pre><code>15 minutes after missed class
+4 hours after missed class if no reply
+Next morning if no reply
+Owner alert after second failed contact</code></pre>
+<p>15-minute SMS:</p>
+<pre><code>Hi Maya, we missed you at trial class today. No problem if something came up. Want us to hold a spot for another class this week?</code></pre>
+<p>4-hour SMS:</p>
+<pre><code>Quick follow-up from Pacific Coast Jiu Jitsu. We can move Maya&#x27;s trial to Wednesday or Thursday this week. Reply WED, THU, or HELP.</code></pre>
+<p>Next-morning SMS:</p>
+<pre><code>Last check-in about Maya&#x27;s trial class. If this week got busy, we can still help you pick a better time. Reply RESCHEDULE and we will send options.</code></pre>
+<p>Owner alert:</p>
+<pre><code>No-show recovery needed: Maya Thompson missed Tuesday 5:30 PM and has not replied after two messages. Recommended action: personal call today.</code></pre>
+<h3>10.6 Workflow 4: Trial completed enrollment follow-up</h3>
+<p>Trigger:</p>
+<pre><code>Trial status changes to SHOWED or COMPLETED</code></pre>
+<p>Timing:</p>
+<pre><code>1 hour after completed trial
+24 hours after completed trial if not enrolled
+48 hours after completed trial if not enrolled</code></pre>
+<p>1-hour SMS:</p>
+<pre><code>Thanks for coming to Pacific Coast Jiu Jitsu today. If Maya enjoyed class, the next step is choosing a membership option. Want us to send the beginner schedule and enrollment details?</code></pre>
+<p>24-hour SMS:</p>
+<pre><code>Following up from Maya&#x27;s trial class. The best progress comes from starting while motivation is fresh. Would you like help choosing the right beginner class?</code></pre>
+<p>48-hour owner alert:</p>
+<pre><code>Enrollment follow-up: Maya attended trial class 48 hours ago and has not enrolled. Recommended action: owner call or personal text.</code></pre>
+<h3>10.7 Workflow 5: Cold trial reactivation</h3>
+<p>Trigger:</p>
+<pre><code>Trial lead is older than 7 days, not enrolled, and not marked lost</code></pre>
+<p>SMS:</p>
+<pre><code>Hi Maya, checking back from Pacific Coast Jiu Jitsu. If you are still considering martial arts, we can help you restart with a beginner-friendly class this week.</code></pre>
+<p>Email:</p>
+<pre><code>Subject: Still interested in trying class?
+
+Hi Maya,
+
+If the original trial time did not work, we can help you choose a better beginner class.
+
+The easiest next step is to reply with the day that works best: Monday, Tuesday, Wednesday, or Saturday.</code></pre>
+<h3>10.8 Workflow 6: Staff alert sequence</h3>
+<p>Trigger examples:</p>
+<pre><code>High-value lead booked
+No-show without reply
+Trial completed but not enrolled within 24 hours
+Integration sync failed
+Reply needs human answer</code></pre>
+<p>Owner alert tone should be blunt and useful:</p>
+<pre><code>Enrollment opportunity at risk: Maya Thompson completed trial yesterday and has not enrolled. Call before 5 PM while interest is still fresh.</code></pre>
+<h3>10.9 Workflow builder UI</h3>
+<p>The architecture mentions drag-and-drop. The perfect UI should support drag-and-drop later, but the onboarding path should use a simpler approval screen first.</p>
+<p>Recommended layout:</p>
+<pre><code>Your recommended enrollment automation
+
+[1] Trial booked confirmation
+Sends immediately after a prospect books.
+
+[2] Trial reminders
+Sends 24 hours, 3 hours, and 30 minutes before class.
+
+[3] No-show recovery
+Starts 15 minutes after a missed trial.
+
+[4] Post-trial enrollment follow-up
+Starts 1 hour after class if the student attended.
+
+[5] Owner alerts
+Notifies staff when human follow-up is needed.
+
+[Customize Timing] [Preview Messages] [Activate Baseline]</code></pre>
+<h3>10.10 Message customization</h3>
+<p>The owner should be able to customize:</p>
+<ul>
+<li>School display name.</li>
+<li>Reply-to phone.</li>
+<li>Reminder timing.</li>
+<li>Tone: direct, warm, parent-focused.</li>
+<li>Call-to-action words.</li>
+<li>Staff alert recipients.</li>
+</ul>
+<p>The owner should not be encouraged to rewrite every message during onboarding. That increases abandonment.</p>
+<p>Recommended prompt:</p>
+<pre><code>You can edit message wording later. For now, confirm the baseline so MatBoss can begin protecting trial bookings immediately.</code></pre>
+<h3>10.11 Compliance requirements</h3>
+<p>SMS and email automation must respect:</p>
+<ul>
+<li>Consent requirements.</li>
+<li>Opt-out language.</li>
+<li>Quiet hours.</li>
+<li>Regional sending rules.</li>
+<li>Sender identity.</li>
+<li>Unsubscribe handling.</li>
+</ul>
+<p>Every SMS workflow must stop if:</p>
+<pre><code>Prospect replies STOP
+Prospect is marked enrolled
+Prospect is marked lost
+Prospect asks not to be contacted</code></pre>
+<p>Quiet hours should default to the school&#x27;s timezone.</p>
+<p>Suggested default quiet hours:</p>
+<pre><code>Do not send SMS before 8:00 AM or after 8:00 PM local school time.</code></pre>
+<p>If an automation event happens during quiet hours, queue it for the next allowed window unless the message is a transactional confirmation that the user explicitly requested.</p>
+<h3>10.12 Backend behavior</h3>
+<p>The Workflow Engine should:</p>
+<ul>
+<li>Parse automation config.</li>
+<li>Validate triggers and actions.</li>
+<li>Create workflow state records.</li>
+<li>Prevent duplicate messages.</li>
+<li>Respect quiet hours.</li>
+<li>Respect opt-outs.</li>
+<li>Pause workflows when integration health fails.</li>
+<li>Resume safely after sync recovery.</li>
+<li>Track every action outcome.</li>
+</ul>
+<p>The Schedule Service should:</p>
+<ul>
+<li>Create scheduled jobs.</li>
+<li>Execute jobs idempotently.</li>
+<li>Retry failed sends.</li>
+<li>Log delivery status.</li>
+<li>Escalate repeated failures.</li>
+<li>Avoid sending after lead status changes.</li>
+</ul>
+<h3>10.13 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>workflows table
+INSERT: school_id, name, type, config_json, status
+
+workflow_steps table
+INSERT: workflow_id, step_order, action, timing, conditions</code></pre>
+<p>Recommended <code>workflows</code> record:</p>
+<pre><code>workflow_id
+school_id
+name
+type
+preset_code
+status
+config_json
+created_by_user_id
+activated_at
+paused_at
+created_at
+updated_at</code></pre>
+<p>Recommended <code>workflow_steps</code> record:</p>
+<pre><code>workflow_step_id
+workflow_id
+step_order
+trigger_type
+action_type
+channel
+message_template
+timing_offset_minutes
+conditions_json
+quiet_hours_behavior
+status
+created_at
+updated_at</code></pre>
+<p>Recommended workflow run record:</p>
+<pre><code>workflow_run_id
+workflow_id
+workflow_step_id
+school_id
+prospect_id
+trial_id
+scheduled_for
+executed_at
+status
+channel
+provider_message_id
+error_code
+error_message
+created_at
+updated_at</code></pre>
+<h3>10.14 Failure states</h3>
+<p>Missing phone/email:</p>
+<pre><code>Some trial records do not have phone or email. MatBoss will automate the records it can contact and flag incomplete records for staff review.</code></pre>
+<p>SMS provider unavailable:</p>
+<pre><code>SMS sending is delayed. MatBoss will retry and alert staff if a reminder cannot be sent before class.</code></pre>
+<p>Workflow conflict:</p>
+<pre><code>This workflow overlaps with another active sequence. Review duplicate steps before activation.</code></pre>
+<p>Opt-out detected:</p>
+<pre><code>This prospect opted out. MatBoss will not send additional automated messages.</code></pre>
+<h3>10.15 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Workflow preset viewed.</li>
+<li>Workflow preview opened.</li>
+<li>Message edited.</li>
+<li>Timing customized.</li>
+<li>Baseline activated.</li>
+<li>Workflow activation failed.</li>
+<li>Number of active workflows.</li>
+<li>Scheduled jobs created.</li>
+</ul>
+<p>Events:</p>
+<pre><code>workflow_builder_started
+workflow_preset_selected
+workflow_message_previewed
+workflow_timing_changed
+workflow_activated
+workflow_activation_failed
+workflow_job_scheduled</code></pre>
+<h3>10.16 Perfect example</h3>
+<p>Daniel reviews the baseline sequence and sees exactly when MatBoss will contact trial students. He does not rewrite messages. He confirms:</p>
+<pre><code>24-hour reminder
+3-hour reminder
+30-minute reminder
+15-minute no-show recovery
+4-hour no-show follow-up
+24-hour post-trial enrollment follow-up</code></pre>
+<p>MatBoss creates workflow and workflow step records, schedules jobs for upcoming trials, and marks automation as configured.</p>
+<h2>11. Stage 7: Trial Config</h2>
+<h3>11.1 Stage objective</h3>
+<p>Trial configuration converts general automation into the specific rules for the school.</p>
+<p>The architecture lists:</p>
+<ul>
+<li>Trial duration.</li>
+<li>Auto-follow-up timing.</li>
+<li>Enrollment thresholds.</li>
+</ul>
+<p>This stage should be short because most timing decisions should already be handled by the recommended workflow preset.</p>
+<h3>11.2 Configuration fields</h3>
+<p>Required:</p>
+<pre><code>Trial type
+Trial duration
+Default trial class length
+Follow-up start time after booking
+No-show detection method
+No-show recovery start delay
+Enrollment threshold
+Human escalation threshold</code></pre>
+<p>Recommended defaults:</p>
+<pre><code>Trial type: Single intro class or 7-day trial depending on profile answer
+No-show recovery start delay: 15 minutes after missed class
+Second recovery attempt: 4 hours after missed class
+Post-trial enrollment follow-up: 1 hour after completed class
+Human escalation: no response after 2 automated attempts</code></pre>
+<h3>11.3 Trial duration examples</h3>
+<p>Single intro class:</p>
+<pre><code>Trial starts when the student attends the scheduled intro class.
+Trial ends when the class is completed or missed.
+Enrollment follow-up begins 1 hour after attended class.
+No-show recovery begins 15 minutes after missed class.</code></pre>
+<p>7-day trial:</p>
+<pre><code>Trial starts on first scheduled class.
+Trial remains active for 7 days.
+MatBoss follows up after first attendance, missed first class, and trial expiration.
+Enrollment follow-up begins after first attendance and again near trial expiration.</code></pre>
+<p>14-day trial:</p>
+<pre><code>Trial starts on first attendance or scheduled start date, depending on school preference.
+MatBoss sends attendance nudges and enrollment prompts during the trial period.</code></pre>
+<h3>11.4 Enrollment threshold</h3>
+<p>The architecture mentions <code>threshold_amt</code>. This can be interpreted as a threshold amount tied to recovered revenue or enrollment value.</p>
+<p>Recommended configuration:</p>
+<pre><code>Minimum estimated value for owner alert</code></pre>
+<p>Example:</p>
+<pre><code>Alert owner personally when a trial opportunity is worth $1,500 or more in estimated lifetime value.</code></pre>
+<p>For most martial arts schools, all trial students may exceed the threshold. In that case, the threshold can default to:</p>
+<pre><code>Alert owner for every trial no-show and every attended trial not enrolled within 24 hours.</code></pre>
+<h3>11.5 No-show detection</h3>
+<p>No-show detection methods:</p>
+<pre><code>Provider status says NO_SHOW
+Attendance not marked by class end
+Staff manually marks no-show
+Calendar event ended without check-in
+No source status available, require staff review</code></pre>
+<p>The perfect process should clearly state which method is active.</p>
+<p>Example:</p>
+<pre><code>MatBoss will detect no-shows when Zen Planner shows the trial appointment as missed. If the status is not updated within 30 minutes after class, MatBoss will ask staff to confirm.</code></pre>
+<h3>11.6 Human escalation rules</h3>
+<p>Escalate to staff when:</p>
+<ul>
+<li>Prospect replies with a question.</li>
+<li>Prospect asks to reschedule but no times are available.</li>
+<li>Prospect misses a trial and ignores two messages.</li>
+<li>Prospect attends but does not enroll within 24 or 48 hours.</li>
+<li>Prospect has high estimated value.</li>
+<li>Integration data is unclear.</li>
+<li>Automation cannot send due to missing contact details.</li>
+</ul>
+<p>Owner alert example:</p>
+<pre><code>Human follow-up required: Jordan Lee replied &quot;Can we come Thursday?&quot; but no Thursday trial slot is mapped in MatBoss. Assign staff to respond.</code></pre>
+<h3>11.7 Backend behavior</h3>
+<p>The Trial Config Service should:</p>
+<ul>
+<li>Store trial rules.</li>
+<li>Validate timing rules.</li>
+<li>Prevent impossible timing.</li>
+<li>Calculate triggers.</li>
+<li>Activate automation when config is complete.</li>
+<li>Recalculate pending jobs if config changes.</li>
+<li>Keep version history for config changes.</li>
+</ul>
+<p>Impossible timing examples:</p>
+<ul>
+<li>24-hour reminder when the trial starts in 2 hours.</li>
+<li>Follow-up after trial expiration when trial duration is missing.</li>
+<li>SMS send time inside quiet hours without queue behavior.</li>
+</ul>
+<h3>11.8 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>trial_config table
+INSERT: school_id, duration_days, follow_up_hours, threshold_amt</code></pre>
+<p>Recommended expanded record:</p>
+<pre><code>trial_config_id
+school_id
+trial_type
+duration_days
+default_class_length_minutes
+reminder_offsets_json
+no_show_detection_method
+no_show_recovery_delay_minutes
+post_trial_follow_up_delay_minutes
+human_escalation_after_attempts
+estimated_value_threshold_cents
+quiet_hours_start
+quiet_hours_end
+timezone
+status
+created_at
+updated_at
+activated_at</code></pre>
+<h3>11.9 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Trial config started.</li>
+<li>Trial type selected.</li>
+<li>Defaults accepted.</li>
+<li>Defaults customized.</li>
+<li>Trial config activated.</li>
+<li>Activation blocked.</li>
+</ul>
+<p>Events:</p>
+<pre><code>trial_config_started
+trial_type_selected
+trial_config_defaults_accepted
+trial_config_customized
+trial_config_activated
+trial_config_activation_failed</code></pre>
+<h3>11.10 Perfect example</h3>
+<p>Daniel confirms:</p>
+<pre><code>Trial type: 7-day trial
+Trial duration: 7 days
+No-show recovery: 15 minutes after missed first class
+Post-trial enrollment follow-up: 1 hour after attended first class
+Escalate to owner: after 2 ignored messages
+Quiet hours: 8 PM to 8 AM Pacific Time</code></pre>
+<p>MatBoss activates the trial rules and schedules automation for upcoming trial bookings.</p>
+<h2>12. Stage 8: Dashboard Walkthrough</h2>
+<h3>12.1 Stage objective</h3>
+<p>The dashboard walkthrough teaches the owner how to read MatBoss without forcing them to explore every feature.</p>
+<p>The owner should leave this stage knowing:</p>
+<ul>
+<li>Which automations are active.</li>
+<li>How many trial opportunities MatBoss is monitoring.</li>
+<li>What baseline metrics matter.</li>
+<li>Where to see no-show recovery.</li>
+<li>What requires staff action.</li>
+</ul>
+<h3>12.2 Dashboard layout</h3>
+<p>The architecture lists:</p>
+<ul>
+<li>Metrics overview.</li>
+<li>Active automations.</li>
+<li>Recent conversions.</li>
+<li>Interactive tooltips.</li>
+</ul>
+<p>Recommended first dashboard sections:</p>
+<ol>
+<li>Enrollment Discipline Score.</li>
+<li>Trial Funnel.</li>
+<li>Active Automations.</li>
+<li>No-Show Recovery.</li>
+<li>Staff Actions Needed.</li>
+<li>Revenue Recovered.</li>
+<li>Integration Health.</li>
+<li>Recent Activity.</li>
+</ol>
+<h3>12.3 Enrollment Discipline Score</h3>
+<p>This score should summarize whether the school has follow-up under control.</p>
+<p>Inputs:</p>
+<ul>
+<li>Percent of trial bookings with reminders scheduled.</li>
+<li>Percent of no-shows contacted within target window.</li>
+<li>Percent of attended trials followed up within target window.</li>
+<li>Integration health.</li>
+<li>Unresolved staff actions.</li>
+</ul>
+<p>Example:</p>
+<pre><code>Enrollment Discipline Score: 82/100
+
+Strong:
+- 100 percent of upcoming trials have reminders scheduled.
+- No-show recovery is active.
+
+Needs attention:
+- 3 trial records are missing phone numbers.
+- 1 attended trial needs owner follow-up.</code></pre>
+<h3>12.4 Trial Funnel</h3>
+<p>Core metrics:</p>
+<pre><code>Trials booked
+Trials confirmed
+Trials attended
+No-shows
+No-shows recovered
+Trials enrolled
+Trial-to-enrollment conversion rate</code></pre>
+<p>If no data exists yet, show an empty state with baseline:</p>
+<pre><code>Your automation is live. MatBoss will begin filling this funnel as new trial bookings sync from Zen Planner.</code></pre>
+<p>Do not show a blank dashboard that makes the product feel broken.</p>
+<h3>12.5 Active Automations</h3>
+<p>Show:</p>
+<pre><code>Trial booked confirmation: Active
+Trial reminder sequence: Active
+No-show recovery: Active
+Post-trial enrollment follow-up: Active
+Owner alerts: Active</code></pre>
+<p>Each item should show:</p>
+<ul>
+<li>Trigger.</li>
+<li>Next scheduled run if applicable.</li>
+<li>Last successful run.</li>
+<li>Failure count.</li>
+</ul>
+<h3>12.6 No-Show Recovery</h3>
+<p>This should be a high-value dashboard card.</p>
+<p>Example:</p>
+<pre><code>No-show recovery this month
+
+No-shows detected: 6
+Contacted within 15 minutes: 5
+Rebooked: 3
+Still unresolved: 1
+Estimated recovered opportunity: $9,963</code></pre>
+<p>The recovered opportunity is not the same as guaranteed revenue. The UI must label it carefully.</p>
+<p>Good label:</p>
+<pre><code>Estimated recovered opportunity</code></pre>
+<p>Avoid:</p>
+<pre><code>Guaranteed revenue</code></pre>
+<h3>12.7 Staff Actions Needed</h3>
+<p>This section prevents automation from hiding human work.</p>
+<p>Examples:</p>
+<pre><code>Call Maya Thompson
+Attended trial yesterday. Not enrolled. High value opportunity.</code></pre>
+<pre><code>Review missing phone number
+Lead imported from website form without contact phone.</code></pre>
+<pre><code>Reconnect Mindbody
+Sync failed 3 times due to expired permission.</code></pre>
+<h3>12.8 Integration Health</h3>
+<p>Show:</p>
+<pre><code>Provider: Zen Planner
+Status: Healthy
+Last sync: 4 minutes ago
+Records synced today: 12
+Next sync: in 11 minutes</code></pre>
+<p>If unhealthy:</p>
+<pre><code>Status: Needs attention
+Issue: Permission expired
+Action: Reconnect Zen Planner</code></pre>
+<h3>12.9 Interactive walkthrough</h3>
+<p>Use tooltips in a specific order:</p>
+<ol>
+<li>&quot;This is your Enrollment Discipline Score.&quot;</li>
+<li>&quot;This funnel shows where trial students are moving or leaking.&quot;</li>
+<li>&quot;These automations are currently active.&quot;</li>
+<li>&quot;This card shows no-show recovery results.&quot;</li>
+<li>&quot;This list shows where human follow-up is needed.&quot;</li>
+<li>&quot;This confirms your integration is healthy.&quot;</li>
+</ol>
+<p>The walkthrough should take under two minutes.</p>
+<h3>12.10 Backend behavior</h3>
+<p>The Analytics Aggregator should:</p>
+<ul>
+<li>Fetch trial metrics.</li>
+<li>Calculate rates.</li>
+<li>Calculate no-show recovery metrics.</li>
+<li>Calculate estimated opportunity.</li>
+<li>Format dashboard data.</li>
+<li>Cache results.</li>
+<li>Handle empty states.</li>
+<li>Separate confirmed revenue from estimated opportunity.</li>
+</ul>
+<h3>12.11 Database operations</h3>
+<p>The architecture references a <code>metrics view</code>:</p>
+<pre><code>SELECT: show_rate, convert_rate, revenue_recovered, automations_active</code></pre>
+<p>Recommended dashboard view fields:</p>
+<pre><code>school_id
+period_start
+period_end
+trials_booked
+trials_confirmed
+trials_showed
+trials_no_showed
+no_shows_contacted
+no_shows_rebooked
+trials_enrolled
+show_rate
+no_show_rate
+rebooking_rate
+conversion_rate
+estimated_recovered_opportunity_cents
+confirmed_recovered_revenue_cents
+admin_hours_saved_estimate
+automations_active
+staff_actions_open
+integration_health_status
+calculated_at</code></pre>
+<h3>12.12 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Dashboard first viewed.</li>
+<li>Walkthrough started.</li>
+<li>Walkthrough completed.</li>
+<li>Tooltip skipped.</li>
+<li>Staff action clicked.</li>
+<li>Integration health clicked.</li>
+<li>Revenue card viewed.</li>
+</ul>
+<p>Events:</p>
+<pre><code>dashboard_first_viewed
+dashboard_walkthrough_started
+dashboard_walkthrough_completed
+dashboard_tooltip_skipped
+staff_action_opened
+integration_health_opened</code></pre>
+<h3>12.13 Perfect example</h3>
+<p>Daniel lands on the dashboard. It shows:</p>
+<pre><code>Integration: Healthy
+Upcoming trials monitored: 9
+Active automations: 5
+Trial reminders scheduled: 21
+No-show recovery: Active
+Dashboard data: Waiting for first new trial event</code></pre>
+<p>The walkthrough explains how the metrics will populate. Daniel knows the system is live even before the first recovered student appears.</p>
+<h2>13. Stage 9: Success</h2>
+<h3>13.1 Stage objective</h3>
+<p>The success stage marks onboarding complete and gives the owner a clear next path.</p>
+<p>This should not be a generic &quot;You&#x27;re done&quot; page. It should confirm exactly what is live.</p>
+<h3>13.2 Success page content</h3>
+<p>Header:</p>
+<pre><code>Your MatBoss Enrollment Engine is active</code></pre>
+<p>Subheader:</p>
+<pre><code>MatBoss is now monitoring trial bookings, sending reminders, recovering no-shows, and flagging enrollment follow-up opportunities for your school.</code></pre>
+<p>Activation checklist:</p>
+<pre><code>Account verified
+Billing active
+School profile complete
+Integration connected
+Trial data synced
+Reminder workflow active
+No-show recovery active
+Enrollment follow-up active
+Dashboard ready</code></pre>
+<p>If integration fallback is active:</p>
+<pre><code>Temporary intake path active
+Assisted integration setup pending</code></pre>
+<h3>13.3 Next steps</h3>
+<p>Recommended next actions:</p>
+<pre><code>1. Watch your dashboard after the next trial class.
+2. Respond quickly to staff action alerts.
+3. Review your first 7-day Enrollment Discipline report.
+4. Schedule assisted optimization if MatBoss flags missing data.</code></pre>
+<p>Support options:</p>
+<pre><code>Book setup help
+Contact support
+Read integration guide
+Preview active messages
+Invite staff member</code></pre>
+<h3>13.4 Confirmation email</h3>
+<p>Subject:</p>
+<pre><code>Your MatBoss Enrollment Engine is active</code></pre>
+<p>Body:</p>
+<pre><code>Your MatBoss onboarding is complete.
+
+Active for Pacific Coast Jiu Jitsu:
+
+- Trial booking confirmation
+- Trial reminder sequence
+- No-show recovery
+- Post-trial enrollment follow-up
+- Owner alerts
+- Dashboard reporting
+
+What to watch next:
+
+After your next trial class, check the dashboard for reminders sent, no-show recovery, and enrollment follow-up actions.
+
+If MatBoss flags a staff action, handle it quickly. Automation protects the follow-up window, but some high-value moments still need human contact.</code></pre>
+<h3>13.5 Backend behavior</h3>
+<p>The Onboarding Webhook should:</p>
+<ul>
+<li>Mark account active.</li>
+<li>Set <code>onboarding_status = ONBOARDING_COMPLETE</code>.</li>
+<li>Set <code>onboarding_completed_at</code>.</li>
+<li>Send confirmation email.</li>
+<li>Create audit log event.</li>
+<li>Notify internal success/support channel if used.</li>
+<li>Schedule first 7-day report.</li>
+<li>Schedule first 30-day review.</li>
+</ul>
+<h3>13.6 Database writes</h3>
+<p>The architecture lists:</p>
+<pre><code>audit_log table
+INSERT: user_id, action, timestamp, status = &quot;ONBOARDING_COMPLETE&quot;</code></pre>
+<p>Recommended audit log record:</p>
+<pre><code>audit_log_id
+user_id
+school_id
+action = ONBOARDING_COMPLETE
+status = SUCCESS
+metadata_json
+created_at
+ip_hash
+actor_type = SYSTEM</code></pre>
+<p>Update user:</p>
+<pre><code>users.onboarding_status = ONBOARDING_COMPLETE
+users.onboarding_completed_at = current timestamp</code></pre>
+<p>Update school:</p>
+<pre><code>schools.profile_status = ACTIVE
+schools.activated_at = current timestamp</code></pre>
+<h3>13.7 Metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Onboarding completed.</li>
+<li>Success page viewed.</li>
+<li>Confirmation email sent.</li>
+<li>First support action clicked.</li>
+<li>First dashboard return.</li>
+<li>First 7-day report opened.</li>
+</ul>
+<p>Events:</p>
+<pre><code>onboarding_completed
+success_page_viewed
+confirmation_email_sent
+dashboard_returned_after_success
+first_report_scheduled</code></pre>
+<h3>13.8 Perfect example</h3>
+<p>Daniel sees:</p>
+<pre><code>Pacific Coast Jiu Jitsu is active.
+
+9 upcoming trial classes are being monitored.
+21 reminder messages are scheduled.
+No-show recovery will start 15 minutes after a missed trial.
+Your first Enrollment Discipline report will be ready in 7 days.</code></pre>
+<p>This confirms the system is not merely configured. It is operating.</p>
+<h2>14. Cross-Stage Data Model</h2>
+<p>The perfect onboarding process needs a coherent state model. Without this, frontend screens, backend services, Stripe webhooks, integrations, and workflow activation can disagree about account status.</p>
+<h3>14.1 User states</h3>
+<pre><code>PENDING_EMAIL_VERIFICATION
+EMAIL_VERIFIED
+ACCOUNT_SETUP_STARTED
+ACCOUNT_SETUP_COMPLETE
+SCHOOL_PROFILE_STARTED
+SCHOOL_PROFILE_COMPLETE
+INTEGRATION_STARTED
+INTEGRATION_CONNECTED
+INTEGRATION_FALLBACK_ACTIVE
+AUTOMATION_CONFIGURED
+TRIAL_CONFIG_ACTIVE
+DASHBOARD_READY
+ONBOARDING_COMPLETE</code></pre>
+<h3>14.2 Subscription states</h3>
+<pre><code>NOT_STARTED
+STARTED
+PAYMENT_PENDING
+PAYMENT_FAILED
+ACTIVE
+PAST_DUE
+CANCELED
+MANUAL_APPROVAL</code></pre>
+<h3>14.3 Integration states</h3>
+<pre><code>NOT_STARTED
+PROVIDER_SELECTED
+AUTH_PENDING
+TESTING
+CONNECTED
+CONNECTED_WITH_WARNINGS
+FAILED
+FALLBACK_ACTIVE
+ASSISTED_SETUP_REQUIRED
+DISABLED</code></pre>
+<h3>14.4 Workflow states</h3>
+<pre><code>DRAFT
+CONFIGURED
+ACTIVE
+PAUSED
+ERROR
+DISABLED</code></pre>
+<h3>14.5 Trial states</h3>
+<pre><code>BOOKED
+CONFIRMED
+REMINDER_SENT
+SHOWED
+NO_SHOW
+REBOOKED
+ENROLLED
+LOST
+UNKNOWN</code></pre>
+<h3>14.6 Onboarding progress calculation</h3>
+<p>Progress should not be a simple visual percentage based only on screen route. It should reflect durable backend state.</p>
+<p>Example:</p>
+<pre><code>Signup complete: users row exists
+Email verified: users.email_verified_at exists
+Billing active: subscription status is ACTIVE or approved equivalent
+Profile complete: required school fields complete
+Integration connected: integration status CONNECTED or fallback active
+Automation active: at least one workflow status ACTIVE
+Trial config active: trial_config status ACTIVE
+Dashboard ready: metrics endpoint can load
+Complete: audit log ONBOARDING_COMPLETE exists</code></pre>
+<h2>15. Notifications and Messaging</h2>
+<p>The onboarding process should include system-generated emails and optional SMS updates for the owner.</p>
+<h3>15.1 Owner onboarding emails</h3>
+<p>Recommended emails:</p>
+<ol>
+<li>Verification code.</li>
+<li>Payment receipt or subscription active confirmation.</li>
+<li>Profile incomplete reminder.</li>
+<li>Integration connection confirmation.</li>
+<li>Automation active confirmation.</li>
+<li>Onboarding complete confirmation.</li>
+<li>First 7-day report.</li>
+<li>First 30-day review.</li>
+</ol>
+<h3>15.2 Profile incomplete reminder</h3>
+<p>Send if the owner verifies email but does not complete profile within 2 hours.</p>
+<p>Subject:</p>
+<pre><code>Finish activating MatBoss for your school</code></pre>
+<p>Body:</p>
+<pre><code>Your account is created, but MatBoss still needs your school profile before it can activate trial reminders and no-show recovery.
+
+Continue setup:
+[Resume Onboarding]</code></pre>
+<h3>15.3 Integration incomplete reminder</h3>
+<p>Send if profile is complete but no integration or fallback is active within 12 hours.</p>
+<p>Subject:</p>
+<pre><code>Your trial recovery system needs an intake source</code></pre>
+<p>Body:</p>
+<pre><code>MatBoss needs one source for trial bookings before automation can run.
+
+You can connect your current software, forward booking emails, upload a CSV, or use a temporary MatBoss trial form.</code></pre>
+<h3>15.4 Automation active email</h3>
+<p>Subject:</p>
+<pre><code>Your trial follow-up automation is active</code></pre>
+<p>Body:</p>
+<pre><code>MatBoss is now protecting your trial follow-up window.
+
+Active workflows:
+- Trial confirmation
+- Trial reminders
+- No-show recovery
+- Post-trial enrollment follow-up
+- Owner alerts
+
+Next step: watch the dashboard after your next trial class.</code></pre>
+<h2>16. Staff and Internal Operations</h2>
+<p>The perfect onboarding process should also help the MatBoss team know which accounts need human support.</p>
+<h3>16.1 Internal alerts</h3>
+<p>Alert the MatBoss team when:</p>
+<ul>
+<li>Payment succeeds but profile is incomplete after 24 hours.</li>
+<li>Integration fails more than twice.</li>
+<li>Owner chooses assisted setup.</li>
+<li>No trial records are found after integration.</li>
+<li>Account reaches onboarding complete.</li>
+<li>Account has no synced trial data after 7 days.</li>
+<li>First recovered no-show occurs.</li>
+</ul>
+<h3>16.2 Internal account view</h3>
+<p>The internal view should show:</p>
+<pre><code>Owner name
+School name
+Phone
+Email
+City
+Current software
+Trial volume
+Subscription status
+Onboarding status
+Integration status
+Active workflows
+Last sync
+Open support flags
+Next recommended action</code></pre>
+<h3>16.3 Support playbooks</h3>
+<p>Common playbooks:</p>
+<ul>
+<li>&quot;Owner cannot find API key.&quot;</li>
+<li>&quot;Mindbody connection succeeds but no trials appear.&quot;</li>
+<li>&quot;Zen Planner data has no phone numbers.&quot;</li>
+<li>&quot;School uses only website form emails.&quot;</li>
+<li>&quot;Owner wants custom message copy.&quot;</li>
+<li>&quot;Payment succeeded but subscription webhook delayed.&quot;</li>
+<li>&quot;Owner wants staff member invited.&quot;</li>
+</ul>
+<p>Each playbook should end with an account state update so the onboarding progress remains accurate.</p>
+<h2>17. Error Recovery Philosophy</h2>
+<p>A perfect onboarding flow never says, &quot;You cannot continue.&quot; It says, &quot;Here is the next viable path.&quot;</p>
+<h3>17.1 Integration failure recovery</h3>
+<p>If provider connection fails:</p>
+<pre><code>Option 1: Try again
+Option 2: Use booking email forwarding
+Option 3: Upload a CSV
+Option 4: Use MatBoss trial form
+Option 5: Book assisted setup</code></pre>
+<h3>17.2 Payment failure recovery</h3>
+<p>If payment fails:</p>
+<pre><code>Option 1: Try another card
+Option 2: Use bank transfer if supported
+Option 3: Contact support
+Option 4: Resume setup later</code></pre>
+<h3>17.3 Missing data recovery</h3>
+<p>If trial data lacks phone numbers:</p>
+<pre><code>MatBoss will still import the records and flag missing contact fields.</code></pre>
+<p>If trial data lacks status:</p>
+<pre><code>MatBoss can run reminders but may require staff confirmation for no-shows.</code></pre>
+<p>If class times are missing:</p>
+<pre><code>MatBoss cannot schedule pre-class reminders until class time is mapped. Use owner alerts or intake form fallback.</code></pre>
+<h2>18. Analytics and Success Metrics</h2>
+<h3>18.1 Onboarding funnel metrics</h3>
+<p>Track completion rate for each stage:</p>
+<pre><code>Landing CTA clicked
+Signup completed
+Email verified
+Billing completed
+Profile completed
+Integration connected or fallback active
+Workflow activated
+Trial config active
+Dashboard viewed
+Onboarding completed</code></pre>
+<h3>18.2 Time metrics</h3>
+<p>Track:</p>
+<pre><code>Time to signup
+Time to email verification
+Time to payment
+Time to profile completion
+Time to integration connected
+Time to automation active
+Time to onboarding complete
+Time to first synced trial
+Time to first sent reminder
+Time to first no-show recovery message
+Time to first recovered no-show
+Time to first enrollment influenced</code></pre>
+<h3>18.3 Activation metrics</h3>
+<p>Core activation definition:</p>
+<pre><code>A school is activated when at least one trial source is connected or active, at least one trial workflow is active, and at least one upcoming or newly captured trial can receive automation.</code></pre>
+<p>Stronger activation definition:</p>
+<pre><code>A school is meaningfully activated when MatBoss sends the first trial reminder or no-show recovery message.</code></pre>
+<p>Success definition:</p>
+<pre><code>A school is successful when MatBoss influences at least one rebooking, enrollment follow-up, or recovered enrollment opportunity within the first 30 days.</code></pre>
+<h3>18.4 Product metrics</h3>
+<p>Track:</p>
+<ul>
+<li>Show rate.</li>
+<li>No-show rate.</li>
+<li>No-show contact speed.</li>
+<li>No-show rebooking rate.</li>
+<li>Trial-to-enrollment conversion rate.</li>
+<li>Enrollment follow-up speed.</li>
+<li>Staff action completion rate.</li>
+<li>Admin hours saved estimate.</li>
+<li>Estimated recovered opportunity.</li>
+<li>Confirmed recovered revenue.</li>
+</ul>
+<h3>18.5 Warning metrics</h3>
+<p>Flag accounts when:</p>
+<ul>
+<li>No integration or fallback after 24 hours.</li>
+<li>No synced trial records after 72 hours.</li>
+<li>Workflows active but no messages sent after 7 days.</li>
+<li>Integration unhealthy for more than 12 hours.</li>
+<li>Staff actions open for more than 48 hours.</li>
+<li>Payment active but onboarding incomplete after 72 hours.</li>
+</ul>
+<h2>19. Example End-to-End Owner Journey</h2>
+<h3>19.1 Scenario</h3>
+<p>Owner:</p>
+<pre><code>Daniel Reyes</code></pre>
+<p>School:</p>
+<pre><code>Pacific Coast Jiu Jitsu</code></pre>
+<p>Location:</p>
+<pre><code>San Diego, CA</code></pre>
+<p>Current software:</p>
+<pre><code>Zen Planner</code></pre>
+<p>Monthly trials:</p>
+<pre><code>28</code></pre>
+<p>Current issue:</p>
+<pre><code>Trial students book online, but 30 percent miss the first class. Staff usually follow up one or two days later.</code></pre>
+<h3>19.2 Signup</h3>
+<p>Daniel clicks:</p>
+<pre><code>Start Enrollment System Setup</code></pre>
+<p>He enters account details and creates a user. MatBoss sends a verification code.</p>
+<h3>19.3 Verification</h3>
+<p>Daniel enters the code. MatBoss verifies the account and advances him to account setup.</p>
+<h3>19.4 Payment</h3>
+<p>Daniel sees:</p>
+<pre><code>$119 setup
+$197 first month
+$316 due today</code></pre>
+<p>He pays. Stripe confirms. MatBoss records the subscription.</p>
+<h3>19.5 School profile</h3>
+<p>Daniel enters:</p>
+<pre><code>Pacific Coast Jiu Jitsu
+Brazilian Jiu Jitsu
+San Diego, CA
+28 monthly trials
+$179 average membership
+7-day trial
+Zen Planner</code></pre>
+<p>MatBoss calculates:</p>
+<pre><code>If 8 trials no-show monthly and 3 are recovered, estimated opportunity can exceed $9,000 in student lifetime value depending on retention.</code></pre>
+<h3>19.6 Integration</h3>
+<p>Daniel connects Zen Planner. MatBoss finds 9 upcoming trial classes and imports recent trial history.</p>
+<h3>19.7 Automation</h3>
+<p>Daniel accepts the &quot;San Diego Trial Recovery Baseline&quot; preset. MatBoss schedules reminders for upcoming trials.</p>
+<h3>19.8 Trial config</h3>
+<p>Daniel confirms:</p>
+<pre><code>7-day trial
+No-show recovery starts 15 minutes after missed first class
+Human escalation after 2 ignored messages
+Quiet hours 8 PM to 8 AM Pacific Time</code></pre>
+<h3>19.9 Dashboard</h3>
+<p>Daniel sees:</p>
+<pre><code>9 upcoming trials monitored
+21 reminders scheduled
+5 workflows active
+Integration healthy
+First report in 7 days</code></pre>
+<h3>19.10 Success</h3>
+<p>Daniel receives an onboarding complete email. The MatBoss team sees that Pacific Coast Jiu Jitsu is active and healthy.</p>
+<h2>20. Example Fallback Journey</h2>
+<h3>20.1 Scenario</h3>
+<p>Owner:</p>
+<pre><code>Samantha Lee</code></pre>
+<p>School:</p>
+<pre><code>North Park Karate</code></pre>
+<p>Current process:</p>
+<pre><code>Trial requests arrive through a website contact form and staff manually text parents.</code></pre>
+<p>Problem:</p>
+<pre><code>No formal school software integration exists.</code></pre>
+<h3>20.2 Integration fallback</h3>
+<p>Instead of blocking onboarding, MatBoss offers:</p>
+<pre><code>Forward trial request emails to north-park-karate@intake.matboss.online</code></pre>
+<p>Samantha follows forwarding instructions. MatBoss parses a sample email and extracts:</p>
+<pre><code>Parent name
+Student name
+Phone
+Email
+Preferred trial date</code></pre>
+<h3>20.3 Automation activation</h3>
+<p>MatBoss activates:</p>
+<ul>
+<li>Trial request confirmation.</li>
+<li>Staff scheduling alert.</li>
+<li>Reminder after trial time is confirmed.</li>
+<li>No-show recovery after staff marks missed trial.</li>
+</ul>
+<p>This is not as automated as a full integration, but it gives the school immediate value and keeps onboarding successful.</p>
+<h3>20.4 Success state</h3>
+<p>Success page says:</p>
+<pre><code>Temporary intake path active.
+Email forwarding is connected.
+Staff-assisted no-show detection is active.
+Book assisted setup if you want MatBoss to connect a full booking system later.</code></pre>
+<h2>21. UX Requirements</h2>
+<h3>21.1 Progress indicator</h3>
+<p>Every onboarding screen should show:</p>
+<pre><code>Step 4 of 9: School Profile</code></pre>
+<p>It should also show estimated time:</p>
+<pre><code>About 4 minutes</code></pre>
+<h3>21.2 Resume behavior</h3>
+<p>If the owner leaves onboarding and returns, MatBoss should resume exactly where they left off.</p>
+<p>Resume logic should use backend state, not only local route state.</p>
+<p>Example:</p>
+<pre><code>Email verified, billing active, profile incomplete -&gt; resume at School Profile.</code></pre>
+<h3>21.3 Save states</h3>
+<p>Use clear save states:</p>
+<pre><code>Saving...
+Saved
+Could not save
+Retry</code></pre>
+<h3>21.4 Mobile behavior</h3>
+<p>Many owners may complete setup from a phone. The onboarding must support:</p>
+<ul>
+<li>Mobile OTP entry.</li>
+<li>Mobile Stripe payment.</li>
+<li>Mobile-friendly provider instructions.</li>
+<li>Copyable forwarding email.</li>
+<li>Minimal typing.</li>
+<li>Large buttons.</li>
+<li>Sticky continue button.</li>
+</ul>
+<h3>21.5 Accessibility</h3>
+<p>Requirements:</p>
+<ul>
+<li>Proper labels for every input.</li>
+<li>Keyboard-friendly OTP entry.</li>
+<li>Visible focus states.</li>
+<li>Sufficient color contrast.</li>
+<li>Error messages tied to fields.</li>
+<li>Screen reader friendly progress updates.</li>
+<li>No critical information conveyed only by color.</li>
+</ul>
+<h2>22. API Surface Recommendation</h2>
+<p>The architecture names services rather than exact endpoints. A clean implementation could expose:</p>
+<pre><code>POST /api/onboarding/signup
+POST /api/onboarding/verify-email
+POST /api/onboarding/resend-otp
+GET /api/onboarding/status
+PATCH /api/onboarding/profile
+POST /api/onboarding/billing/start
+POST /api/onboarding/integrations/start
+POST /api/onboarding/integrations/test
+POST /api/onboarding/integrations/sync
+PATCH /api/onboarding/integrations/mapping
+POST /api/onboarding/workflows/preset
+PATCH /api/onboarding/workflows/:id
+POST /api/onboarding/workflows/:id/activate
+PATCH /api/onboarding/trial-config
+GET /api/onboarding/dashboard
+POST /api/onboarding/complete</code></pre>
+<p>Endpoint behavior should be idempotent where possible.</p>
+<p>Example:</p>
+<pre><code>POST /api/onboarding/complete</code></pre>
+<p>If onboarding is already complete, it should return the existing completion state rather than create duplicate audit logs.</p>
+<h2>23. Database Tables Recommendation</h2>
+<p>The architecture references core tables. The perfect onboarding system likely needs these:</p>
+<pre><code>users
+otp_tokens
+subscriptions
+schools
+school_staff
+integrations
+sync_logs
+prospects
+trials
+workflows
+workflow_steps
+workflow_runs
+trial_config
+messages
+message_events
+staff_actions
+metrics_daily
+audit_log</code></pre>
+<h3>23.1 Prospects table</h3>
+<pre><code>prospect_id
+school_id
+external_id
+first_name
+last_name
+student_name
+parent_name
+email
+phone
+age
+source
+status
+opt_out_sms
+opt_out_email
+created_at
+updated_at</code></pre>
+<h3>23.2 Trials table</h3>
+<pre><code>trial_id
+school_id
+prospect_id
+integration_id
+external_id
+scheduled_start_at
+scheduled_end_at
+class_name
+trial_type
+status
+showed_at
+no_showed_at
+rebooked_at
+enrolled_at
+lost_at
+created_at_source
+updated_at_source
+created_at
+updated_at</code></pre>
+<h3>23.3 Messages table</h3>
+<pre><code>message_id
+school_id
+prospect_id
+trial_id
+workflow_run_id
+channel
+recipient
+body
+status
+provider
+provider_message_id
+sent_at
+delivered_at
+failed_at
+error_code
+error_message
+created_at</code></pre>
+<h3>23.4 Staff actions table</h3>
+<pre><code>staff_action_id
+school_id
+prospect_id
+trial_id
+assigned_user_id
+action_type
+priority
+title
+description
+status
+due_at
+completed_at
+created_at
+updated_at</code></pre>
+<h2>24. Implementation Phases</h2>
+<h3>24.1 Phase 1: Minimum lovable onboarding</h3>
+<p>Build:</p>
+<ul>
+<li>Signup.</li>
+<li>OTP email verification.</li>
+<li>Stripe account setup.</li>
+<li>School profile with auto-save.</li>
+<li>Manual integration fallback.</li>
+<li>Recommended workflow preset.</li>
+<li>Basic trial config.</li>
+<li>Dashboard empty state.</li>
+<li>Success page.</li>
+</ul>
+<p>This phase proves the onboarding path even if deep integrations are not complete.</p>
+<h3>24.2 Phase 2: Real integration depth</h3>
+<p>Build:</p>
+<ul>
+<li>Zen Planner connector.</li>
+<li>Mindbody connector.</li>
+<li>Integration health monitoring.</li>
+<li>Field mapping UI.</li>
+<li>Sync logs.</li>
+<li>Duplicate detection.</li>
+<li>Provider-specific setup guides.</li>
+</ul>
+<h3>24.3 Phase 3: Automation maturity</h3>
+<p>Build:</p>
+<ul>
+<li>Workflow runs.</li>
+<li>Message delivery tracking.</li>
+<li>Staff actions.</li>
+<li>Opt-out handling.</li>
+<li>Quiet hours.</li>
+<li>Retry logic.</li>
+<li>Human escalation.</li>
+</ul>
+<h3>24.4 Phase 4: Analytics and proof</h3>
+<p>Build:</p>
+<ul>
+<li>Metrics view.</li>
+<li>Enrollment Discipline Score.</li>
+<li>Recovered opportunity calculation.</li>
+<li>First 7-day report.</li>
+<li>First 30-day report.</li>
+<li>Cohort analysis by onboarding source.</li>
+</ul>
+<h2>25. Acceptance Criteria</h2>
+<h3>25.1 Signup acceptance</h3>
+<p>Signup is complete when:</p>
+<ul>
+<li>User can create an account.</li>
+<li>Password is hashed.</li>
+<li>Duplicate email is handled.</li>
+<li>OTP is generated.</li>
+<li>User status is pending verification.</li>
+</ul>
+<h3>25.2 Verification acceptance</h3>
+<p>Email verification is complete when:</p>
+<ul>
+<li>OTP email sends.</li>
+<li>OTP expires after 30 minutes.</li>
+<li>Incorrect attempts are limited.</li>
+<li>Correct OTP verifies email.</li>
+<li>User status advances.</li>
+</ul>
+<h3>25.3 Billing acceptance</h3>
+<p>Account setup is complete when:</p>
+<ul>
+<li>Stripe customer is created.</li>
+<li>Initial payment succeeds.</li>
+<li>Subscription record is stored.</li>
+<li>Webhook updates status.</li>
+<li>User can recover from payment failure.</li>
+</ul>
+<h3>25.4 Profile acceptance</h3>
+<p>School profile is complete when:</p>
+<ul>
+<li>Required school fields are stored.</li>
+<li>Timezone is explicit.</li>
+<li>Current software is stored.</li>
+<li>Trial volume and economics are stored.</li>
+<li>Auto-save works.</li>
+</ul>
+<h3>25.5 Integration acceptance</h3>
+<p>Integration is complete when:</p>
+<ul>
+<li>Provider or fallback is selected.</li>
+<li>Credentials are encrypted if used.</li>
+<li>Connection test runs.</li>
+<li>Sync log is created.</li>
+<li>Trial source is active.</li>
+</ul>
+<h3>25.6 Automation acceptance</h3>
+<p>Automation is complete when:</p>
+<ul>
+<li>Recommended preset can be activated.</li>
+<li>Workflow and step records are created.</li>
+<li>Scheduled jobs are created.</li>
+<li>Quiet hours and opt-outs are respected.</li>
+<li>Staff alerts can be generated.</li>
+</ul>
+<h3>25.7 Trial config acceptance</h3>
+<p>Trial config is complete when:</p>
+<ul>
+<li>Trial duration is stored.</li>
+<li>Reminder offsets are stored.</li>
+<li>No-show detection method is set.</li>
+<li>Human escalation rules are set.</li>
+<li>Config activation updates account status.</li>
+</ul>
+<h3>25.8 Dashboard acceptance</h3>
+<p>Dashboard is ready when:</p>
+<ul>
+<li>Metrics endpoint loads.</li>
+<li>Empty state is useful.</li>
+<li>Active automations are visible.</li>
+<li>Integration health is visible.</li>
+<li>Walkthrough can be completed.</li>
+</ul>
+<h3>25.9 Success acceptance</h3>
+<p>Onboarding is complete when:</p>
+<ul>
+<li>Account status is active.</li>
+<li>Audit log has <code>ONBOARDING_COMPLETE</code>.</li>
+<li>Confirmation email sends.</li>
+<li>First report is scheduled.</li>
+<li>Owner has clear next actions.</li>
+</ul>
+<h2>26. The Perfect Final Experience</h2>
+<p>The perfect onboarding experience for MatBoss should feel like this:</p>
+<ol>
+<li>The owner arrives because they understand trial no-shows and weak follow-up are costing money.</li>
+<li>The signup reassures them this system is for martial arts schools and does not replace their current software.</li>
+<li>Email verification is fast.</li>
+<li>Billing is transparent.</li>
+<li>The school profile feels like a diagnosis, not busywork.</li>
+<li>Integration connects to the current trial source, with fallbacks if needed.</li>
+<li>MatBoss recommends a complete baseline automation instead of making the owner build from zero.</li>
+<li>Trial rules are confirmed in plain English.</li>
+<li>The dashboard shows what is live, what is monitored, and what needs attention.</li>
+<li>The success page confirms activation and tells the owner exactly what happens next.</li>
+</ol>
+<p>The final owner thought should be:</p>
+<pre><code>My trial follow-up system is now handled.</code></pre>
+<p>The final MatBoss system state should be:</p>
+<pre><code>Verified owner
+Active subscription
+Complete school profile
+Connected trial source or fallback
+Active workflow preset
+Active trial configuration
+Dashboard ready
+Audit log completed
+First report scheduled</code></pre>
+<p>That is the standard for perfect onboarding.</p>
+</body>
+</html>

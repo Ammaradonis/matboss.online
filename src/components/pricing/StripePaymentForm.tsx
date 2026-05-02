@@ -51,7 +51,7 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
     const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/pricing?payment_return=1`,
+        return_url: `${window.location.origin}/checkout?payment_return=1`,
       },
       redirect: 'if_required',
     });
@@ -98,7 +98,7 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
     const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/pricing?payment_return=1`,
+        return_url: `${window.location.origin}/checkout?payment_return=1`,
         receipt_email: formData.email,
         payment_method_data: {
           billing_details: {
