@@ -139,6 +139,14 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
         <ExpressCheckoutElement
           options={{
             buttonHeight: 48,
+            paymentMethods: {
+              applePay: 'auto',
+              googlePay: 'auto',
+              amazonPay: 'never',
+              link: 'never',
+              paypal: 'never',
+              klarna: 'never',
+            },
             buttonType: {
               applePay: 'buy',
               googlePay: 'buy',

@@ -57,6 +57,7 @@ export default async (req: Request, _context: Context) => {
       currency: 'usd',
       customer: customer.id,
       automatic_payment_methods: { enabled: true },
+      excluded_payment_method_types: ['amazon_pay'],
       payment_method_options: {
         card: {
           setup_future_usage: 'off_session',

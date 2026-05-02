@@ -32,6 +32,7 @@ export default async (req: Request, _context: Context) => {
       amount: TOTAL,
       currency: 'usd',
       automatic_payment_methods: { enabled: true },
+      excluded_payment_method_types: ['amazon_pay'],
       metadata: {
         school_name,
         owner_name,

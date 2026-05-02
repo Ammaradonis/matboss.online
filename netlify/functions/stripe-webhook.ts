@@ -40,7 +40,6 @@ function getPaymentMethodLabel(pm: Stripe.PaymentMethod | null | undefined): str
     venmo: 'Venmo',
     paypal: 'PayPal',
     klarna: 'Klarna',
-    amazon_pay: 'Amazon Pay',
     revolut_pay: 'Revolut Pay',
     us_bank_account: 'ACH Direct Debit',
     customer_balance: 'Bank Transfer',
@@ -143,6 +142,32 @@ function getBankTransferDaysUntilDue(meta: Stripe.Metadata): number {
   return DEFAULT_BANK_TRANSFER_DAYS_UNTIL_DUE;
 }
 
+function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const legacySubscription = (invoice as Stripe.Invoice & {
+    subscription?: string | Stripe.Subscription;
+  }).subscription;
+
+  const subscription = legacySubscription
+    ?? invoice.parent?.subscription_details?.subscription
+    ?? null;
+
+  if (!subscription) return null;
+  return typeof subscription === 'string' ? subscription : subscription.id;
+}
+
+function getInvoicePaymentIntentId(invoice: Stripe.Invoice): string | null {
+  const legacyPaymentIntent = (invoice as Stripe.Invoice & {
+    payment_intent?: string | Stripe.PaymentIntent;
+  }).payment_intent;
+
+  const paymentIntent = legacyPaymentIntent
+    ?? invoice.payments?.data.find((payment) => payment.payment.type === 'payment_intent')?.payment.payment_intent
+    ?? null;
+
+  if (!paymentIntent) return null;
+  return typeof paymentIntent === 'string' ? paymentIntent : paymentIntent.id;
+}
+
 export default async (req: Request, _context: Context) => {
   if (req.method !== 'POST') {
     return new Response(
@@ -227,14 +252,13 @@ export default async (req: Request, _context: Context) => {
     // ── Subscription invoice paid (initial + every recurring charge) ──
     case 'invoice.paid': {
       const invoice = event.data.object as Stripe.Invoice;
-      if (!invoice.subscription) {
+      const subId = getInvoiceSubscriptionId(invoice);
+
+      if (!subId) {
         console.log(`invoice.paid ${invoice.id} — not a subscription invoice, skipping`);
         break;
       }
 
-      const subId = typeof invoice.subscription === 'string'
-        ? invoice.subscription
-        : invoice.subscription.id;
       const subscription = await stripe.subscriptions.retrieve(subId);
       const meta = subscription.metadata;
 
@@ -243,10 +267,8 @@ export default async (req: Request, _context: Context) => {
       );
 
       let pm: Stripe.PaymentMethod | null = null;
-      if (invoice.payment_intent) {
-        const piId = typeof invoice.payment_intent === 'string'
-          ? invoice.payment_intent
-          : invoice.payment_intent.id;
+      const piId = getInvoicePaymentIntentId(invoice);
+      if (piId) {
         const pi = await stripe.paymentIntents.retrieve(piId);
         pm = await resolvePaymentMethod(pi, false);
       }
@@ -270,14 +292,13 @@ export default async (req: Request, _context: Context) => {
     // ── Subscription invoice payment failed (recurring charge declined, etc.) ──
     case 'invoice.payment_failed': {
       const invoice = event.data.object as Stripe.Invoice;
-      if (!invoice.subscription) {
+      const subId = getInvoiceSubscriptionId(invoice);
+
+      if (!subId) {
         console.log(`invoice.payment_failed ${invoice.id} — not a subscription invoice, skipping`);
         break;
       }
 
-      const subId = typeof invoice.subscription === 'string'
-        ? invoice.subscription
-        : invoice.subscription.id;
       const subscription = await stripe.subscriptions.retrieve(subId);
       const meta = subscription.metadata;
 
@@ -286,10 +307,8 @@ export default async (req: Request, _context: Context) => {
       );
 
       let pm: Stripe.PaymentMethod | null = null;
-      if (invoice.payment_intent) {
-        const piId = typeof invoice.payment_intent === 'string'
-          ? invoice.payment_intent
-          : invoice.payment_intent.id;
+      const piId = getInvoicePaymentIntentId(invoice);
+      if (piId) {
         const pi = await stripe.paymentIntents.retrieve(piId);
         pm = await resolvePaymentMethod(pi, true);
       }
