@@ -76,6 +76,7 @@ interface CheckoutFormData {
 }
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
+type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified';
 
 const EMPTY_FORM_DATA: CheckoutFormData = {
   school_name: '',
@@ -175,10 +176,22 @@ export default function SectionCheckout() {
   const [paymentState, setPaymentState] = useState<CheckoutCompletionState>(null);
   const [successfulPaymentIntentId, setSuccessfulPaymentIntentId] = useState<string | null>(null);
   const [checkingPaymentStatus, setCheckingPaymentStatus] = useState(Boolean(returnClientSecret));
+  const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [accountState, setAccountState] = useState<AccountState>('idle');
+  const [accountMessage, setAccountMessage] = useState<string | null>(null);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === 'email' && accountState !== 'idle') {
+      setAccountState('idle');
+      setOtpCode('');
+      setAccountMessage(null);
+      setAccountError(null);
+    }
     if (errors[name as keyof CheckoutFormData]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -195,6 +208,93 @@ export default function SectionCheckout() {
     if (!formData.current_software.trim()) newErrors.current_software = 'Required';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
+  };
+
+  const requestAccountVerification = async (): Promise<boolean> => {
+    if (!termsAccepted) {
+      setAccountError('Accept the terms before creating the account.');
+      return false;
+    }
+
+    if (password.length < 8) {
+      setAccountError('Password must be at least 8 characters.');
+      return false;
+    }
+
+    setAccountState('sending-otp');
+    setAccountError(null);
+    setAccountMessage(null);
+
+    try {
+      const response = await fetch('/.netlify/functions/account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'signup',
+          school_name: formData.school_name,
+          owner_name: formData.owner_name,
+          email: formData.email,
+          phone: formData.phone,
+          password,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(payload.error || 'Account verification failed');
+      }
+
+      if (payload.status === 'verified') {
+        setAccountState('verified');
+        setAccountMessage('Email already verified. Secure payment is ready.');
+        return true;
+      }
+
+      setAccountState('otp-sent');
+      setAccountMessage(
+        payload.emailSent
+          ? `Verification code sent to ${formData.email}.`
+          : payload.devCode
+            ? `Local verification code: ${payload.devCode}`
+            : 'Verification code created. Configure OTP_EMAIL_WEBHOOK in Netlify to send it by email.',
+      );
+      return false;
+    } catch (err: any) {
+      setAccountState('idle');
+      setAccountError(err.message || 'Account verification failed');
+      return false;
+    }
+  };
+
+  const verifyAccountCode = async (): Promise<boolean> => {
+    setAccountState('verifying');
+    setAccountError(null);
+    setAccountMessage(null);
+
+    try {
+      const response = await fetch('/.netlify/functions/account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          email: formData.email,
+          otp: otpCode,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(payload.error || 'Verification failed');
+      }
+
+      setAccountState('verified');
+      setAccountMessage('Email verified. Secure payment is ready.');
+      return true;
+    } catch (err: any) {
+      setAccountState('otp-sent');
+      setAccountError(err.message || 'Verification failed');
+      return false;
+    }
   };
 
   useEffect(() => {
@@ -278,6 +378,16 @@ export default function SectionCheckout() {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+
+    if (accountState !== 'verified') {
+      if (accountState === 'otp-sent') {
+        await verifyAccountCode();
+        return;
+      }
+
+      await requestAccountVerification();
+      return;
+    }
 
     setPaymentLoading(true);
     setPaymentError(null);
@@ -666,6 +776,71 @@ export default function SectionCheckout() {
                   </div>
                 </div>
 
+                <div className="rounded-2xl border border-white/5 bg-dojo-carbon/35 p-4">
+                  <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs font-mono uppercase tracking-widest text-gray-500">
+                      Account Verification
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-gray-500">
+                      Required before billing.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-mono uppercase tracking-widest text-gray-500">
+                        Password
+                      </label>
+                      <input
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder="Minimum 8 characters"
+                        className="w-full rounded-xl border border-white/10 bg-dojo-carbon px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-dojo-red"
+                        disabled={isFormLocked || accountState === 'verified'}
+                      />
+                    </div>
+                    {accountState === 'otp-sent' || accountState === 'verifying' ? (
+                      <div>
+                        <label className="mb-1.5 block text-xs font-mono uppercase tracking-widest text-gray-500">
+                          Verification Code
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={otpCode}
+                          onChange={(event) => setOtpCode(event.target.value)}
+                          placeholder="6 digits"
+                          className="w-full rounded-xl border border-white/10 bg-dojo-carbon px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-dojo-red"
+                          disabled={isFormLocked}
+                        />
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-white/5 bg-dojo-dark/60 p-4">
+                        <p className="text-xs leading-relaxed text-gray-400">
+                          Status: {accountState === 'verified' ? 'verified' : 'not verified'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-gray-400">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 accent-dojo-red"
+                      disabled={isFormLocked || accountState === 'verified'}
+                    />
+                    <span>
+                      I agree to the MatBoss terms and authorize account setup for this school.
+                    </span>
+                  </label>
+                  {(accountMessage || accountError) && (
+                    <p className={`mt-3 text-sm ${accountError ? 'text-red-300' : 'text-green-300'}`}>
+                      {accountError || accountMessage}
+                    </p>
+                  )}
+                </div>
+
                 {paymentError && (
                   <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
                     {paymentError}
@@ -676,7 +851,7 @@ export default function SectionCheckout() {
                   <div className="mt-2 space-y-3">
                     <button
                       type="submit"
-                      disabled={paymentLoading}
+                      disabled={paymentLoading || accountState === 'sending-otp' || accountState === 'verifying'}
                       className="w-full rounded-xl bg-dojo-red py-3.5 text-lg font-heading tracking-wider text-white transition-all hover:bg-dojo-crimson red-glow-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {paymentLoading ? (
@@ -687,8 +862,14 @@ export default function SectionCheckout() {
                           </svg>
                           Setting up payment...
                         </span>
-                      ) : (
+                      ) : accountState === 'sending-otp' ? (
+                        'Sending Verification...'
+                      ) : accountState === 'otp-sent' || accountState === 'verifying' ? (
+                        accountState === 'verifying' ? 'Verifying...' : 'Verify Email'
+                      ) : accountState === 'verified' ? (
                         'Continue to Secure Payment'
+                      ) : (
+                        'Create Account'
                       )}
                     </button>
 

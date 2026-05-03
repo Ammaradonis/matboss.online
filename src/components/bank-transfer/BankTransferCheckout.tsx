@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { readLeadDiagnostic } from '../../lib/onboarding';
 
 const CHECKOUT_STORAGE_KEY = 'matboss-bank-transfer-checkout';
 
@@ -9,6 +10,9 @@ interface CheckoutFormData {
   phone: string;
   num_students: string;
   current_software: string;
+  monthly_trial_volume: string;
+  no_show_rate: string;
+  student_value: string;
 }
 
 interface BankTransferInstructions {
@@ -30,14 +34,25 @@ const EMPTY_FORM_DATA: CheckoutFormData = {
   phone: '',
   num_students: '',
   current_software: '',
+  monthly_trial_volume: '',
+  no_show_rate: '',
+  student_value: '',
 };
 
 function readStoredFormData(): CheckoutFormData {
+  const diagnostic = readLeadDiagnostic();
   if (typeof window === 'undefined') return EMPTY_FORM_DATA;
 
   try {
     const raw = window.sessionStorage.getItem(CHECKOUT_STORAGE_KEY);
-    if (!raw) return EMPTY_FORM_DATA;
+    if (!raw) {
+      return {
+        ...EMPTY_FORM_DATA,
+        monthly_trial_volume: diagnostic?.monthly_trial_volume ?? '',
+        no_show_rate: diagnostic?.no_show_rate ?? '',
+        student_value: diagnostic?.student_value ?? '',
+      };
+    }
 
     const parsed = JSON.parse(raw) as Partial<CheckoutFormData>;
     return {
@@ -47,9 +62,17 @@ function readStoredFormData(): CheckoutFormData {
       phone: parsed.phone ?? '',
       num_students: parsed.num_students ?? '',
       current_software: parsed.current_software ?? '',
+      monthly_trial_volume: parsed.monthly_trial_volume ?? diagnostic?.monthly_trial_volume ?? '',
+      no_show_rate: parsed.no_show_rate ?? diagnostic?.no_show_rate ?? '',
+      student_value: parsed.student_value ?? diagnostic?.student_value ?? '',
     };
   } catch {
-    return EMPTY_FORM_DATA;
+    return {
+      ...EMPTY_FORM_DATA,
+      monthly_trial_volume: diagnostic?.monthly_trial_volume ?? '',
+      no_show_rate: diagnostic?.no_show_rate ?? '',
+      student_value: diagnostic?.student_value ?? '',
+    };
   }
 }
 
@@ -116,6 +139,9 @@ export default function BankTransferCheckout() {
           phone: formData.phone,
           num_students: formData.num_students,
           current_software: formData.current_software,
+          monthly_trial_volume: formData.monthly_trial_volume,
+          no_show_rate: formData.no_show_rate,
+          student_value: formData.student_value,
         }),
       });
 
@@ -506,6 +532,56 @@ export default function BankTransferCheckout() {
                     {errors.current_software && (
                       <p className="mt-1 text-[10px] text-dojo-red">{errors.current_software}</p>
                     )}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-dojo-gold/20 bg-dojo-gold/10 p-4">
+                  <p className="mb-3 text-xs font-mono uppercase tracking-widest text-dojo-gold">
+                    Leakage Diagnosis Seed
+                  </p>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-mono uppercase tracking-widest text-gray-500">
+                        Monthly Trials
+                      </label>
+                      <input
+                        type="number"
+                        name="monthly_trial_volume"
+                        value={formData.monthly_trial_volume}
+                        onChange={handleChange}
+                        placeholder="28"
+                        className={inputClass('monthly_trial_volume')}
+                        disabled={isFormLocked}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-mono uppercase tracking-widest text-gray-500">
+                        No-Show %
+                      </label>
+                      <input
+                        type="number"
+                        name="no_show_rate"
+                        value={formData.no_show_rate}
+                        onChange={handleChange}
+                        placeholder="30"
+                        className={inputClass('no_show_rate')}
+                        disabled={isFormLocked}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-mono uppercase tracking-widest text-gray-500">
+                        Student Value
+                      </label>
+                      <input
+                        type="number"
+                        name="student_value"
+                        value={formData.student_value}
+                        onChange={handleChange}
+                        placeholder="3321"
+                        className={inputClass('student_value')}
+                        disabled={isFormLocked}
+                      />
+                    </div>
                   </div>
                 </div>
 

@@ -31,7 +31,17 @@ export default async (req: Request, _context: Context) => {
 
   try {
     const body = await req.json();
-    const { school_name, owner_name, email, phone, num_students, current_software } = body;
+    const {
+      school_name,
+      owner_name,
+      email,
+      phone,
+      num_students,
+      current_software,
+      monthly_trial_volume,
+      no_show_rate,
+      student_value,
+    } = body;
 
     if (!school_name || !owner_name || !email || !phone || !num_students || !current_software) {
       return new Response(
@@ -44,7 +54,14 @@ export default async (req: Request, _context: Context) => {
       name: owner_name,
       email,
       phone,
-      metadata: { school_name, num_students: String(num_students), current_software },
+      metadata: {
+        school_name,
+        num_students: String(num_students),
+        current_software,
+        monthly_trial_volume: String(monthly_trial_volume || ''),
+        no_show_rate: String(no_show_rate || ''),
+        student_value: String(student_value || ''),
+      },
     });
 
     const paymentIntent = await stripe.paymentIntents.create({
@@ -70,6 +87,9 @@ export default async (req: Request, _context: Context) => {
         phone,
         num_students: String(num_students),
         current_software,
+        monthly_trial_volume: String(monthly_trial_volume || ''),
+        no_show_rate: String(no_show_rate || ''),
+        student_value: String(student_value || ''),
         price_id: priceId,
         setup_fee: String(SETUP_FEE),
         first_month: String(FIRST_MONTH),
