@@ -59,12 +59,12 @@ export default async (req: Request, _context: Context) => {
   try {
     const body = await req.json().catch(() => ({}));
 
-    if (!isAuthorized(body.password)) {
-      return json(401, { error: 'Invalid password' });
-    }
-
     if (!process.env.PASSWORD?.trim()) {
       return json(500, { error: 'PASSWORD is not configured' });
+    }
+
+    if (!isAuthorized(body.password)) {
+      return json(401, { error: 'Invalid password' });
     }
 
     if (!hasDatabaseConfig()) {
