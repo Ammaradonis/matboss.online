@@ -10,6 +10,7 @@ import DmarcPolicyPage from './pages/DmarcPolicyPage';
 import NewsPage from './pages/NewsPage';
 import BlogPostPage from './pages/BlogPostPage';
 import DemoPage from './pages/DemoPage';
+import AdminPage from './pages/AdminPage';
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
       <Route path="/dmarc" element={<DmarcPolicyPage />} />
       <Route path="/news" element={<NewsPage />} />
       <Route path="/news/:category/:slug" element={<BlogPostPage />} />
+      <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );
 }

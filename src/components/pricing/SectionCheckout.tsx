@@ -5,8 +5,8 @@ import { Elements } from '@stripe/react-stripe-js';
 import type { Appearance, PaymentIntent } from '@stripe/stripe-js';
 import StripePaymentForm from './StripePaymentForm';
 import {
+  grantOnboardingAccess,
   PRICING_CHECKOUT_STORAGE_KEY,
-  persistCheckoutSeed,
 } from '../../lib/onboarding';
 
 const stripePromise = loadStripe(import.meta.env.VITE_PUBLISHABLE_KEY);
@@ -144,6 +144,7 @@ export default function SectionCheckout() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentState, setPaymentState] = useState<CheckoutCompletionState>(null);
+  const [successfulPaymentIntentId, setSuccessfulPaymentIntentId] = useState<string | null>(null);
   const [checkingPaymentStatus, setCheckingPaymentStatus] = useState(Boolean(returnClientSecret));
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -175,10 +176,12 @@ export default function SectionCheckout() {
   useEffect(() => {
     if (paymentState !== 'succeeded') return;
 
-    persistCheckoutSeed({
+    grantOnboardingAccess({
       ...formData,
       payment_status: 'success',
       payment_source: 'checkout',
+      payment_completed_at: new Date().toISOString(),
+      payment_intent_id: successfulPaymentIntentId || undefined,
     });
 
     const timeoutId = window.setTimeout(() => {
@@ -186,7 +189,7 @@ export default function SectionCheckout() {
     }, 850);
 
     return () => window.clearTimeout(timeoutId);
-  }, [formData, navigate, paymentState]);
+  }, [formData, navigate, paymentState, successfulPaymentIntentId]);
 
   useEffect(() => {
     if (!returnClientSecret) return;
@@ -218,6 +221,9 @@ export default function SectionCheckout() {
       }
 
       const statusResult = describeReturnedIntentStatus(paymentIntent.status);
+      if (statusResult.completionState === 'succeeded') {
+        setSuccessfulPaymentIntentId(paymentIntent.id);
+      }
       setPaymentState(statusResult.completionState);
       setPaymentError(statusResult.error);
       setCheckingPaymentStatus(false);
@@ -276,22 +282,18 @@ export default function SectionCheckout() {
     }
   };
 
-  const handlePaymentStateChange = useCallback((nextState: Exclude<CheckoutCompletionState, null>) => {
+  const handlePaymentStateChange = useCallback((nextState: Exclude<CheckoutCompletionState, null>, paymentIntentId?: string) => {
     setPaymentState(nextState);
     setPaymentError(null);
     if (nextState === 'succeeded') {
-      persistCheckoutSeed({
-        ...formData,
-        payment_status: 'success',
-        payment_source: 'checkout',
-      });
+      setSuccessfulPaymentIntentId(paymentIntentId || null);
     }
     // Scroll to the confirmation panel — the section re-renders and the user
     // may be mid-form; bring them to the top of the checkout section.
     setTimeout(() => {
       document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
-  }, [formData]);
+  }, []);
 
   const inputClass = (field: keyof CheckoutFormData) =>
     `w-full px-4 py-3 rounded-xl bg-dojo-carbon border text-white text-sm font-body

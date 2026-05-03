@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import SEO from '../components/SEO';
 import {
   buildOnboardingIntelligence,
@@ -12,10 +12,12 @@ import {
   labelPlaybook,
   loadOnboardingState,
   onboardingStages,
-  persistCheckoutSeed,
   readCheckoutSeed,
+  readOnboardingAccess,
   saveOnboardingState,
+  type CheckoutSeed,
   type IntegrationPath,
+  type OnboardingAccess,
   type OnboardingData,
   type OnboardingStageId,
   type Playbook,
@@ -105,29 +107,70 @@ function getStageIndex(stageId: OnboardingStageId): number {
   return Math.max(0, stageOrder.indexOf(stageId));
 }
 
-function readInitialData(searchParams: URLSearchParams): OnboardingData {
+function seedMatchesAccess(seed: { email?: string } | null | undefined, access: OnboardingAccess): boolean {
+  return seed?.email?.trim().toLowerCase() === access.email;
+}
+
+function buildAccessFallbackSeed(access: OnboardingAccess): CheckoutSeed {
+  return {
+    school_name: '',
+    owner_name: '',
+    email: access.email,
+    phone: '',
+    num_students: '',
+    current_software: '',
+    payment_status: 'success',
+    payment_source: access.payment_source,
+    payment_completed_at: access.payment_completed_at,
+    payment_intent_id: access.payment_intent_id,
+  };
+}
+
+function buildPaidSeed(seed: CheckoutSeed | null | undefined, access: OnboardingAccess): CheckoutSeed {
+  return {
+    ...buildAccessFallbackSeed(access),
+    ...(seed ?? {}),
+    payment_status: 'success',
+    payment_source: seed?.payment_source ?? access.payment_source,
+    payment_completed_at: seed?.payment_completed_at || access.payment_completed_at,
+    payment_intent_id: seed?.payment_intent_id || access.payment_intent_id,
+  };
+}
+
+function readInitialData(searchParams: URLSearchParams, access: OnboardingAccess | null): OnboardingData {
   const saved = loadOnboardingState();
   const seed = readCheckoutSeed();
-  const returnedFromSuccessfulCheckout = searchParams.get('payment_status') === 'success';
+
+  if (!access) {
+    return createInitialOnboardingData(null);
+  }
 
   if (saved) {
-    const savedEmail = saved.profile.email.trim().toLowerCase();
-    const seedEmail = seed?.email.trim().toLowerCase();
-    if (returnedFromSuccessfulCheckout && seed && seedEmail && seedEmail !== savedEmail) {
-      return createInitialOnboardingData(seed);
+    if (saved.profile.email.trim().toLowerCase() === access.email) {
+      return {
+        ...saved,
+        paymentStatus: 'success',
+      };
     }
 
+    if (seedMatchesAccess(seed, access)) {
+      return createInitialOnboardingData(buildPaidSeed(seed, access));
+    }
+  }
+
+  if (seedMatchesAccess(seed, access)) {
+    const data = createInitialOnboardingData(buildPaidSeed(seed, access));
     return {
-      ...saved,
-      paymentStatus: returnedFromSuccessfulCheckout ? 'success' : saved.paymentStatus,
+      ...data,
+      paymentStatus: 'success',
     };
   }
 
-  const data = createInitialOnboardingData(seed);
-  if (returnedFromSuccessfulCheckout) {
-    data.paymentStatus = 'success';
+  if (searchParams.get('payment_status') === 'success') {
+    return createInitialOnboardingData(buildAccessFallbackSeed(access));
   }
-  return data;
+
+  return createInitialOnboardingData(buildAccessFallbackSeed(access));
 }
 
 function TextField({
@@ -460,7 +503,8 @@ function StageShell({
 
 export default function OnboardingPage() {
   const [searchParams] = useSearchParams();
-  const [data, setData] = useState<OnboardingData>(() => readInitialData(searchParams));
+  const [access] = useState<OnboardingAccess | null>(() => readOnboardingAccess());
+  const [data, setData] = useState<OnboardingData>(() => readInitialData(searchParams, access));
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [reportStatus, setReportStatus] = useState<'idle' | 'sending' | 'sent'>(
@@ -473,15 +517,7 @@ export default function OnboardingPage() {
   const projection = useMemo(() => computeLeakageProjection(data.profile), [data.profile]);
 
   useEffect(() => {
-    if (searchParams.get('payment_status') !== 'success') return;
-
-    const seed = readCheckoutSeed();
-    if (seed) {
-      persistCheckoutSeed({ ...seed, payment_status: 'success', payment_source: 'checkout' });
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
+    if (!access) return;
     setSaveState('saving');
     const timeoutId = window.setTimeout(() => {
       try {
@@ -504,7 +540,7 @@ export default function OnboardingPage() {
     }, 500);
 
     return () => window.clearTimeout(timeoutId);
-  }, [data, intelligence]);
+  }, [access, data, intelligence]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1256,6 +1292,10 @@ export default function OnboardingPage() {
         );
     }
   })();
+
+  if (!access) {
+    return <Navigate to="/checkout?onboarding=payment_required" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-dojo-black dojo-mat-bg">

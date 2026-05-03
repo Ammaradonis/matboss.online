@@ -2,6 +2,7 @@ export const PRICING_CHECKOUT_STORAGE_KEY = 'matboss-pricing-checkout';
 export const BANK_TRANSFER_CHECKOUT_STORAGE_KEY = 'matboss-bank-transfer-checkout';
 export const ONBOARDING_SEED_STORAGE_KEY = 'matboss-onboarding-seed';
 export const ONBOARDING_STORAGE_KEY = 'matboss-onboarding-state';
+export const ONBOARDING_ACCESS_STORAGE_KEY = 'matboss-onboarding-paid-access';
 
 export type Playbook =
   | 'full-integration'
@@ -41,6 +42,16 @@ export interface CheckoutSeed {
   student_value?: string;
   payment_status?: 'success' | 'processing' | 'unknown';
   payment_source?: 'checkout' | 'bank-transfer' | 'manual';
+  payment_completed_at?: string;
+  payment_intent_id?: string;
+}
+
+export interface OnboardingAccess {
+  status: 'success';
+  email: string;
+  payment_source: 'checkout' | 'bank-transfer' | 'manual';
+  payment_completed_at: string;
+  payment_intent_id?: string;
 }
 
 export interface SchoolProfile {
@@ -242,8 +253,10 @@ export function normalizeCheckoutSeed(
     monthly_trial_volume: compact(value.monthly_trial_volume),
     no_show_rate: compact(value.no_show_rate),
     student_value: compact(value.student_value),
-    payment_status: value.payment_status ?? 'success',
+    payment_status: value.payment_status ?? 'unknown',
     payment_source: paymentSource,
+    payment_completed_at: compact(value.payment_completed_at),
+    payment_intent_id: compact(value.payment_intent_id),
   };
 }
 
@@ -254,6 +267,54 @@ export function persistCheckoutSeed(seed: CheckoutSeed): void {
   const serialized = JSON.stringify(normalized);
   window.sessionStorage.setItem(ONBOARDING_SEED_STORAGE_KEY, serialized);
   window.localStorage.setItem(ONBOARDING_SEED_STORAGE_KEY, serialized);
+}
+
+export function grantOnboardingAccess(seed: CheckoutSeed): OnboardingAccess | null {
+  if (typeof window === 'undefined') return null;
+
+  const normalized = normalizeCheckoutSeed(
+    {
+      ...seed,
+      payment_status: 'success',
+      payment_completed_at: seed.payment_completed_at || new Date().toISOString(),
+    },
+    seed.payment_source ?? 'checkout',
+  );
+  const email = normalized.email.trim().toLowerCase();
+
+  if (!email) return null;
+
+  const access: OnboardingAccess = {
+    status: 'success',
+    email,
+    payment_source: normalized.payment_source ?? 'checkout',
+    payment_completed_at: normalized.payment_completed_at || new Date().toISOString(),
+    payment_intent_id: normalized.payment_intent_id || undefined,
+  };
+
+  persistCheckoutSeed(normalized);
+
+  const serialized = JSON.stringify(access);
+  window.sessionStorage.setItem(ONBOARDING_ACCESS_STORAGE_KEY, serialized);
+  window.localStorage.setItem(ONBOARDING_ACCESS_STORAGE_KEY, serialized);
+
+  return access;
+}
+
+export function readOnboardingAccess(): OnboardingAccess | null {
+  if (typeof window === 'undefined') return null;
+
+  const access = readJson<OnboardingAccess>(window.sessionStorage, ONBOARDING_ACCESS_STORAGE_KEY)
+    ?? readJson<OnboardingAccess>(window.localStorage, ONBOARDING_ACCESS_STORAGE_KEY);
+
+  if (!access || access.status !== 'success') return null;
+  if (!access.email || !access.payment_completed_at) return null;
+  if (Number.isNaN(Date.parse(access.payment_completed_at))) return null;
+
+  return {
+    ...access,
+    email: access.email.trim().toLowerCase(),
+  };
 }
 
 export function getRecommendedPlaybook(currentSoftware: string): Playbook {
@@ -347,7 +408,7 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
       noShowDetection: path === 'direct' ? 'integration-status' : 'staff-marked',
       humanEscalation: true,
     },
-    paymentStatus: profileSeed.payment_status ?? 'success',
+    paymentStatus: profileSeed.payment_status ?? 'unknown',
     completedAt: null,
     firstReportSentAt: null,
     lastSavedAt: null,

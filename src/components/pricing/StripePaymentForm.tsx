@@ -7,7 +7,7 @@ import type {
 } from '@stripe/stripe-js';
 
 interface Props {
-  onPaymentStateChange: (state: 'processing' | 'succeeded') => void;
+  onPaymentStateChange: (state: 'processing' | 'succeeded', paymentIntentId?: string) => void;
   formData: {
     school_name: string;
     owner_name: string;
@@ -61,9 +61,9 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
       setProcessing(false);
     } else {
       if (paymentIntent?.status === 'succeeded') {
-        onPaymentStateChange('succeeded');
+        onPaymentStateChange('succeeded', paymentIntent.id);
       } else if (paymentIntent?.status === 'processing') {
-        onPaymentStateChange('processing');
+        onPaymentStateChange('processing', paymentIntent.id);
       } else if (paymentIntent?.status === 'requires_payment_method') {
         setError('Your payment method was not accepted. Please choose another one and try again.');
         setProcessing(false);
@@ -115,9 +115,9 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
       setProcessing(false);
     } else {
       if (paymentIntent?.status === 'succeeded') {
-        onPaymentStateChange('succeeded');
+        onPaymentStateChange('succeeded', paymentIntent.id);
       } else if (paymentIntent?.status === 'processing') {
-        onPaymentStateChange('processing');
+        onPaymentStateChange('processing', paymentIntent.id);
       } else if (paymentIntent?.status === 'requires_payment_method') {
         setError('Your payment method was not accepted. Please choose another one and try again.');
         setProcessing(false);

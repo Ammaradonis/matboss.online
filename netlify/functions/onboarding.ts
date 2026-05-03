@@ -29,6 +29,18 @@ function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+function hasSuccessfulPayment(body: any): boolean {
+  return body?.data?.paymentStatus === 'success';
+}
+
+function requireSuccessfulPayment(body: any): Response | null {
+  if (hasSuccessfulPayment(body)) return null;
+
+  return json(403, {
+    error: 'Onboarding is only available after a successful payment.',
+  });
+}
+
 async function ensureOnboardingTables(): Promise<void> {
   if (!hasDatabaseConfig()) return;
 
@@ -79,6 +91,9 @@ async function forwardWebhook(url: string | undefined, payload: Record<string, u
 }
 
 async function saveSnapshot(body: any): Promise<Response> {
+  const paymentError = requireSuccessfulPayment(body);
+  if (paymentError) return paymentError;
+
   const email = normalizeEmail(body.email ?? body.data?.profile?.email);
   if (!email) {
     return json(400, { error: 'Missing owner email' });
@@ -112,6 +127,9 @@ async function saveSnapshot(body: any): Promise<Response> {
 }
 
 async function completeOnboarding(body: any): Promise<Response> {
+  const paymentError = requireSuccessfulPayment(body);
+  if (paymentError) return paymentError;
+
   const email = normalizeEmail(body.email ?? body.data?.profile?.email);
   if (!email) {
     return json(400, { error: 'Missing owner email' });
@@ -167,6 +185,9 @@ async function completeOnboarding(body: any): Promise<Response> {
 }
 
 async function sendFirstReport(body: any): Promise<Response> {
+  const paymentError = requireSuccessfulPayment(body);
+  if (paymentError) return paymentError;
+
   const email = normalizeEmail(body.email ?? body.data?.profile?.email);
   const sentAt = new Date().toISOString();
   const report = typeof body.report === 'string' ? body.report : '';
