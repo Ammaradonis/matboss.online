@@ -256,7 +256,7 @@ export default function SectionCheckout() {
           ? `Verification code sent to ${formData.email}.`
           : payload.devCode
             ? `Local verification code: ${payload.devCode}`
-            : 'Verification code created. Configure OTP_EMAIL_WEBHOOK in Netlify to send it by email.',
+            : 'Verification code created. Configure Postal SMTP in Netlify to send it by email.',
       );
       return false;
     } catch (err: any) {

@@ -1,5 +1,6 @@
 import type { Context } from '@netlify/functions';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import * as nodemailer from 'nodemailer';
 import pool from './db';
 
 const headers = {
@@ -47,6 +48,15 @@ function createOtp(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function ensureAccountTables(): Promise<void> {
   if (!hasDatabaseConfig()) return;
 
@@ -78,12 +88,107 @@ async function ensureAccountTables(): Promise<void> {
   `);
 }
 
+function getSmtpConfig(): {
+  host: string;
+  port: number;
+  secure: boolean;
+  requireTls: boolean;
+  user: string;
+  pass: string;
+  from: string;
+} | null {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) return null;
+
+  const parsedPort = Number(process.env.SMTP_PORT || '587');
+  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 587;
+  const secure = process.env.SMTP_SECURE
+    ? process.env.SMTP_SECURE.toLowerCase() === 'true'
+    : port === 465;
+  const requireTls = process.env.SMTP_REQUIRE_TLS
+    ? process.env.SMTP_REQUIRE_TLS.toLowerCase() === 'true'
+    : !secure;
+
+  return {
+    host,
+    port,
+    secure,
+    requireTls,
+    user,
+    pass,
+    from: process.env.SMTP_FROM?.trim() || 'MatBoss <info@matboss.online>',
+  };
+}
+
+async function sendOtpViaSmtp(payload: {
+  email: string;
+  ownerName: string;
+  schoolName: string;
+  code: string;
+}): Promise<boolean> {
+  const config = getSmtpConfig();
+  if (!config) return false;
+
+  const transporter = nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    requireTLS: config.requireTls,
+    auth: {
+      user: config.user,
+      pass: config.pass,
+    },
+  });
+
+  const ownerName = escapeHtml(payload.ownerName || 'there');
+  const schoolName = escapeHtml(payload.schoolName);
+  const code = escapeHtml(payload.code);
+
+  await transporter.sendMail({
+    from: config.from,
+    to: payload.email,
+    subject: 'Your MatBoss verification code',
+    text: [
+      `Hi ${payload.ownerName || 'there'},`,
+      '',
+      `Your MatBoss verification code for ${payload.schoolName} is ${payload.code}.`,
+      'This code expires in 30 minutes.',
+      '',
+      'MatBoss',
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;background:#0b0b0f;color:#f8fafc;padding:32px">
+        <div style="max-width:560px;margin:0 auto;background:#15151c;border:1px solid #2b2b35;padding:28px">
+          <p style="margin:0 0 16px;color:#cbd5e1">Hi ${ownerName},</p>
+          <h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:#ffffff">Verify your MatBoss account</h1>
+          <p style="margin:0 0 20px;color:#cbd5e1">Use this code to verify ${schoolName}:</p>
+          <p style="margin:0 0 20px;font-size:32px;letter-spacing:8px;font-weight:700;color:#ffffff">${code}</p>
+          <p style="margin:0;color:#94a3b8">This code expires in 30 minutes.</p>
+        </div>
+      </div>
+    `,
+  });
+
+  return true;
+}
+
 async function sendOtpEmail(payload: {
   email: string;
   ownerName: string;
   schoolName: string;
   code: string;
 }): Promise<boolean> {
+  try {
+    if (await sendOtpViaSmtp(payload)) {
+      return true;
+    }
+  } catch (err: any) {
+    console.error('OTP SMTP delivery failed:', err.message, err.stack);
+    return false;
+  }
+
   const url = process.env.OTP_EMAIL_WEBHOOK;
   if (!url) return false;
 
