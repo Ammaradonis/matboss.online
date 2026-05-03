@@ -30,7 +30,18 @@ export default async (req: Request, _context: Context) => {
 
   try {
     const body = await req.json();
-    const { school_name, owner_name, email, phone, num_students, current_software } = body;
+    const {
+      school_name,
+      owner_name,
+      email,
+      phone,
+      num_students,
+      current_software,
+      monthly_trial_volume,
+      no_show_rate,
+      student_value,
+      student_lifetime_months,
+    } = body;
 
     if (!school_name || !owner_name || !email || !phone || !num_students || !current_software) {
       return new Response(
@@ -44,7 +55,15 @@ export default async (req: Request, _context: Context) => {
       name: owner_name,
       email,
       phone,
-      metadata: { school_name, num_students: String(num_students), current_software },
+      metadata: {
+        school_name,
+        num_students: String(num_students),
+        current_software,
+        monthly_trial_volume: String(monthly_trial_volume || ''),
+        no_show_rate: String(no_show_rate || ''),
+        student_value: String(student_value || ''),
+        student_lifetime_months: String(student_lifetime_months || ''),
+      },
     });
 
     // 2. Create a PaymentIntent using automatic_payment_methods so Stripe
@@ -84,6 +103,10 @@ export default async (req: Request, _context: Context) => {
         phone,
         num_students: String(num_students),
         current_software,
+        monthly_trial_volume: String(monthly_trial_volume || ''),
+        no_show_rate: String(no_show_rate || ''),
+        student_value: String(student_value || ''),
+        student_lifetime_months: String(student_lifetime_months || ''),
         price_id: priceId,           // webhook reads this to create the subscription
         setup_fee: String(SETUP_FEE),
         first_month: String(FIRST_MONTH),

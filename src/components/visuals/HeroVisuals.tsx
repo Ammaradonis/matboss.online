@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { persistLeadDiagnostic } from '../../lib/onboarding';
 
 /* ─── CHART: Real-Time Student Hemorrhage Counter ─── */
 export function HeroChart() {
@@ -196,6 +197,8 @@ export function HeroDiagram() {
 /* ─── INTERACTIVE: Live Bleeding Revenue Ticker ─── */
 export function HeroInteractive() {
   const [trialsPerMonth, setTrialsPerMonth] = useState(20);
+  const [noShowPct, setNoShowPct] = useState(37);
+  const [studentValue, setStudentValue] = useState(2100);
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -207,12 +210,28 @@ export function HeroInteractive() {
     return () => obs.disconnect();
   }, []);
 
-  const noShowRate = 0.37;
+  const noShowRate = noShowPct / 100;
   const noShows = Math.round(trialsPerMonth * noShowRate);
   const neverReturn = Math.round(noShows * 0.92);
-  const ltv = 2100;
-  const monthlyLoss = neverReturn * 150;
-  const annualLoss = neverReturn * ltv;
+  const monthlyLoss = Math.round(neverReturn * (studentValue / 14));
+  const annualLoss = neverReturn * studentValue;
+  const recoverable = Math.max(1, Math.round(noShows * 0.25));
+  const recoveryLow = Math.round(recoverable * studentValue * 0.75);
+  const recoveryHigh = Math.round(recoverable * studentValue * 1.25);
+
+  useEffect(() => {
+    persistLeadDiagnostic({
+      monthly_trial_volume: String(trialsPerMonth),
+      no_show_rate: String(noShowPct),
+      student_value: String(studentValue),
+      student_lifetime_months: '14',
+      estimated_leakage_cents: annualLoss * 100,
+      estimated_recovery_low_cents: recoveryLow * 100,
+      estimated_recovery_high_cents: recoveryHigh * 100,
+      selected_playbook: 'assisted-setup',
+      owner_persona: trialsPerMonth >= 30 ? 'operator' : 'growth-minded',
+    });
+  }, [annualLoss, noShowPct, recoveryHigh, recoveryLow, studentValue, trialsPerMonth]);
 
   return (
     <div ref={ref} className="mt-14 max-w-4xl mx-auto">
@@ -225,29 +244,67 @@ export function HeroInteractive() {
         className="bg-dojo-dark/80 border border-dojo-gold/20 rounded-2xl p-6 md:p-8 transition-all duration-700"
         style={{ opacity: visible ? 1 : 0, transform: visible ? 'translateY(0)' : 'translateY(30px)' }}
       >
-        {/* Slider */}
-        <div className="mb-8">
+        <div className="mb-8 grid gap-6 md:grid-cols-3">
           <label className="block text-xs font-mono text-gray-500 uppercase tracking-widest mb-3">
-            How many trial classes does your dojo book per month?
+            Monthly trial bookings
+            <span className="mt-3 flex items-center gap-4">
+              <input
+                type="range"
+                min={5}
+                max={60}
+                value={trialsPerMonth}
+                onChange={(e) => setTrialsPerMonth(Number(e.target.value))}
+                className="flex-1 h-2 rounded-full appearance-none cursor-pointer
+                           bg-dojo-carbon [&::-webkit-slider-thumb]:appearance-none
+                           [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5
+                           [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-dojo-red
+                           [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(220,38,38,0.6)]
+                           [&::-webkit-slider-thumb]:cursor-pointer"
+              />
+              <span className="w-14 text-right font-heading text-3xl text-white">{trialsPerMonth}</span>
+            </span>
           </label>
-          <div className="flex items-center gap-4">
-            <input
-              type="range"
-              min={5}
-              max={60}
-              value={trialsPerMonth}
-              onChange={(e) => setTrialsPerMonth(Number(e.target.value))}
-              className="flex-1 h-2 rounded-full appearance-none cursor-pointer
-                         bg-dojo-carbon [&::-webkit-slider-thumb]:appearance-none
-                         [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5
-                         [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-dojo-red
-                         [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(220,38,38,0.6)]
-                         [&::-webkit-slider-thumb]:cursor-pointer"
-            />
-            <div className="w-16 text-center">
-              <span className="font-heading text-3xl text-white">{trialsPerMonth}</span>
-            </div>
-          </div>
+
+          <label className="block text-xs font-mono text-gray-500 uppercase tracking-widest mb-3">
+            No-show estimate
+            <span className="mt-3 flex items-center gap-4">
+              <input
+                type="range"
+                min={10}
+                max={60}
+                value={noShowPct}
+                onChange={(e) => setNoShowPct(Number(e.target.value))}
+                className="flex-1 h-2 rounded-full appearance-none cursor-pointer
+                           bg-dojo-carbon [&::-webkit-slider-thumb]:appearance-none
+                           [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5
+                           [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-dojo-gold
+                           [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(212,160,23,0.6)]
+                           [&::-webkit-slider-thumb]:cursor-pointer"
+              />
+              <span className="w-14 text-right font-heading text-3xl text-white">{noShowPct}%</span>
+            </span>
+          </label>
+
+          <label className="block text-xs font-mono text-gray-500 uppercase tracking-widest mb-3">
+            New student value
+            <span className="mt-3 flex items-center gap-4">
+              <input
+                type="range"
+                min={900}
+                max={5200}
+                step={100}
+                value={studentValue}
+                onChange={(e) => setStudentValue(Number(e.target.value))}
+                className="flex-1 h-2 rounded-full appearance-none cursor-pointer
+                           bg-dojo-carbon [&::-webkit-slider-thumb]:appearance-none
+                           [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5
+                           [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white
+                           [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(255,255,255,0.4)]
+                           [&::-webkit-slider-thumb]:cursor-pointer"
+              />
+              <span className="w-20 text-right font-heading text-3xl text-white">${studentValue.toLocaleString()}</span>
+            </span>
+          </label>
         </div>
 
         {/* Results cascade */}
@@ -255,7 +312,7 @@ export function HeroInteractive() {
           <div className="p-4 rounded-xl bg-dojo-carbon border border-white/5 text-center">
             <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">No-Shows/Mo</div>
             <div className="font-heading text-3xl text-dojo-red">{noShows}</div>
-            <div className="text-[9px] text-gray-600">at 37% no-show rate</div>
+            <div className="text-[9px] text-gray-600">at {noShowPct}% no-show rate</div>
           </div>
           <div className="p-4 rounded-xl bg-dojo-carbon border border-white/5 text-center">
             <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Gone Forever</div>
@@ -279,9 +336,17 @@ export function HeroInteractive() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-gray-500 mt-4">
-          Drag the slider to match your dojo. These numbers are based on San Diego averages.
-        </p>
+        <div className="mt-6 rounded-xl border border-dojo-gold/20 bg-dojo-gold/10 p-4 text-center">
+          <p className="text-sm leading-relaxed text-gray-300">
+            Recovery Pulse seed: <span className="font-mono text-dojo-gold">${recoveryLow.toLocaleString()}-${recoveryHigh.toLocaleString()}</span> projected opportunity. These inputs will follow you into checkout and onboarding.
+          </p>
+          <a
+            href="/checkout"
+            className="mt-4 inline-flex rounded-xl bg-dojo-red px-5 py-3 font-heading tracking-wider text-white transition-colors hover:bg-dojo-crimson"
+          >
+            Plug This Leak
+          </a>
+        </div>
       </div>
     </div>
   );

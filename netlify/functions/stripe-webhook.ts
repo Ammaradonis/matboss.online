@@ -131,6 +131,10 @@ function getSubscriptionMetadata(meta: Stripe.Metadata): Record<string, string> 
     phone: meta.phone || '',
     num_students: meta.num_students || '',
     current_software: meta.current_software || '',
+    monthly_trial_volume: meta.monthly_trial_volume || '',
+    no_show_rate: meta.no_show_rate || '',
+    student_value: meta.student_value || '',
+    student_lifetime_months: meta.student_lifetime_months || '',
   };
 }
 

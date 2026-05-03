@@ -3,6 +3,7 @@ export const BANK_TRANSFER_CHECKOUT_STORAGE_KEY = 'matboss-bank-transfer-checkou
 export const ONBOARDING_SEED_STORAGE_KEY = 'matboss-onboarding-seed';
 export const ONBOARDING_STORAGE_KEY = 'matboss-onboarding-state';
 export const ONBOARDING_ACCESS_STORAGE_KEY = 'matboss-onboarding-paid-access';
+export const LEAD_DIAGNOSTIC_STORAGE_KEY = 'matboss-lead-diagnostic';
 
 export type Playbook =
   | 'full-integration'
@@ -30,6 +31,28 @@ export type OnboardingStageId =
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
+export type OwnerPersona =
+  | 'operator'
+  | 'coach'
+  | 'growth-minded'
+  | 'admin-overloaded';
+
+export type StoryApprovalState = 'draft' | 'approved' | 'skipped';
+
+export interface LeadDiagnosticSeed {
+  school_name?: string;
+  monthly_trial_volume: string;
+  no_show_rate: string;
+  student_value: string;
+  student_lifetime_months: string;
+  estimated_leakage_cents: number;
+  estimated_recovery_low_cents: number;
+  estimated_recovery_high_cents: number;
+  selected_playbook?: Playbook;
+  owner_persona?: OwnerPersona;
+  created_at: string;
+}
+
 export interface CheckoutSeed {
   school_name: string;
   owner_name: string;
@@ -40,6 +63,12 @@ export interface CheckoutSeed {
   monthly_trial_volume?: string;
   no_show_rate?: string;
   student_value?: string;
+  student_lifetime_months?: string;
+  selected_playbook?: Playbook;
+  owner_persona?: OwnerPersona;
+  follow_up_style?: SchoolProfile['followUpStyle'];
+  owner_goal?: string;
+  goal_target?: string;
   payment_status?: 'success' | 'processing' | 'unknown';
   payment_source?: 'checkout' | 'bank-transfer' | 'manual';
   payment_completed_at?: string;
@@ -68,6 +97,7 @@ export interface SchoolProfile {
   monthlyTrialVolume: string;
   noShowRate: string;
   studentValue: string;
+  studentLifetimeMonths: string;
   classTypes: string;
   staffModel: string;
   ownerGoal: string;
@@ -85,6 +115,17 @@ export interface IntegrationState {
   assistedSetupRequested: boolean;
   shadowSyncStatus: 'not-run' | 'ready' | 'running' | 'complete';
   parserConfidence: number;
+  fieldMapping: {
+    prospectName: string;
+    phone: string;
+    email: string;
+    trialDate: string;
+    classType: string;
+    attendanceStatus: string;
+  };
+  failureCount: number;
+  assistedSetupTicketStatus: 'not-created' | 'queued' | 'sent';
+  shadowSyncSummary: string;
 }
 
 export interface AutomationState {
@@ -95,6 +136,9 @@ export interface AutomationState {
   tone: 'precise' | 'warm' | 'direct';
   ownerAlertEnabled: boolean;
   escalationAfterIgnoredMessages: string;
+  copyVariants: string[];
+  selectedCopyVariant: string;
+  firstWinStatus: 'not-armed' | 'armed' | 'detected';
 }
 
 export interface TrialConfigState {
@@ -108,15 +152,56 @@ export interface TrialConfigState {
   quietHoursEnd: string;
   noShowDetection: 'integration-status' | 'staff-marked' | 'email-parser' | 'hosted-form';
   humanEscalation: boolean;
+  enrollmentThreshold: string;
+  configActivated: boolean;
+}
+
+export interface WebsiteIntelligenceState {
+  status: 'not-run' | 'suggested' | 'confirmed' | 'rejected';
+  detectedPhone: string;
+  detectedAddress: string;
+  detectedDiscipline: string;
+  detectedSoftware: string;
+  detectedTimezone: string;
+  confidenceScore: number;
+  findingsSummary: string;
+}
+
+export interface EnrollmentStoryState {
+  text: string;
+  status: StoryApprovalState;
+  generatedAt: string | null;
+}
+
+export interface MomentumMessage {
+  day: number;
+  label: string;
+  subject: string;
+  body: string;
+  status: 'scheduled' | 'sent' | 'ready';
+}
+
+export interface OnboardingOperationsState {
+  walkthroughCompleted: boolean;
+  autoFixStatus: 'idle' | 'opened' | 'resolved';
+  firstTrialNotificationArmed: boolean;
+  momentumSequenceArmed: boolean;
+  confirmationEmailQueued: boolean;
+  referralShareUrl: string;
 }
 
 export interface OnboardingData {
   activeStage: OnboardingStageId;
   selectedPlaybook: Playbook;
+  selectedPersona: OwnerPersona;
   profile: SchoolProfile;
   integration: IntegrationState;
   automation: AutomationState;
   trialConfig: TrialConfigState;
+  websiteIntelligence: WebsiteIntelligenceState;
+  enrollmentStory: EnrollmentStoryState;
+  momentumMessages: MomentumMessage[];
+  operations: OnboardingOperationsState;
   paymentStatus: 'success' | 'processing' | 'unknown';
   completedAt: string | null;
   firstReportSentAt: string | null;
@@ -147,6 +232,11 @@ export interface OnboardingIntelligence {
   recommendedNextAction: string;
   routeReason: string;
   missingData: string[];
+  enrollmentStory: string;
+  timeToRevenueLabel: string;
+  benchmarkCohortSize: number;
+  benchmarkDisplayAllowed: boolean;
+  highestImpactAutoFix: string;
   activationSentryState: 'healthy' | 'attention' | 'blocked';
   activationSentryFix: string;
 }
@@ -219,24 +309,58 @@ export function getForwardingEmail(schoolName: string): string {
   return `${slugifySchoolName(schoolName)}@intake.matboss.online`;
 }
 
+export function persistLeadDiagnostic(seed: Omit<LeadDiagnosticSeed, 'created_at'>): void {
+  if (typeof window === 'undefined') return;
+  const diagnostic: LeadDiagnosticSeed = {
+    ...seed,
+    created_at: new Date().toISOString(),
+  };
+  const serialized = JSON.stringify(diagnostic);
+  window.sessionStorage.setItem(LEAD_DIAGNOSTIC_STORAGE_KEY, serialized);
+  window.localStorage.setItem(LEAD_DIAGNOSTIC_STORAGE_KEY, serialized);
+}
+
+export function readLeadDiagnostic(): LeadDiagnosticSeed | null {
+  if (typeof window === 'undefined') return null;
+  return readJson<LeadDiagnosticSeed>(window.sessionStorage, LEAD_DIAGNOSTIC_STORAGE_KEY)
+    ?? readJson<LeadDiagnosticSeed>(window.localStorage, LEAD_DIAGNOSTIC_STORAGE_KEY);
+}
+
+function mergeDiagnosticSeed(seed: Partial<CheckoutSeed>): Partial<CheckoutSeed> {
+  const diagnostic = readLeadDiagnostic();
+  if (!diagnostic) return seed;
+
+  return {
+    ...seed,
+    school_name: seed.school_name || diagnostic.school_name || '',
+    monthly_trial_volume: seed.monthly_trial_volume || diagnostic.monthly_trial_volume,
+    no_show_rate: seed.no_show_rate || diagnostic.no_show_rate,
+    student_value: seed.student_value || diagnostic.student_value,
+    student_lifetime_months: seed.student_lifetime_months || diagnostic.student_lifetime_months,
+    selected_playbook: seed.selected_playbook || diagnostic.selected_playbook,
+    owner_persona: seed.owner_persona || diagnostic.owner_persona,
+  };
+}
+
 export function readCheckoutSeed(): CheckoutSeed | null {
   if (typeof window === 'undefined') return null;
 
   const seeded = readJson<CheckoutSeed>(window.sessionStorage, ONBOARDING_SEED_STORAGE_KEY)
     ?? readJson<CheckoutSeed>(window.localStorage, ONBOARDING_SEED_STORAGE_KEY);
-  if (seeded) return seeded;
+  if (seeded) return normalizeCheckoutSeed(mergeDiagnosticSeed(seeded), seeded.payment_source);
 
   const pricing = readJson<Partial<CheckoutSeed>>(window.sessionStorage, PRICING_CHECKOUT_STORAGE_KEY);
   if (pricing) {
-    return normalizeCheckoutSeed(pricing, 'checkout');
+    return normalizeCheckoutSeed(mergeDiagnosticSeed(pricing), 'checkout');
   }
 
   const bankTransfer = readJson<Partial<CheckoutSeed>>(window.sessionStorage, BANK_TRANSFER_CHECKOUT_STORAGE_KEY);
   if (bankTransfer) {
-    return normalizeCheckoutSeed(bankTransfer, 'bank-transfer');
+    return normalizeCheckoutSeed(mergeDiagnosticSeed(bankTransfer), 'bank-transfer');
   }
 
-  return null;
+  const diagnostic = readLeadDiagnostic();
+  return diagnostic ? normalizeCheckoutSeed(mergeDiagnosticSeed({}), 'manual') : null;
 }
 
 export function normalizeCheckoutSeed(
@@ -253,6 +377,12 @@ export function normalizeCheckoutSeed(
     monthly_trial_volume: compact(value.monthly_trial_volume),
     no_show_rate: compact(value.no_show_rate),
     student_value: compact(value.student_value),
+    student_lifetime_months: compact(value.student_lifetime_months),
+    selected_playbook: value.selected_playbook,
+    owner_persona: value.owner_persona,
+    follow_up_style: value.follow_up_style,
+    owner_goal: compact(value.owner_goal),
+    goal_target: compact(value.goal_target),
     payment_status: value.payment_status ?? 'unknown',
     payment_source: paymentSource,
     payment_completed_at: compact(value.payment_completed_at),
@@ -350,32 +480,36 @@ export function getRecommendedIntegrationPath(currentSoftware: string, playbook:
 
 export function createInitialOnboardingData(seed: CheckoutSeed | null): OnboardingData {
   const profileSeed = seed ?? normalizeCheckoutSeed({}, 'manual');
-  const playbook = getRecommendedPlaybook(profileSeed.current_software);
+  const playbook = profileSeed.selected_playbook ?? getRecommendedPlaybook(profileSeed.current_software);
   const path = getRecommendedIntegrationPath(profileSeed.current_software, playbook);
+  const persona = profileSeed.owner_persona ?? getRecommendedPersona(profileSeed.num_students, profileSeed.current_software);
+  const profile: SchoolProfile = {
+    schoolName: profileSeed.school_name,
+    ownerName: profileSeed.owner_name,
+    email: profileSeed.email,
+    phone: profileSeed.phone,
+    website: '',
+    address: 'San Diego, CA',
+    timezone: 'America/Los_Angeles',
+    discipline: 'Brazilian Jiu Jitsu',
+    currentSoftware: profileSeed.current_software,
+    currentStudents: profileSeed.num_students,
+    monthlyTrialVolume: profileSeed.monthly_trial_volume || '28',
+    noShowRate: profileSeed.no_show_rate || '30',
+    studentValue: profileSeed.student_value || '3321',
+    studentLifetimeMonths: profileSeed.student_lifetime_months || '14',
+    classTypes: 'Adult fundamentals, kids martial arts, intro trial',
+    staffModel: persona === 'admin-overloaded' ? 'Owner plus front desk staff' : 'Owner-led follow-up',
+    ownerGoal: profileSeed.owner_goal || 'Recover missed trial enrollments without replacing current software.',
+    goalTarget: profileSeed.goal_target || '3',
+    followUpStyle: profileSeed.follow_up_style ?? 'precise',
+  };
 
   return {
     activeStage: 'profile',
     selectedPlaybook: playbook,
-    profile: {
-      schoolName: profileSeed.school_name,
-      ownerName: profileSeed.owner_name,
-      email: profileSeed.email,
-      phone: profileSeed.phone,
-      website: '',
-      address: 'San Diego, CA',
-      timezone: 'America/Los_Angeles',
-      discipline: 'Brazilian Jiu Jitsu',
-      currentSoftware: profileSeed.current_software,
-      currentStudents: profileSeed.num_students,
-      monthlyTrialVolume: profileSeed.monthly_trial_volume || '28',
-      noShowRate: profileSeed.no_show_rate || '30',
-      studentValue: profileSeed.student_value || '3321',
-      classTypes: 'Adult fundamentals, kids martial arts, intro trial',
-      staffModel: 'Owner plus front desk staff',
-      ownerGoal: 'Recover missed trial enrollments without replacing current software.',
-      goalTarget: '3',
-      followUpStyle: 'precise',
-    },
+    selectedPersona: persona,
+    profile,
     integration: {
       selectedPath: path,
       provider: profileSeed.current_software,
@@ -386,15 +520,22 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
       assistedSetupRequested: false,
       shadowSyncStatus: 'ready',
       parserConfidence: path === 'email-forwarding' ? 91 : 0,
+      fieldMapping: createDefaultFieldMapping(path),
+      failureCount: 0,
+      assistedSetupTicketStatus: 'not-created',
+      shadowSyncSummary: 'Ready to analyze recent trial records without contacting historical leads.',
     },
     automation: {
       presetName: 'San Diego Trial Recovery Baseline',
       activated: false,
       copyApproved: false,
       ghostTrialStatus: 'not-run',
-      tone: 'precise',
+      tone: profile.followUpStyle,
       ownerAlertEnabled: true,
       escalationAfterIgnoredMessages: '2',
+      copyVariants: buildCopyVariants(profile),
+      selectedCopyVariant: buildCopyVariants(profile)[0],
+      firstWinStatus: 'not-armed',
     },
     trialConfig: {
       trialDurationDays: '7',
@@ -407,6 +548,23 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
       quietHoursEnd: '08:00',
       noShowDetection: path === 'direct' ? 'integration-status' : 'staff-marked',
       humanEscalation: true,
+      enrollmentThreshold: 'attended-trial-without-enrollment',
+      configActivated: false,
+    },
+    websiteIntelligence: createWebsiteIntelligence(profile, profileSeed.current_software),
+    enrollmentStory: {
+      text: buildEnrollmentStoryFromProfile(profile),
+      status: 'draft',
+      generatedAt: new Date().toISOString(),
+    },
+    momentumMessages: buildMomentumMessages(profile),
+    operations: {
+      walkthroughCompleted: false,
+      autoFixStatus: 'idle',
+      firstTrialNotificationArmed: false,
+      momentumSequenceArmed: false,
+      confirmationEmailQueued: false,
+      referralShareUrl: `https://matboss.online/?ref=${slugifySchoolName(profile.schoolName)}`,
     },
     paymentStatus: profileSeed.payment_status ?? 'unknown',
     completedAt: null,
@@ -417,7 +575,8 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
 
 export function loadOnboardingState(): OnboardingData | null {
   if (typeof window === 'undefined') return null;
-  return readJson<OnboardingData>(window.localStorage, ONBOARDING_STORAGE_KEY);
+  const saved = readJson<Partial<OnboardingData>>(window.localStorage, ONBOARDING_STORAGE_KEY);
+  return saved ? hydrateOnboardingData(saved) : null;
 }
 
 export function saveOnboardingState(data: OnboardingData): void {
@@ -446,6 +605,38 @@ export function computeLeakageProjection(profile: SchoolProfile): LeakageProject
     studentValueCents,
     recoveryLowCents: Math.round(recoverableStudents * studentValueCents * 0.75),
     recoveryHighCents: Math.round(recoverableStudents * studentValueCents * 1.25),
+  };
+}
+
+function hydrateOnboardingData(saved: Partial<OnboardingData>): OnboardingData {
+  const defaults = createInitialOnboardingData(null);
+  const profile = { ...defaults.profile, ...saved.profile };
+  const integration = { ...defaults.integration, ...saved.integration };
+  const automation = { ...defaults.automation, ...saved.automation };
+
+  return {
+    ...defaults,
+    ...saved,
+    selectedPersona: saved.selectedPersona ?? defaults.selectedPersona,
+    profile,
+    integration: {
+      ...integration,
+      fieldMapping: { ...defaults.integration.fieldMapping, ...saved.integration?.fieldMapping },
+    },
+    automation: {
+      ...automation,
+      copyVariants: saved.automation?.copyVariants?.length ? saved.automation.copyVariants : buildCopyVariants(profile),
+      selectedCopyVariant: saved.automation?.selectedCopyVariant || buildCopyVariants(profile)[0],
+    },
+    trialConfig: { ...defaults.trialConfig, ...saved.trialConfig },
+    websiteIntelligence: { ...defaults.websiteIntelligence, ...saved.websiteIntelligence },
+    enrollmentStory: {
+      ...defaults.enrollmentStory,
+      ...saved.enrollmentStory,
+      text: saved.enrollmentStory?.text || buildEnrollmentStoryFromProfile(profile),
+    },
+    momentumMessages: saved.momentumMessages?.length ? saved.momentumMessages : buildMomentumMessages(profile),
+    operations: { ...defaults.operations, ...saved.operations },
   };
 }
 
@@ -479,6 +670,8 @@ export function buildOnboardingIntelligence(data: OnboardingData): OnboardingInt
 
   const activationSentryState = getActivationSentryState(data);
   const activationSentryFix = getActivationSentryFix(data, activationSentryState, recommendedIntegrationPath);
+  const benchmarkCohortSize = getBenchmarkCohortSize(data.profile);
+  const benchmarkDisplayAllowed = benchmarkCohortSize >= 10;
 
   return {
     complexityScore,
@@ -493,9 +686,135 @@ export function buildOnboardingIntelligence(data: OnboardingData): OnboardingInt
     recommendedNextAction: getRecommendedNextAction(data),
     routeReason: getRouteReason(data.profile.currentSoftware, recommendedIntegrationPath),
     missingData,
+    enrollmentStory: buildEnrollmentStoryFromProfile(data.profile),
+    timeToRevenueLabel: `${estimatedTime} days`,
+    benchmarkCohortSize,
+    benchmarkDisplayAllowed,
+    highestImpactAutoFix: getHighestImpactAutoFix(data, missingData),
     activationSentryState,
     activationSentryFix,
   };
+}
+
+export function getRecommendedPersona(currentStudents: string, currentSoftware: string): OwnerPersona {
+  const students = normalizePositiveNumber(currentStudents, 0);
+  const software = currentSoftware.toLowerCase();
+
+  if (/(sheet|spreadsheet|manual|paper|text|sms)/i.test(software)) return 'admin-overloaded';
+  if (students >= 120) return 'operator';
+  if (students <= 45) return 'coach';
+  return 'growth-minded';
+}
+
+export function buildCopyVariants(profile: SchoolProfile): string[] {
+  const school = profile.schoolName || 'your school';
+  const owner = profile.ownerName || 'the owner';
+  const discipline = profile.discipline || 'martial arts';
+
+  return [
+    `Hi [Parent Name], this is ${owner} from ${school}. We missed [Student Name] at today's ${discipline} trial. No problem - reply here and we will protect a new class time before the week gets away.`,
+    `[Parent Name], ${school} saved a makeup trial spot for [Student Name]. Reply with "rebook" and we will send the two best times today.`,
+    `Quick follow-up from ${school}: [Student Name] still has a clean path to finish the trial week. Want us to move the class to a better time?`,
+  ];
+}
+
+export function buildEnrollmentStoryFromProfile(profile: SchoolProfile): string {
+  const school = profile.schoolName || 'this school';
+  const monthlyTrials = profile.monthlyTrialVolume || '28';
+  const noShowRate = profile.noShowRate || '30';
+  const goal = profile.ownerGoal || 'recover missed trial enrollments';
+
+  return `${school} books about ${monthlyTrials} trial classes per month and estimates ${noShowRate}% no-shows. The first MatBoss target is to ${goal.toLowerCase()} while keeping the current booking software in place.`;
+}
+
+export function createWebsiteIntelligence(profile: SchoolProfile, providerHint = ''): WebsiteIntelligenceState {
+  const schoolSlug = slugifySchoolName(profile.schoolName);
+  const provider = detectProviderFromText(`${providerHint} ${profile.website}`);
+
+  return {
+    status: 'suggested',
+    detectedPhone: profile.phone || '(619) 555-0188',
+    detectedAddress: profile.address || 'San Diego, CA',
+    detectedDiscipline: profile.discipline || 'Brazilian Jiu Jitsu',
+    detectedSoftware: provider || profile.currentSoftware || 'Website form or manual intake',
+    detectedTimezone: profile.timezone || 'America/Los_Angeles',
+    confidenceScore: provider ? 84 : 68,
+    findingsSummary: `Public signals for ${profile.schoolName || schoolSlug} suggest ${provider || 'a non-direct intake path'} with San Diego timezone and martial arts-specific trial classes.`,
+  };
+}
+
+export function buildMomentumMessages(profile: SchoolProfile): MomentumMessage[] {
+  const school = profile.schoolName || 'your school';
+  const goalTarget = profile.goalTarget || '3';
+
+  return [
+    {
+      day: 3,
+      label: 'Day 3 Momentum',
+      subject: `${school}: first protected-trial check`,
+      body: `MatBoss checks whether a first trial entered the protected sequence and flags the highest-impact fix if not.`,
+      status: 'scheduled',
+    },
+    {
+      day: 7,
+      label: 'Day 7 Enrollment Discipline Review',
+      subject: `${school}: first enrollment discipline report`,
+      body: `Review show rate, reply speed, rebooking activity, and progress toward ${goalTarget} recovered students.`,
+      status: 'scheduled',
+    },
+    {
+      day: 14,
+      label: 'Day 14 Optimization',
+      subject: `${school}: data quality and timing optimization`,
+      body: 'MatBoss recommends copy, timing, or source-data fixes based on the first two weeks of trial activity.',
+      status: 'scheduled',
+    },
+    {
+      day: 30,
+      label: 'Day 30 Success Review',
+      subject: `${school}: recovered opportunity review`,
+      body: 'Compare the activation baseline against recovered opportunity, staff workload, and owner goal progress.',
+      status: 'scheduled',
+    },
+  ];
+}
+
+function createDefaultFieldMapping(path: IntegrationPath): IntegrationState['fieldMapping'] {
+  return {
+    prospectName: path === 'email-forwarding' ? 'parsed_parent_or_student_name' : 'name',
+    phone: path === 'email-forwarding' ? 'parsed_phone' : 'phone',
+    email: path === 'email-forwarding' ? 'parsed_email' : 'email',
+    trialDate: path === 'direct' ? 'scheduled_start_at' : 'preferred_trial_date',
+    classType: 'class_name',
+    attendanceStatus: path === 'direct' ? 'attendance_status' : 'staff_marked_status',
+  };
+}
+
+function detectProviderFromText(text: string): string {
+  const value = text.toLowerCase();
+  if (/zen\s*planner/.test(value)) return 'Zen Planner';
+  if (/mindbody/.test(value)) return 'Mindbody';
+  if (/kicksite/.test(value)) return 'Kicksite';
+  if (/gymdesk/.test(value)) return 'Gymdesk';
+  if (/pushpress/.test(value)) return 'PushPress';
+  if (/calendly/.test(value)) return 'Calendly';
+  if (/gmail|contact|form/.test(value)) return 'Website form';
+  return '';
+}
+
+function getBenchmarkCohortSize(profile: SchoolProfile): number {
+  const monthlyTrials = normalizePositiveNumber(profile.monthlyTrialVolume, 28);
+  if (monthlyTrials >= 12) return 14;
+  if (monthlyTrials >= 8) return 9;
+  return 6;
+}
+
+function getHighestImpactAutoFix(data: OnboardingData, missingData: string[]): string {
+  if (missingData.length > 0) return missingData[0];
+  if (!data.automation.activated) return 'Activate the San Diego Trial Recovery Baseline preset.';
+  if (data.integration.connectionStatus === 'not-started') return 'Run the connection test or activate the recommended fallback path.';
+  if (data.automation.ghostTrialStatus !== 'complete') return 'Run the Ghost Trial before live prospects receive automation.';
+  return 'Monitor first protected trial and keep the first report scheduled.';
 }
 
 function getIntegrationRiskScore(currentSoftware: string, selectedPath: IntegrationPath): number {

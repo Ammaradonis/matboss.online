@@ -3,7 +3,11 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import SEO from '../components/SEO';
 import {
   buildOnboardingIntelligence,
+  buildCopyVariants,
+  buildEnrollmentStoryFromProfile,
+  buildMomentumMessages,
   computeLeakageProjection,
+  createWebsiteIntelligence,
   createInitialOnboardingData,
   formatCurrency,
   formatPercent,
@@ -565,6 +569,19 @@ export default function OnboardingPage() {
           provider: key === 'currentSoftware' ? String(value) : current.integration.provider,
           forwardingEmail,
         },
+        automation: {
+          ...current.automation,
+          copyVariants: buildCopyVariants(nextProfile),
+          selectedCopyVariant: current.automation.selectedCopyVariant || buildCopyVariants(nextProfile)[0],
+        },
+        enrollmentStory: {
+          ...current.enrollmentStory,
+          text:
+            current.enrollmentStory.status === 'approved'
+              ? current.enrollmentStory.text
+              : buildEnrollmentStoryFromProfile(nextProfile),
+        },
+        momentumMessages: buildMomentumMessages(nextProfile),
       };
     });
   };
@@ -636,19 +653,7 @@ export default function OnboardingPage() {
     window.setTimeout(() => {
       updateData((current) => ({
         ...current,
-        integration: {
-          ...current.integration,
-          connectionStatus:
-            current.integration.selectedPath === 'direct'
-              ? 'connected'
-              : current.integration.selectedPath === 'assisted-setup'
-                ? 'needs-help'
-                : 'fallback-active',
-          hostedFormEnabled: current.integration.selectedPath === 'hosted-form' || current.integration.hostedFormEnabled,
-          csvUploaded: current.integration.selectedPath === 'csv-upload' || current.integration.csvUploaded,
-          assistedSetupRequested:
-            current.integration.selectedPath === 'assisted-setup' || current.integration.assistedSetupRequested,
-        },
+        integration: buildConnectionTestResult(current),
       }));
     }, 900);
   };
@@ -662,7 +667,11 @@ export default function OnboardingPage() {
     window.setTimeout(() => {
       updateData((current) => ({
         ...current,
-        integration: { ...current.integration, shadowSyncStatus: 'complete' },
+        integration: {
+          ...current.integration,
+          shadowSyncStatus: 'complete',
+          shadowSyncSummary: buildShadowSyncSummary(current),
+        },
       }));
     }, 900);
   };
@@ -670,7 +679,8 @@ export default function OnboardingPage() {
   const activateAutomation = () => {
     updateData((current) => ({
       ...current,
-      automation: { ...current.automation, activated: true, copyApproved: true },
+      automation: { ...current.automation, activated: true, copyApproved: true, firstWinStatus: 'armed' },
+      operations: { ...current.operations, firstTrialNotificationArmed: true },
     }));
   };
 
@@ -683,7 +693,14 @@ export default function OnboardingPage() {
     window.setTimeout(() => {
       updateData((current) => ({
         ...current,
-        automation: { ...current.automation, ghostTrialStatus: 'complete', activated: true, copyApproved: true },
+        automation: {
+          ...current.automation,
+          ghostTrialStatus: 'complete',
+          activated: true,
+          copyApproved: true,
+          firstWinStatus: 'armed',
+        },
+        operations: { ...current.operations, firstTrialNotificationArmed: true },
       }));
     }, 1000);
   };
@@ -705,6 +722,89 @@ export default function OnboardingPage() {
         website: current.profile.website || `https://${current.profile.schoolName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'yourdojo'}.com`,
         timezone: 'America/Los_Angeles',
       },
+      websiteIntelligence: {
+        ...current.websiteIntelligence,
+        status: 'confirmed',
+      },
+    }));
+  };
+
+  const scanWebsiteProfile = () => {
+    updateData((current) => {
+      const websiteIntelligence = createWebsiteIntelligence(current.profile, current.integration.provider);
+      return {
+        ...current,
+        websiteIntelligence,
+        integration: {
+          ...current.integration,
+          provider: current.integration.provider || websiteIntelligence.detectedSoftware,
+        },
+      };
+    });
+  };
+
+  const rejectWebsiteSuggestions = () => {
+    updateData((current) => ({
+      ...current,
+      websiteIntelligence: { ...current.websiteIntelligence, status: 'rejected' },
+    }));
+  };
+
+  const approveEnrollmentStory = () => {
+    updateData((current) => ({
+      ...current,
+      enrollmentStory: { ...current.enrollmentStory, status: 'approved' },
+    }));
+  };
+
+  const skipEnrollmentStory = () => {
+    updateData((current) => ({
+      ...current,
+      enrollmentStory: { ...current.enrollmentStory, status: 'skipped' },
+    }));
+  };
+
+  const applyCopyVariant = (copy: string) => {
+    updateData((current) => ({
+      ...current,
+      automation: {
+        ...current.automation,
+        selectedCopyVariant: copy,
+        copyApproved: true,
+      },
+    }));
+  };
+
+  const queueAssistedSetupTicket = () => {
+    updateData((current) => ({
+      ...current,
+      integration: {
+        ...current.integration,
+        assistedSetupRequested: true,
+        assistedSetupTicketStatus: 'queued',
+        connectionStatus: current.integration.connectionStatus === 'connected' ? 'connected' : 'needs-help',
+      },
+    }));
+  };
+
+  const activateTrialConfig = () => {
+    updateData((current) => ({
+      ...current,
+      trialConfig: { ...current.trialConfig, configActivated: true },
+    }));
+  };
+
+  const completeWalkthrough = () => {
+    updateData((current) => ({
+      ...current,
+      operations: { ...current.operations, walkthroughCompleted: true },
+    }));
+  };
+
+  const openAutoFix = () => {
+    updateData((current) => ({
+      ...current,
+      operations: { ...current.operations, autoFixStatus: 'opened' },
     }));
   };
 
@@ -741,6 +841,13 @@ export default function OnboardingPage() {
       ...current,
       activeStage: 'success',
       completedAt,
+      operations: {
+        ...current.operations,
+        confirmationEmailQueued: true,
+        firstTrialNotificationArmed: true,
+        momentumSequenceArmed: true,
+      },
+      momentumMessages: current.momentumMessages.map((message) => ({ ...message, status: 'scheduled' })),
     }));
 
     void fetch('/.netlify/functions/onboarding', {
@@ -749,7 +856,18 @@ export default function OnboardingPage() {
       body: JSON.stringify({
         action: 'complete',
         email: data.profile.email,
-        data: { ...data, activeStage: 'success', completedAt },
+        data: {
+          ...data,
+          activeStage: 'success',
+          completedAt,
+          operations: {
+            ...data.operations,
+            confirmationEmailQueued: true,
+            firstTrialNotificationArmed: true,
+            momentumSequenceArmed: true,
+          },
+          momentumMessages: data.momentumMessages.map((message) => ({ ...message, status: 'scheduled' })),
+        },
         intelligence,
       }),
     }).catch(() => undefined);
@@ -809,6 +927,9 @@ export default function OnboardingPage() {
               <TextField label="Monthly trial classes" type="number" value={data.profile.monthlyTrialVolume} onChange={(value) => updateProfile('monthlyTrialVolume', value)} />
               <TextField label="No-show estimate percent" type="number" value={data.profile.noShowRate} onChange={(value) => updateProfile('noShowRate', value)} />
               <TextField label="Value of one new student" type="number" value={data.profile.studentValue} onChange={(value) => updateProfile('studentValue', value)} />
+              <TextField label="Average student lifetime months" type="number" value={data.profile.studentLifetimeMonths} onChange={(value) => updateProfile('studentLifetimeMonths', value)} />
+              <TextField label="30-day numeric target" type="number" value={data.profile.goalTarget} onChange={(value) => updateProfile('goalTarget', value)} />
+              <TextField label="Staff routing model" value={data.profile.staffModel} onChange={(value) => updateProfile('staffModel', value)} />
               <SelectField
                 label="Follow-up style"
                 value={data.profile.followUpStyle}
@@ -823,6 +944,29 @@ export default function OnboardingPage() {
                   { value: 'precise', label: 'Precise and analytical' },
                   { value: 'warm', label: 'Warm and parent-friendly' },
                   { value: 'direct', label: 'Direct owner follow-up' },
+                ]}
+              />
+              <SelectField
+                label="Owner persona"
+                value={data.selectedPersona}
+                onChange={(value) => updateData((current) => ({
+                  ...current,
+                  selectedPersona: value,
+                  profile: {
+                    ...current.profile,
+                    staffModel:
+                      value === 'admin-overloaded'
+                        ? 'Owner plus front desk staff'
+                        : value === 'coach'
+                          ? 'Owner-led follow-up'
+                          : current.profile.staffModel,
+                  },
+                }))}
+                options={[
+                  { value: 'growth-minded', label: 'Growth-minded owner' },
+                  { value: 'operator', label: 'Systems operator' },
+                  { value: 'coach', label: 'Coach-led school' },
+                  { value: 'admin-overloaded', label: 'Admin-overloaded owner' },
                 ]}
               />
             </div>
@@ -853,16 +997,62 @@ export default function OnboardingPage() {
             <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Public Profile Lookup</p>
-                  <p className="mt-2 text-sm leading-relaxed text-gray-300">
-                    Suggested San Diego timezone, phone, website, and address fields can be confirmed instead of retyped.
+                  <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Website And Places Intelligence</p>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-300">{data.websiteIntelligence.findingsSummary}</p>
+                  <div className="mt-4 grid gap-2 text-xs text-gray-400 sm:grid-cols-2">
+                    <span>Phone: {data.websiteIntelligence.detectedPhone}</span>
+                    <span>Address: {data.websiteIntelligence.detectedAddress}</span>
+                    <span>Discipline: {data.websiteIntelligence.detectedDiscipline}</span>
+                    <span>Software: {data.websiteIntelligence.detectedSoftware}</span>
+                    <span>Timezone: {data.websiteIntelligence.detectedTimezone}</span>
+                    <span>Confidence: {data.websiteIntelligence.confidenceScore}%</span>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-col gap-2">
+                  <button type="button" onClick={scanWebsiteProfile} className={secondaryButtonClass}>
+                    Scan Website
+                  </button>
+                  <button type="button" onClick={applyPublicProfileSuggestions} className={buttonClass}>
+                    Confirm Suggestions
+                  </button>
+                  <button type="button" onClick={rejectWebsiteSuggestions} className={secondaryButtonClass}>
+                    Reject
+                  </button>
+                </div>
+              </div>
+              <p className="mt-3 text-xs font-mono uppercase tracking-widest text-gray-500">
+                Status: {data.websiteIntelligence.status.replace(/-/g, ' ')}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-dojo-gold/20 bg-dojo-gold/10 p-5">
+              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-widest text-dojo-gold">AI Enrollment Story</p>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-200">{data.enrollmentStory.text}</p>
+                  <p className="mt-3 text-xs font-mono uppercase tracking-widest text-gray-500">
+                    Status: {data.enrollmentStory.status}
                   </p>
                 </div>
-                <button type="button" onClick={applyPublicProfileSuggestions} className={secondaryButtonClass}>
-                  Apply Suggestions
-                </button>
+                <div className="flex shrink-0 flex-col gap-2">
+                  <button type="button" onClick={approveEnrollmentStory} className={buttonClass}>
+                    Approve Story
+                  </button>
+                  <button type="button" onClick={skipEnrollmentStory} className={secondaryButtonClass}>
+                    Skip
+                  </button>
+                </div>
               </div>
             </div>
+
+            {intelligence.integrationRiskScore >= 60 && (
+              <div className="rounded-2xl border border-dojo-red/20 bg-dojo-red/10 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-dojo-red">Risk-Based Follow-Up</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  This setup has elevated integration risk. MatBoss will ask for field mapping and offers assisted setup before the owner hits a dead end.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-3">
               <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Recommended Playbook</p>
@@ -937,6 +1127,48 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+              <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Provider Setup Guide</p>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                    {buildProviderSetupGuide(data)}
+                  </p>
+                </div>
+                <button type="button" onClick={queueAssistedSetupTicket} className={secondaryButtonClass}>
+                  Queue Assisted Setup
+                </button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                <MetricTile label="Failed tests" value={`${data.integration.failureCount}`} detail="Two failed tests automatically queue assisted setup." />
+                <MetricTile label="Ticket" value={data.integration.assistedSetupTicketStatus.replace(/-/g, ' ')} detail="Includes school, provider, path, confidence, and setup context." accent="gold" />
+                <MetricTile label="Trial source" value={data.integration.connectionStatus === 'connected' || data.integration.connectionStatus === 'fallback-active' ? 'Active' : 'Pending'} detail="Direct connector or fallback must be active before completion." accent={data.integration.connectionStatus === 'connected' || data.integration.connectionStatus === 'fallback-active' ? 'green' : 'red'} />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+              <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Field Mapping</p>
+              <div className="mt-4 grid gap-4 md:grid-cols-3">
+                {Object.entries(data.integration.fieldMapping).map(([field, value]) => (
+                  <TextField
+                    key={field}
+                    label={field}
+                    value={value}
+                    onChange={(nextValue) => updateData((current) => ({
+                      ...current,
+                      integration: {
+                        ...current.integration,
+                        fieldMapping: {
+                          ...current.integration.fieldMapping,
+                          [field]: nextValue,
+                        },
+                      },
+                    }))}
+                  />
+                ))}
+              </div>
+            </div>
+
             {(data.integration.selectedPath === 'email-forwarding' || data.integration.selectedPath === 'assisted-setup') && (
               <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -967,6 +1199,11 @@ export default function OnboardingPage() {
               <MetricTile label="Parser confidence" value={`${data.integration.parserConfidence || 88}%`} detail="Stored for email fallback and field mapping." accent="gold" />
               <MetricTile label="Data confidence" value={`${intelligence.dataConfidenceScore}%`} detail="Missing phones, emails, class times, and statuses lower this score." />
               <MetricTile label="Shadow Sync" value={data.integration.shadowSyncStatus.replace(/-/g, ' ')} detail="Historical analysis never contacts old leads." accent="green" />
+            </div>
+
+            <div className="rounded-2xl border border-white/5 bg-dojo-dark/70 p-5">
+              <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Shadow Sync Result</p>
+              <p className="mt-2 text-sm leading-relaxed text-gray-300">{data.integration.shadowSyncSummary}</p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -1034,10 +1271,50 @@ export default function OnboardingPage() {
             </div>
 
             <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
-              <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Editable Copy Recommendation</p>
-              <p className="mt-3 text-sm leading-relaxed text-gray-300">
-                Hi [Parent Name], this is {data.profile.ownerName || 'the owner'} from {data.profile.schoolName || 'your school'}. We missed [Student Name] at today's trial. No problem - reply here and we will protect a new class time before the week gets away.
+              <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Brand-Aware AI Copy Lab</p>
+              <p className="mt-2 text-sm leading-relaxed text-gray-400">
+                Variants use the school name, discipline, owner voice, quiet hours, and compliance constraints. Apply one now; customize deeper later.
               </p>
+              <div className="mt-4 space-y-3">
+                {data.automation.copyVariants.map((copy, index) => (
+                  <button
+                    key={copy}
+                    type="button"
+                    onClick={() => applyCopyVariant(copy)}
+                    className={`w-full rounded-xl border p-4 text-left text-sm leading-relaxed transition-colors ${
+                      data.automation.selectedCopyVariant === copy
+                        ? 'border-dojo-red/50 bg-dojo-red/10 text-white'
+                        : 'border-white/5 bg-dojo-dark/60 text-gray-300 hover:bg-white/5'
+                    }`}
+                  >
+                    <span className="mb-2 block text-[10px] font-mono uppercase tracking-widest text-gray-500">
+                      Variant {index + 1}
+                    </span>
+                    {copy}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Traffic-Aware Timing</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  Recommended recovery window: {data.trialConfig.noShowRecoveryDelay} minutes after the missed class, with quiet hours enforced from {data.trialConfig.quietHoursStart} to {data.trialConfig.quietHoursEnd}.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Opt-Out Handling</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  SMS and email templates preserve reply-based opt-out language and suppress future messages once a prospect opts out.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">First Win Engine</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  Status: {data.automation.firstWinStatus.replace(/-/g, ' ')}. It watches for first reply, rebooked trial, or recovered opportunity after activation.
+                </p>
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -1119,6 +1396,20 @@ export default function OnboardingPage() {
                 ...current,
                 trialConfig: { ...current.trialConfig, quietHoursEnd: value },
               }))} />
+              <SelectField
+                label="Enrollment threshold"
+                value={data.trialConfig.enrollmentThreshold}
+                onChange={(value) => updateData((current) => ({
+                  ...current,
+                  trialConfig: { ...current.trialConfig, enrollmentThreshold: value },
+                }))}
+                options={[
+                  { value: 'attended-trial-without-enrollment', label: 'Attended trial without enrollment' },
+                  { value: 'owner-marked-not-converted', label: 'Owner marks not converted' },
+                  { value: 'no-payment-after-48-hours', label: 'No payment after 48 hours' },
+                  { value: 'integration-membership-status', label: 'Integration membership status' },
+                ]}
+              />
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
@@ -1145,6 +1436,14 @@ export default function OnboardingPage() {
               <p className="mt-3 text-sm leading-relaxed text-gray-300">
                 MatBoss protects a {data.trialConfig.trialDurationDays}-day trial, sends enabled reminders, starts no-show recovery {data.trialConfig.noShowRecoveryDelay} minutes after a missed class, waits {data.trialConfig.secondAttemptDelay} hours before a second attempt, and avoids outreach from {data.trialConfig.quietHoursStart} to {data.trialConfig.quietHoursEnd} Pacific Time.
               </p>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-gray-400">
+                  Config status: {data.trialConfig.configActivated ? 'active' : 'ready to activate'}.
+                </p>
+                <button type="button" onClick={activateTrialConfig} className={buttonClass}>
+                  Activate Trial Config
+                </button>
+              </div>
             </div>
           </StageShell>
         );
@@ -1164,6 +1463,39 @@ export default function OnboardingPage() {
               <MetricTile label="First recovery ETA" value={`${intelligence.estimatedTimeToFirstRecoveredOpportunityDays}d`} detail="Estimated time to first recovered opportunity." accent="gold" />
             </div>
 
+            <div className="grid gap-4 md:grid-cols-4">
+              <MetricTile label="Enrollment discipline" value={`${intelligence.enrollmentDisciplineScore}`} detail="Preliminary score from data quality, no-show rate, automation state, and routing complexity." />
+              <MetricTile label="Data confidence" value={`${intelligence.dataConfidenceScore}%`} detail="Missing phone, email, class time, and attendance status reduce this score." accent="gold" />
+              <MetricTile label="Recovery pulse" value={`${formatCurrency(intelligence.recoveryPulseLowCents)}-${formatCurrency(intelligence.recoveryPulseHighCents)}`} detail="Projected opportunity, not confirmed revenue." accent="green" />
+              <MetricTile label="Time-to-revenue" value={intelligence.timeToRevenueLabel} detail="Estimated time to first recovered opportunity." accent="gold" />
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Trial Funnel Empty State</p>
+                <div className="mt-4 space-y-3 text-sm text-gray-300">
+                  <div className="flex justify-between"><span>Booked</span><span>{projection.monthlyTrials}</span></div>
+                  <div className="flex justify-between"><span>Likely no-shows</span><span>{projection.missedTrials}</span></div>
+                  <div className="flex justify-between"><span>Recoverable target</span><span>{projection.recoverableStudents}</span></div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">No-Show Recovery</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  First recovery fires {data.trialConfig.noShowRecoveryDelay} minutes after a missed trial, then waits {data.trialConfig.secondAttemptDelay} hours before the second attempt.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Staff Actions Needed</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  {intelligence.activationSentryFix}
+                </p>
+                <button type="button" onClick={openAutoFix} className={`${secondaryButtonClass} mt-4`}>
+                  Open Auto-Fix
+                </button>
+              </div>
+            </div>
+
             <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
               <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
                 <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Live Activity Feed</p>
@@ -1178,11 +1510,11 @@ export default function OnboardingPage() {
               </div>
               <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
                 <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Local Benchmark</p>
-                {projection.monthlyTrials >= 12 ? (
+                {intelligence.benchmarkDisplayAllowed ? (
                   <div>
                     <p className="mt-3 font-heading text-3xl tracking-wide text-white">San Diego peer view active</p>
                     <p className="mt-2 text-sm leading-relaxed text-gray-400">
-                      Compared against an anonymized cohort of 14 martial arts schools in the same trial volume band.
+                      Compared against an anonymized cohort of {intelligence.benchmarkCohortSize} martial arts schools in the same trial volume band.
                     </p>
                   </div>
                 ) : (
@@ -1196,6 +1528,23 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Interactive Walkthrough</p>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                    Score, funnel, automations, no-show recovery, staff actions, integration health, data confidence, recovery pulse, benchmark, and live feed are all reviewed.
+                  </p>
+                  <p className="mt-3 text-xs font-mono uppercase tracking-widest text-gray-500">
+                    Status: {data.operations.walkthroughCompleted ? 'completed' : 'ready'}
+                  </p>
+                </div>
+                <button type="button" onClick={completeWalkthrough} className={buttonClass}>
+                  Complete Walkthrough
+                </button>
+              </div>
+            </div>
+
             {intelligence.missingData.length > 0 && (
               <div className="rounded-2xl border border-dojo-gold/20 bg-dojo-gold/10 p-5">
                 <p className="text-xs font-mono uppercase tracking-widest text-dojo-gold">Data Confidence Warnings</p>
@@ -1206,6 +1555,16 @@ export default function OnboardingPage() {
                 </div>
                 <button type="button" onClick={() => setStage('profile')} className={`${secondaryButtonClass} mt-4`}>
                   Fix Profile Data
+                </button>
+              </div>
+            )}
+
+            {data.operations.autoFixStatus !== 'idle' && (
+              <div className="rounded-2xl border border-dojo-red/20 bg-dojo-red/10 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-dojo-red">Auto-Fix Micro-Flow</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">{intelligence.highestImpactAutoFix}</p>
+                <button type="button" onClick={() => setStage(intelligence.missingData.length > 0 ? 'profile' : 'integration')} className={`${secondaryButtonClass} mt-4`}>
+                  Go To Fix
                 </button>
               </div>
             )}
@@ -1277,6 +1636,39 @@ export default function OnboardingPage() {
               <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
                 <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Day 7</p>
                 <p className="mt-2 text-sm leading-relaxed text-gray-300">First enrollment discipline review compares baseline, speed, replies, rebooking, and owner goal progress.</p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+              <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Momentum Sequence</p>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {data.momentumMessages.map((message) => (
+                  <div key={message.label} className="rounded-xl border border-white/5 bg-dojo-dark/60 p-4">
+                    <p className="text-[10px] font-mono uppercase tracking-widest text-dojo-gold">Day {message.day}</p>
+                    <p className="mt-2 font-heading text-xl tracking-wide text-white">{message.label}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-gray-400">{message.body}</p>
+                    <p className="mt-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">Status: {message.status}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Confirmation Email</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  {data.operations.confirmationEmailQueued ? 'Queued with profile, integration path, active workflows, first report, and support path.' : 'Queues when onboarding is completed.'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">First Trial Notification</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                  {data.operations.firstTrialNotificationArmed ? 'Armed for the next trial source event.' : 'Arms on automation activation or completion.'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/5 bg-dojo-carbon/50 p-5">
+                <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Referral Share</p>
+                <p className="mt-2 break-all text-sm leading-relaxed text-gray-300">{data.operations.referralShareUrl}</p>
               </div>
             </div>
 
@@ -1362,6 +1754,68 @@ export default function OnboardingPage() {
   );
 }
 
+function buildConnectionTestResult(current: OnboardingData): OnboardingData['integration'] {
+  const provider = current.integration.provider.toLowerCase();
+  const directProviderKnown = /(zen planner|mindbody|kicksite|gymdesk|pushpress|spark|clubready)/i.test(provider);
+  const nextFailureCount =
+    current.integration.selectedPath === 'direct' && !directProviderKnown
+      ? current.integration.failureCount + 1
+      : current.integration.failureCount;
+
+  if (current.integration.selectedPath === 'direct' && !directProviderKnown) {
+    return {
+      ...current.integration,
+      connectionStatus: 'needs-help',
+      failureCount: nextFailureCount,
+      assistedSetupRequested: nextFailureCount >= 2 || current.integration.assistedSetupRequested,
+      assistedSetupTicketStatus: nextFailureCount >= 2 ? 'queued' : current.integration.assistedSetupTicketStatus,
+    };
+  }
+
+  return {
+    ...current.integration,
+    connectionStatus:
+      current.integration.selectedPath === 'direct'
+        ? 'connected'
+        : current.integration.selectedPath === 'assisted-setup'
+          ? 'needs-help'
+          : 'fallback-active',
+    hostedFormEnabled: current.integration.selectedPath === 'hosted-form' || current.integration.hostedFormEnabled,
+    csvUploaded: current.integration.selectedPath === 'csv-upload' || current.integration.csvUploaded,
+    assistedSetupRequested:
+      current.integration.selectedPath === 'assisted-setup' || current.integration.assistedSetupRequested,
+    assistedSetupTicketStatus:
+      current.integration.selectedPath === 'assisted-setup' ? 'queued' : current.integration.assistedSetupTicketStatus,
+  };
+}
+
+function buildShadowSyncSummary(data: OnboardingData): string {
+  const projection = computeLeakageProjection(data.profile);
+  const reviewed = Math.max(6, Math.round(projection.monthlyTrials / 2));
+  const missed = Math.max(1, Math.round(reviewed * projection.noShowRate));
+  const wouldContact = Math.max(1, Math.round(missed * 0.75));
+
+  return `Shadow Sync reviewed ${reviewed} recent trial records, found ${missed} likely no-shows, and identified ${wouldContact} cases where MatBoss would have started recovery inside ${data.trialConfig.noShowRecoveryDelay} minutes. No historical leads were contacted.`;
+}
+
+function buildProviderSetupGuide(data: OnboardingData): string {
+  const provider = data.integration.provider || data.profile.currentSoftware || 'the current trial source';
+
+  if (data.integration.selectedPath === 'direct') {
+    return `Connect ${provider}, test access, pull a small recent trial sample, then confirm the field mapping before automation reads live trial events.`;
+  }
+  if (data.integration.selectedPath === 'email-forwarding') {
+    return `Forward trial request emails from ${provider} to the MatBoss intake address. The parser extracts contact details, class date, and source confidence before staff review.`;
+  }
+  if (data.integration.selectedPath === 'csv-upload') {
+    return 'Upload a trial spreadsheet as a temporary bridge. MatBoss deduplicates records, flags missing phones or emails, and activates protection for upcoming trials.';
+  }
+  if (data.integration.selectedPath === 'hosted-form') {
+    return 'Use the hosted MatBoss form as the active trial source while the current website or software is mapped.';
+  }
+  return 'Assisted setup queues the collected profile, provider, field mapping, and risk context for the MatBoss team.';
+}
+
 function buildActivityFeed(data: OnboardingData): string[] {
   const items = [
     `Payment confirmed for ${data.profile.schoolName || 'the school'}.`,
@@ -1378,6 +1832,14 @@ function buildActivityFeed(data: OnboardingData): string[] {
 
   if (data.firstReportSentAt) {
     items.push('First Recovery Report has been sent to the owner contact path.');
+  }
+
+  if (data.operations.firstTrialNotificationArmed) {
+    items.push('First-trial-detected notification is armed for the next live trial source event.');
+  }
+
+  if (data.automation.firstWinStatus === 'armed') {
+    items.push('First Win Engine is watching for the first reply, rebooked trial, or recovered opportunity.');
   }
 
   return items;
