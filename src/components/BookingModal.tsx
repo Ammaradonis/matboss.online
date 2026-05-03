@@ -273,6 +273,11 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
           )}
 
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-white/5 bg-dojo-dark/95 px-4 pb-4 pt-4 backdrop-blur sm:-mx-5 sm:px-5 sm:pb-5">
+            <p className="mb-3 text-center text-[10px] leading-relaxed text-gray-500 sm:text-[11px]">
+              By clicking the button below, you agree to receive SMS marketing messages as reminders for the Zoom meeting.
+              By proceeding, you opt in for SMS confirmation and follow-up.
+            </p>
+
             <button
               type="submit"
               disabled={submitting}
