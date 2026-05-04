@@ -250,14 +250,12 @@ export default function SectionCheckout() {
         return true;
       }
 
+      if (!payload.emailSent) {
+        throw new Error('Verification email could not be sent. Check the SMTP setup and try again.');
+      }
+
       setAccountState('otp-sent');
-      setAccountMessage(
-        payload.emailSent
-          ? `Verification code sent to ${formData.email}.`
-          : payload.devCode
-            ? `Local verification code: ${payload.devCode}`
-            : 'Verification code created. Configure Postal SMTP in Netlify to send it by email.',
-      );
+      setAccountMessage(`Verification code sent to ${formData.email}.`);
       return false;
     } catch (err: any) {
       setAccountState('idle');

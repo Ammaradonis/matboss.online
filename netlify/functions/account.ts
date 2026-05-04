@@ -271,14 +271,18 @@ async function createOrResendOtp(body: any): Promise<Response> {
   );
 
   const emailSent = await sendOtpEmail({ email, ownerName, schoolName, code });
-  const exposeDevCode = process.env.NETLIFY_DEV === 'true' || process.env.NODE_ENV !== 'production';
+  if (!emailSent) {
+    return json(502, {
+      success: false,
+      error: 'Verification email could not be sent. Check the SMTP setup and try again.',
+    });
+  }
 
   return json(200, {
     success: true,
     status: 'pending_verification',
-    emailSent,
+    emailSent: true,
     expiresInMinutes: 30,
-    devCode: exposeDevCode ? code : undefined,
   });
 }
 

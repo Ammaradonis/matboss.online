@@ -28,6 +28,8 @@ SMTP_HOST=postal.matboss.online
 The current Postal app lives at `/root/postal`. Use these values in `/root/postal/config/postal/postal.yml`:
 
 ```yaml
+version: 2
+
 postal:
   web_hostname: postal.matboss.online
   smtp_hostname: postal.matboss.online
@@ -64,7 +66,7 @@ The current Postal VPS public IPv4 is `165.22.139.228`. Add the IPv6 records onl
 | `track.postal.matboss.online` | A | `165.22.139.228` |
 | `track.postal.matboss.online` | AAAA | `<POSTAL_IPV6>` |
 | `matboss.online` | TXT | merge into the existing SPF record: `include:spf.postal.matboss.online` |
-| `postal._domainkey.matboss.online` | TXT | DKIM value shown by Postal for the `matboss.online` sending domain |
+| `postal-mLjgVJ._domainkey.matboss.online` | TXT | DKIM value shown by Postal for the current `matboss.online` sending domain |
 | `_dmarc.matboss.online` | TXT | `v=DMARC1; p=none; rua=mailto:dmarc@matboss.online; adkim=s; aspf=s` |
 
 Use only one SPF TXT record at `matboss.online`. If the domain already has SPF, merge `include:spf.postal.matboss.online` into that existing record instead of adding a second SPF record.
