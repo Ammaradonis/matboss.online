@@ -44,6 +44,7 @@ const secure = process.env.SMTP_SECURE
 const requireTLS = process.env.SMTP_REQUIRE_TLS
   ? process.env.SMTP_REQUIRE_TLS.toLowerCase() === 'true'
   : !secure;
+const authMethod = process.env.SMTP_AUTH_METHOD?.trim() || 'PLAIN';
 const to = process.argv[2] || process.env.SMTP_TEST_TO || 'info@matboss.online';
 
 const transporter = nodemailer.createTransport({
@@ -55,6 +56,7 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER.trim(),
     pass: process.env.SMTP_PASS,
   },
+  authMethod,
 });
 
 async function main() {

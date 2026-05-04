@@ -76,7 +76,7 @@ interface CheckoutFormData {
 }
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
-type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified';
+type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified' | 'created';
 
 const EMPTY_FORM_DATA: CheckoutFormData = {
   school_name: '',
@@ -250,6 +250,12 @@ export default function SectionCheckout() {
         return true;
       }
 
+      if (payload.paymentAllowed && !payload.verificationRequired) {
+        setAccountState('created');
+        setAccountMessage(payload.warning || 'Account setup is saved. Secure payment is ready.');
+        return true;
+      }
+
       if (!payload.emailSent) {
         throw new Error('Verification email could not be sent. Check the SMTP setup and try again.');
       }
@@ -377,14 +383,14 @@ export default function SectionCheckout() {
     e.preventDefault();
     if (!validate()) return;
 
-    if (accountState !== 'verified') {
+    if (accountState !== 'verified' && accountState !== 'created') {
       if (accountState === 'otp-sent') {
-        await verifyAccountCode();
-        return;
+        const verified = await verifyAccountCode();
+        if (!verified) return;
+      } else {
+        const accountReady = await requestAccountVerification();
+        if (!accountReady) return;
       }
-
-      await requestAccountVerification();
-      return;
     }
 
     setPaymentLoading(true);
@@ -777,10 +783,10 @@ export default function SectionCheckout() {
                 <div className="rounded-2xl border border-white/5 bg-dojo-carbon/35 p-4">
                   <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs font-mono uppercase tracking-widest text-gray-500">
-                      Account Verification
+                      Account Setup
                     </p>
                     <p className="text-[11px] leading-relaxed text-gray-500">
-                      Required before billing.
+                      Completed before billing.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -794,7 +800,7 @@ export default function SectionCheckout() {
                         onChange={(event) => setPassword(event.target.value)}
                         placeholder="Minimum 8 characters"
                         className="w-full rounded-xl border border-white/10 bg-dojo-carbon px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-dojo-red"
-                        disabled={isFormLocked || accountState === 'verified'}
+                        disabled={isFormLocked || accountState === 'verified' || accountState === 'created'}
                       />
                     </div>
                     {accountState === 'otp-sent' || accountState === 'verifying' ? (
@@ -815,7 +821,7 @@ export default function SectionCheckout() {
                     ) : (
                       <div className="rounded-xl border border-white/5 bg-dojo-dark/60 p-4">
                         <p className="text-xs leading-relaxed text-gray-400">
-                          Status: {accountState === 'verified' ? 'verified' : 'not verified'}
+                          Status: {accountState === 'verified' ? 'verified' : accountState === 'created' ? 'account created' : 'not verified'}
                         </p>
                       </div>
                     )}
@@ -826,7 +832,7 @@ export default function SectionCheckout() {
                       checked={termsAccepted}
                       onChange={(event) => setTermsAccepted(event.target.checked)}
                       className="mt-1 h-4 w-4 accent-dojo-red"
-                      disabled={isFormLocked || accountState === 'verified'}
+                      disabled={isFormLocked || accountState === 'verified' || accountState === 'created'}
                     />
                     <span>
                       I agree to the MatBoss terms and authorize account setup for this school.
@@ -864,7 +870,7 @@ export default function SectionCheckout() {
                         'Sending Verification...'
                       ) : accountState === 'otp-sent' || accountState === 'verifying' ? (
                         accountState === 'verifying' ? 'Verifying...' : 'Verify Email'
-                      ) : accountState === 'verified' ? (
+                      ) : accountState === 'verified' || accountState === 'created' ? (
                         'Continue to Secure Payment'
                       ) : (
                         'Create Account'

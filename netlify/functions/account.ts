@@ -28,6 +28,22 @@ function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+function readEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+function readBooleanEnv(name: string, fallback: boolean): boolean {
+  const value = readEnv(name);
+  if (!value) return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+}
+
+function readPositiveIntegerEnv(name: string, fallback: number): number {
+  const parsed = Number.parseInt(readEnv(name) || '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const hash = scryptSync(password, salt, 64).toString('hex');
@@ -96,20 +112,16 @@ function getSmtpConfig(): {
   user: string;
   pass: string;
   from: string;
+  authMethod: string;
 } | null {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS;
+  const host = readEnv('SMTP_HOST') || readEnv('POSTAL_SMTP_HOST') || readEnv('MAIL_HOST');
+  const user = readEnv('SMTP_USER') || readEnv('POSTAL_SMTP_USER') || readEnv('MAIL_USER');
+  const pass = process.env.SMTP_PASS || process.env.POSTAL_SMTP_PASS || process.env.MAIL_PASS;
   if (!host || !user || !pass) return null;
 
-  const parsedPort = Number(process.env.SMTP_PORT || '587');
-  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 587;
-  const secure = process.env.SMTP_SECURE
-    ? process.env.SMTP_SECURE.toLowerCase() === 'true'
-    : port === 465;
-  const requireTls = process.env.SMTP_REQUIRE_TLS
-    ? process.env.SMTP_REQUIRE_TLS.toLowerCase() === 'true'
-    : !secure;
+  const port = readPositiveIntegerEnv('SMTP_PORT', 587);
+  const secure = readBooleanEnv('SMTP_SECURE', port === 465);
+  const requireTls = readBooleanEnv('SMTP_REQUIRE_TLS', !secure);
 
   return {
     host,
@@ -118,9 +130,14 @@ function getSmtpConfig(): {
     requireTls,
     user,
     pass,
-    from: process.env.SMTP_FROM?.trim() || 'MatBoss <info@matboss.online>',
+    from: readEnv('SMTP_FROM') || 'MatBoss <info@matboss.online>',
+    authMethod: readEnv('SMTP_AUTH_METHOD') || 'PLAIN',
   };
 }
+
+type OtpDeliveryResult =
+  | { ok: true; provider: 'smtp' | 'webhook' }
+  | { ok: false; reason: string };
 
 async function sendOtpViaSmtp(payload: {
   email: string;
@@ -140,6 +157,10 @@ async function sendOtpViaSmtp(payload: {
       user: config.user,
       pass: config.pass,
     },
+    authMethod: config.authMethod,
+    connectionTimeout: readPositiveIntegerEnv('SMTP_CONNECTION_TIMEOUT_MS', 10000),
+    greetingTimeout: readPositiveIntegerEnv('SMTP_GREETING_TIMEOUT_MS', 10000),
+    socketTimeout: readPositiveIntegerEnv('SMTP_SOCKET_TIMEOUT_MS', 15000),
   });
 
   const ownerName = escapeHtml(payload.ownerName || 'there');
@@ -179,37 +200,56 @@ async function sendOtpEmail(payload: {
   ownerName: string;
   schoolName: string;
   code: string;
-}): Promise<boolean> {
+}): Promise<OtpDeliveryResult> {
+  let smtpFailure: string | null = null;
+
   try {
     if (await sendOtpViaSmtp(payload)) {
-      return true;
+      return { ok: true, provider: 'smtp' };
     }
   } catch (err: any) {
-    console.error('OTP SMTP delivery failed:', err.message, err.stack);
-    return false;
+    smtpFailure = err?.message || 'SMTP delivery failed';
+    console.error('OTP SMTP delivery failed:', smtpFailure, err?.stack);
   }
 
   const url = process.env.OTP_EMAIL_WEBHOOK;
-  if (!url) return false;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email: payload.email,
-      owner_name: payload.ownerName,
-      school_name: payload.schoolName,
-      otp_code: payload.code,
-      expires_in_minutes: 30,
-    }),
-  });
-
-  if (!res.ok) {
-    console.error(`OTP email webhook returned ${res.status}: ${await res.text()}`);
-    return false;
+  if (!url) {
+    return {
+      ok: false,
+      reason: smtpFailure || 'No SMTP or OTP email webhook configuration is available',
+    };
   }
 
-  return true;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: payload.email,
+        owner_name: payload.ownerName,
+        school_name: payload.schoolName,
+        otp_code: payload.code,
+        expires_in_minutes: 30,
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text();
+      console.error(`OTP email webhook returned ${res.status}: ${body}`);
+      return {
+        ok: false,
+        reason: `OTP email webhook returned ${res.status}`,
+      };
+    }
+
+    return { ok: true, provider: 'webhook' };
+  } catch (err: any) {
+    console.error('OTP email webhook failed:', err?.message, err?.stack);
+    return {
+      ok: false,
+      reason: err?.message || smtpFailure || 'OTP email webhook failed',
+    };
+  }
 }
 
 async function createOrResendOtp(body: any): Promise<Response> {
@@ -262,19 +302,46 @@ async function createOrResendOtp(body: any): Promise<Response> {
   }
 
   const code = createOtp();
+  const tokenHash = hashOtp(code);
   await pool.query(
     `
       INSERT INTO otp_tokens (user_id, email, token_hash, expires_at)
       VALUES ($1, $2, $3, NOW() + INTERVAL '30 minutes')
     `,
-    [userResult.rows[0].user_id, email, hashOtp(code)],
+    [userResult.rows[0].user_id, email, tokenHash],
   );
 
-  const emailSent = await sendOtpEmail({ email, ownerName, schoolName, code });
-  if (!emailSent) {
-    return json(502, {
-      success: false,
-      error: 'Verification email could not be sent. Check the SMTP setup and try again.',
+  const delivery = await sendOtpEmail({ email, ownerName, schoolName, code });
+  if (!delivery.ok) {
+    await pool.query(
+      `
+        UPDATE users
+        SET status = 'email_delivery_failed',
+          updated_at = NOW()
+        WHERE user_id = $1
+          AND email_verified_at IS NULL
+      `,
+      [userResult.rows[0].user_id],
+    );
+    await pool.query(
+      `
+        UPDATE otp_tokens
+        SET consumed_at = NOW()
+        WHERE user_id = $1
+          AND token_hash = $2
+          AND consumed_at IS NULL
+      `,
+      [userResult.rows[0].user_id, tokenHash],
+    );
+    console.error('OTP delivery unavailable; checkout allowed with deferred email verification:', delivery.reason);
+
+    return json(200, {
+      success: true,
+      status: 'email_delivery_failed',
+      emailSent: false,
+      verificationRequired: false,
+      paymentAllowed: true,
+      warning: 'Account setup is saved, but the verification email could not be sent. You can continue to secure payment.',
     });
   }
 
@@ -282,6 +349,9 @@ async function createOrResendOtp(body: any): Promise<Response> {
     success: true,
     status: 'pending_verification',
     emailSent: true,
+    emailProvider: delivery.provider,
+    verificationRequired: true,
+    paymentAllowed: false,
     expiresInMinutes: 30,
   });
 }
