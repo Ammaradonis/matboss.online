@@ -26,6 +26,37 @@
   }
 }
 
+@layer utilities {
+  .bg-dojo-black,
+  .bg-dojo-dark,
+  .bg-dojo-carbon,
+  .bg-dojo-slate,
+  .dojo-mat-bg {
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .bg-dojo-black\/95,
+  .bg-dojo-black\/90,
+  .bg-dojo-black\/85,
+  .bg-dojo-black\/80,
+  .bg-dojo-dark\/95,
+  .bg-dojo-dark\/90,
+  .bg-dojo-dark\/85,
+  .bg-dojo-dark\/80,
+  .bg-dojo-dark\/70,
+  .bg-dojo-dark\/60,
+  .bg-dojo-dark\/55,
+  .bg-dojo-dark\/50,
+  .bg-dojo-carbon\/50,
+  .bg-dojo-carbon\/45,
+  .bg-dojo-carbon\/40,
+  .bg-dojo-carbon\/35 {
+    background-color: rgba(255, 255, 255, 0.98) !important;
+    background-image: none !important;
+  }
+}
+
 /* === DOJO MAT TEXTURE === */
 .dojo-mat-bg {
   background-image:
