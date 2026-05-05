@@ -69,11 +69,14 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    # Permissions-Policy: allow Stripe Elements + Google Pay/Apple Pay payframes
-    # to fetch their payment-method manifests and run wallet flows. Without
-    # this, Chrome blocks pay.google.com manifest fetches inside Stripe's
-    # iframe and logs "Unable to download payment manifest" warnings.
-    Permissions-Policy = "payment=*, publickey-credentials-get=*"
+    # Permissions-Policy: allow Stripe Elements + Google Pay / Apple Pay /
+    # Amazon Pay / PayPal / Link iframes to fetch their payment-method
+    # manifests and run wallet flows. Without `payment=*`, Chrome blocks
+    # pay.google.com manifest fetches inside Stripe's iframe and logs
+    # "Unable to download payment manifest" warnings. Without `storage-access=*`,
+    # Chrome 147+ blocks Amazon Pay's button iframe from reading the auth
+    # state it needs to render the user's saved Amazon address.
+    Permissions-Policy = "payment=*, publickey-credentials-get=*, storage-access=*"
 
 # SEO: robots.txt caching
 [[headers]]

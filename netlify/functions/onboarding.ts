@@ -41,9 +41,25 @@ function requireSuccessfulPayment(body: any): Response | null {
   });
 }
 
+let tablesEnsuredPromise: Promise<void> | null = null;
+
 async function ensureOnboardingTables(): Promise<void> {
   if (!hasDatabaseConfig()) return;
+  // Cache across invocations within the same function instance so we don't
+  // re-issue ~22 CREATE TABLE IF NOT EXISTS statements on every request.
+  if (tablesEnsuredPromise) return tablesEnsuredPromise;
+  tablesEnsuredPromise = (async () => {
+    await runEnsureOnboardingTables();
+  })().catch((err) => {
+    // Reset on failure so the next request can retry, instead of caching a
+    // permanent failure for the lifetime of the function instance.
+    tablesEnsuredPromise = null;
+    throw err;
+  });
+  return tablesEnsuredPromise;
+}
 
+async function runEnsureOnboardingTables(): Promise<void> {
   await pool.query('CREATE EXTENSION IF NOT EXISTS pgcrypto');
 
   await pool.query(`
@@ -902,7 +918,11 @@ async function persistCompletionProof(
       1 - toPercent(profile.noShowRate, 0),
       toPercent(profile.noShowRate, 0),
       dollarsToCents(profile.studentValue, 0),
-      toInt(profile.monthlyTrialVolume, 0) * toPercent(profile.noShowRate, 0) * dollarsToCents(profile.studentValue, 0),
+      Math.round(
+        toInt(profile.monthlyTrialVolume, 0)
+        * toPercent(profile.noShowRate, 0)
+        * dollarsToCents(profile.studentValue, 0),
+      ),
       projectionLow,
       projectionHigh,
     ],
@@ -1098,7 +1118,12 @@ async function saveSnapshot(body: any): Promise<Response> {
     ],
   );
 
-  await persistOperationalRecords(email, body.data ?? {}, body.intelligence ?? {});
+  // Note: heavy operational-record persistence (schools, integrations,
+  // workflows, etc.) deliberately runs only on `complete` and
+  // `first-recovery-report`, not here. The autosave fires every 500ms while
+  // the user types — running ~10 queries (including DELETE+INSERT into
+  // workflow_steps) every keystroke produced races and partial-data errors
+  // that 500'd the whole save.
 
   return json(200, { success: true, persisted: true });
 }
@@ -1150,9 +1175,15 @@ async function completeOnboarding(body: any): Promise<Response> {
       [JSON.stringify({ email, completedAt, data: body.data ?? {}, intelligence: body.intelligence ?? {} }), email],
     );
 
-    await persistOperationalRecords(email, body.data ?? {}, body.intelligence ?? {}, {
-      completionProof: true,
-    });
+    try {
+      await persistOperationalRecords(email, body.data ?? {}, body.intelligence ?? {}, {
+        completionProof: true,
+      });
+    } catch (err: any) {
+      // Operational-record failures shouldn't block the onboarding-complete
+      // response — the session snapshot and audit log already saved above.
+      console.error('Onboarding complete: persistOperationalRecords failed:', err.message, err.stack);
+    }
   }
 
   await forwardWebhook(COMPLETE_WEBHOOK_URL, {
@@ -1207,7 +1238,11 @@ async function sendFirstReport(body: any): Promise<Response> {
       [JSON.stringify({ email, phone: body.phone || '', sentAt, report })],
     );
 
-    await persistOperationalRecords(email, body.data ?? {}, body.intelligence ?? {});
+    try {
+      await persistOperationalRecords(email, body.data ?? {}, body.intelligence ?? {});
+    } catch (err: any) {
+      console.error('First-recovery-report: persistOperationalRecords failed:', err.message, err.stack);
+    }
   }
 
   await forwardWebhook(FIRST_REPORT_WEBHOOK_URL, {
@@ -1322,6 +1357,12 @@ export default async (req: Request, _context: Context) => {
     return json(400, { error: `Unsupported onboarding action: ${action}` });
   } catch (err: any) {
     console.error('Onboarding function failed:', err.message, err.stack);
-    return json(500, { error: 'Onboarding request failed' });
+    // Surface message + Postgres error code (if any) so the frontend / browser
+    // DevTools can show what actually failed. Stack trace stays in logs only.
+    return json(500, {
+      error: 'Onboarding request failed',
+      message: err?.message || String(err),
+      code: err?.code,
+    });
   }
 };
