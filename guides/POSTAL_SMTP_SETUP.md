@@ -4,7 +4,7 @@ This project sends OTP verification emails through SMTP when these Netlify envir
 
 ```text
 SMTP_HOST=postal.matboss.online
-SMTP_PORT=25
+SMTP_PORT=2525
 SMTP_SECURE=false
 SMTP_REQUIRE_TLS=false
 SMTP_AUTH_METHOD=PLAIN
@@ -22,7 +22,9 @@ POSTAL_VPS_PUBLIC_IPV4=165.22.139.228
 SMTP_HOST=postal.matboss.online
 ```
 
-`SMTP_REQUIRE_TLS=false` is intentional for the current VPS because Postal SMTP is listening on port 25 without a configured SMTP TLS certificate. Change it to `true` only after STARTTLS is configured and verified on the Postal SMTP service.
+`SMTP_PORT=2525` is intentional for the app because hosted serverless providers can have unreliable outbound access to port 25. The VPS keeps port 25 open for normal SMTP/MX traffic, and also runs `postal-smtp-submission.service` on `0.0.0.0:2525` for authenticated application sending.
+
+`SMTP_REQUIRE_TLS=false` is intentional for the current VPS because Postal SMTP is listening without a configured SMTP TLS certificate. Change it to `true` only after STARTTLS is configured and verified on the Postal SMTP submission service.
 
 ## Postal Hostnames
 
@@ -89,15 +91,16 @@ Do not replace the root `matboss.online` MX records unless inbound mailbox hosti
 Current service commands:
 
 ```bash
-systemctl status postal-smtp postal-worker
-systemctl restart postal-smtp postal-worker
-ss -ltnp | grep ':25'
+systemctl status postal-smtp postal-smtp-submission postal-worker
+systemctl restart postal-smtp postal-smtp-submission postal-worker
+ss -ltnp | grep -E ':(25|2525)'
 ```
 
 Expected listener:
 
 ```text
 0.0.0.0:25
+0.0.0.0:2525
 ```
 
 ## Postal Credential
@@ -136,7 +139,7 @@ Set the full production environment in Netlify:
 
 ```text
 SMTP_HOST=postal.matboss.online
-SMTP_PORT=25
+SMTP_PORT=2525
 SMTP_SECURE=false
 SMTP_REQUIRE_TLS=false
 SMTP_AUTH_METHOD=PLAIN
