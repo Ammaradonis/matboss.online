@@ -26,7 +26,11 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
 
   const handleExpressCheckoutReady = ({ availablePaymentMethods }: StripeExpressCheckoutElementReadyEvent) => {
     setExpressPayAvailable(
-      !!availablePaymentMethods?.applePay || !!availablePaymentMethods?.googlePay
+      !!availablePaymentMethods?.applePay
+      || !!availablePaymentMethods?.googlePay
+      || !!availablePaymentMethods?.amazonPay
+      || !!availablePaymentMethods?.link
+      || !!availablePaymentMethods?.paypal,
     );
   };
 
@@ -142,22 +146,24 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
             paymentMethods: {
               applePay: 'auto',
               googlePay: 'auto',
-              amazonPay: 'never',
-              link: 'never',
-              paypal: 'never',
+              amazonPay: 'auto',
+              link: 'auto',
+              paypal: 'auto',
               klarna: 'never',
             },
             buttonType: {
               applePay: 'buy',
               googlePay: 'buy',
+              paypal: 'buynow',
             },
             buttonTheme: {
               applePay: 'white',
               googlePay: 'white',
+              paypal: 'white',
             },
             layout: {
               maxColumns: 1,
-              maxRows: 2,
+              maxRows: 5,
             },
           }}
           onReady={handleExpressCheckoutReady}

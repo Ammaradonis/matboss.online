@@ -69,14 +69,16 @@ export default async (req: Request, _context: Context) => {
     // 2. Create a PaymentIntent using automatic_payment_methods so Stripe
     //    dynamically shows every eligible method enabled in the Dashboard.
     //    setup_future_usage is set per-method (not top-level) so Stripe does
-    //    not filter out methods like Venmo whose saving it can't verify upfront.
+    //    not filter out methods whose saving it can't verify upfront.
     //    The webhook attaches the payment method to the customer regardless.
+    //    Enabled methods in the Dashboard: Cards, Amazon Pay, Apple Pay,
+    //    Google Pay, Link, PayPal, ACH Direct Debit. Apple Pay and Google
+    //    Pay tokenize as card payment methods and inherit card.setup_future_usage.
     const paymentIntent = await stripe.paymentIntents.create({
       amount: TOTAL,
       currency: 'usd',
       customer: customer.id,
       automatic_payment_methods: { enabled: true },
-      excluded_payment_method_types: ['amazon_pay'],
       payment_method_options: {
         card: {
           setup_future_usage: 'off_session',
@@ -89,10 +91,10 @@ export default async (req: Request, _context: Context) => {
         paypal: {
           setup_future_usage: 'off_session',
         },
-        klarna: {
+        link: {
           setup_future_usage: 'off_session',
         },
-        link: {
+        amazon_pay: {
           setup_future_usage: 'off_session',
         },
       },
