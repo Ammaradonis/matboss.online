@@ -168,6 +168,7 @@ export default function SectionCheckout() {
   const navigate = useNavigate();
   const returnClientSecret = getReturnClientSecret();
   const paymentPanelRef = useRef<HTMLDivElement>(null);
+  const accountRequestInFlightRef = useRef(false);
   const [formData, setFormData] = useState<CheckoutFormData>(() => readStoredFormData());
   const [errors, setErrors] = useState<Partial<CheckoutFormData>>({});
   const [clientSecret, setClientSecret] = useState<string | null>(returnClientSecret);
@@ -211,6 +212,10 @@ export default function SectionCheckout() {
   };
 
   const requestAccountVerification = async (): Promise<boolean> => {
+    if (accountRequestInFlightRef.current) {
+      return false;
+    }
+
     if (!termsAccepted) {
       setAccountError('Accept the terms before creating the account.');
       return false;
@@ -224,6 +229,7 @@ export default function SectionCheckout() {
     setAccountState('sending-otp');
     setAccountError(null);
     setAccountMessage(null);
+    accountRequestInFlightRef.current = true;
 
     try {
       const response = await fetch('/.netlify/functions/account', {
@@ -267,13 +273,20 @@ export default function SectionCheckout() {
       setAccountState('idle');
       setAccountError(err.message || 'Account verification failed');
       return false;
+    } finally {
+      accountRequestInFlightRef.current = false;
     }
   };
 
   const verifyAccountCode = async (): Promise<boolean> => {
+    if (accountRequestInFlightRef.current) {
+      return false;
+    }
+
     setAccountState('verifying');
     setAccountError(null);
     setAccountMessage(null);
+    accountRequestInFlightRef.current = true;
 
     try {
       const response = await fetch('/.netlify/functions/account', {
@@ -298,6 +311,8 @@ export default function SectionCheckout() {
       setAccountState('otp-sent');
       setAccountError(err.message || 'Verification failed');
       return false;
+    } finally {
+      accountRequestInFlightRef.current = false;
     }
   };
 
@@ -381,6 +396,7 @@ export default function SectionCheckout() {
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentLoading || accountState === 'sending-otp' || accountState === 'verifying') return;
     if (!validate()) return;
 
     if (accountState !== 'verified' && accountState !== 'created') {
