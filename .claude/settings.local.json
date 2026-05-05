@@ -28,7 +28,11 @@
       "Bash(npx esbuild:*)",
       "Bash(echo \"EXITCODE=$?\")",
       "PowerShell(Resolve-DnsName *)",
-      "PowerShell(Test-NetConnection *)"
+      "PowerShell(Test-NetConnection *)",
+      "Bash(command -v sshpass)",
+      "Bash(command -v ssh)",
+      "Bash(ssh -V)",
+      "Bash(command -v plink)"
     ]
   }
 }

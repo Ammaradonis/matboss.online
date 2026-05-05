@@ -136,8 +136,80 @@ function getSmtpConfig(): {
 }
 
 type OtpDeliveryResult =
-  | { ok: true; provider: 'smtp' | 'webhook' }
+  | { ok: true; provider: 'resend' | 'smtp' | 'webhook' }
   | { ok: false; reason: string };
+
+function buildOtpEmailContent(payload: {
+  ownerName: string;
+  schoolName: string;
+  code: string;
+}): { text: string; html: string } {
+  const ownerNameHtml = escapeHtml(payload.ownerName || 'there');
+  const schoolNameHtml = escapeHtml(payload.schoolName);
+  const codeHtml = escapeHtml(payload.code);
+
+  const text = [
+    `Hi ${payload.ownerName || 'there'},`,
+    '',
+    `Your MatBoss verification code for ${payload.schoolName} is ${payload.code}.`,
+    'This code expires in 30 minutes.',
+    '',
+    'MatBoss',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;background:#0b0b0f;color:#f8fafc;padding:32px">
+      <div style="max-width:560px;margin:0 auto;background:#15151c;border:1px solid #2b2b35;padding:28px">
+        <p style="margin:0 0 16px;color:#cbd5e1">Hi ${ownerNameHtml},</p>
+        <h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:#ffffff">Verify your MatBoss account</h1>
+        <p style="margin:0 0 20px;color:#cbd5e1">Use this code to verify ${schoolNameHtml}:</p>
+        <p style="margin:0 0 20px;font-size:32px;letter-spacing:8px;font-weight:700;color:#ffffff">${codeHtml}</p>
+        <p style="margin:0;color:#94a3b8">This code expires in 30 minutes.</p>
+      </div>
+    </div>
+  `;
+
+  return { text, html };
+}
+
+// Resend HTTPS API. Used as the preferred path because the Postal VPS sits on
+// DigitalOcean, which blocks outbound port 25 by default — so Postal queues
+// messages but cannot relay them to recipient MXes. Resend is HTTPS-only and
+// is unaffected by that block. Falls through to SMTP if the key is missing.
+async function sendOtpViaResend(payload: {
+  email: string;
+  ownerName: string;
+  schoolName: string;
+  code: string;
+}): Promise<boolean> {
+  const apiKey = readEnv('RESEND_API_KEY');
+  if (!apiKey) return false;
+
+  const from = readEnv('RESEND_FROM') || readEnv('SMTP_FROM') || 'MatBoss <info@matboss.online>';
+  const { text, html } = buildOtpEmailContent(payload);
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [payload.email],
+      subject: 'Your MatBoss verification code',
+      text,
+      html,
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Resend ${res.status}: ${body.slice(0, 300)}`);
+  }
+
+  return true;
+}
 
 async function sendOtpViaSmtp(payload: {
   email: string;
@@ -163,34 +235,22 @@ async function sendOtpViaSmtp(payload: {
     socketTimeout: readPositiveIntegerEnv('SMTP_SOCKET_TIMEOUT_MS', 15000),
   });
 
-  const ownerName = escapeHtml(payload.ownerName || 'there');
-  const schoolName = escapeHtml(payload.schoolName);
-  const code = escapeHtml(payload.code);
+  const { text, html } = buildOtpEmailContent(payload);
 
-  await transporter.sendMail({
+  const result = await transporter.sendMail({
     from: config.from,
     to: payload.email,
     subject: 'Your MatBoss verification code',
-    text: [
-      `Hi ${payload.ownerName || 'there'},`,
-      '',
-      `Your MatBoss verification code for ${payload.schoolName} is ${payload.code}.`,
-      'This code expires in 30 minutes.',
-      '',
-      'MatBoss',
-    ].join('\n'),
-    html: `
-      <div style="font-family:Arial,sans-serif;background:#0b0b0f;color:#f8fafc;padding:32px">
-        <div style="max-width:560px;margin:0 auto;background:#15151c;border:1px solid #2b2b35;padding:28px">
-          <p style="margin:0 0 16px;color:#cbd5e1">Hi ${ownerName},</p>
-          <h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:#ffffff">Verify your MatBoss account</h1>
-          <p style="margin:0 0 20px;color:#cbd5e1">Use this code to verify ${schoolName}:</p>
-          <p style="margin:0 0 20px;font-size:32px;letter-spacing:8px;font-weight:700;color:#ffffff">${code}</p>
-          <p style="margin:0;color:#94a3b8">This code expires in 30 minutes.</p>
-        </div>
-      </div>
-    `,
+    text,
+    html,
   });
+
+  console.log('[smtp] postal accepted', JSON.stringify({
+    messageId: result.messageId,
+    response: result.response,
+    accepted: result.accepted,
+    rejected: result.rejected,
+  }));
 
   return true;
 }
@@ -201,22 +261,35 @@ async function sendOtpEmail(payload: {
   schoolName: string;
   code: string;
 }): Promise<OtpDeliveryResult> {
-  let smtpFailure: string | null = null;
+  let lastFailure: string | null = null;
+
+  // Resend (HTTPS) is preferred over Postal SMTP because the Postal VPS is on
+  // DigitalOcean which blocks outbound port 25 by default. Postal will accept
+  // the SMTP submission with 250 OK but cannot relay it to recipient MXes,
+  // producing the symptom: "Verification code sent" UI but no email arrives.
+  try {
+    if (await sendOtpViaResend(payload)) {
+      return { ok: true, provider: 'resend' };
+    }
+  } catch (err: any) {
+    lastFailure = err?.message || 'Resend delivery failed';
+    console.error('OTP Resend delivery failed:', lastFailure, err?.stack);
+  }
 
   try {
     if (await sendOtpViaSmtp(payload)) {
       return { ok: true, provider: 'smtp' };
     }
   } catch (err: any) {
-    smtpFailure = err?.message || 'SMTP delivery failed';
-    console.error('OTP SMTP delivery failed:', smtpFailure, err?.stack);
+    lastFailure = err?.message || 'SMTP delivery failed';
+    console.error('OTP SMTP delivery failed:', lastFailure, err?.stack);
   }
 
   const url = process.env.OTP_EMAIL_WEBHOOK;
   if (!url) {
     return {
       ok: false,
-      reason: smtpFailure || 'No SMTP or OTP email webhook configuration is available',
+      reason: lastFailure || 'No Resend, SMTP, or OTP email webhook configuration is available',
     };
   }
 

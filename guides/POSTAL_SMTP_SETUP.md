@@ -1,5 +1,15 @@
 # Postal SMTP Setup for MatBoss
 
+> **Known deliverability gotcha — read first.**
+> The Postal VPS lives on DigitalOcean, which blocks outbound port 25 by default. Postal will accept the SMTP submission from Netlify (return `250 OK`, log a `messageId`, and the UI will say "Verification code sent") but the queued message will never reach Gmail, Yahoo, etc., because Postal cannot open a TCP connection to the recipient MX on port 25.
+>
+> Two ways to resolve:
+>
+> 1. **Open a DigitalOcean ticket** at `cloud.digitalocean.com/support/tickets/new` asking for outbound port 25 to be unblocked on the droplet hosting `postal.matboss.online`. After they approve, Postal SMTP works end-to-end with no code change.
+> 2. **Set `RESEND_API_KEY`** in Netlify environment variables (and locally in `.env`). When that key is present, `netlify/functions/account.ts` sends OTPs via Resend's HTTPS API instead of Postal SMTP, bypassing port 25 entirely. Free tier covers 3,000 messages/month, which is plenty for OTP volume. The `From` address must be on a domain you've verified in Resend — `matboss.online` already has aligned SPF/DKIM via the records below, so adding it as a Resend domain is a few clicks.
+>
+> The two paths can coexist; if both are configured, Resend wins and Postal is the fallback.
+
 This project sends OTP verification emails through SMTP when these Netlify environment variables are present:
 
 ```text
