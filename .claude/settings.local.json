@@ -26,7 +26,9 @@
       "Bash(powershell:*)",
       "Bash(/c/Program Files/PostgreSQL/18/bin/pg_ctl.exe:*)",
       "Bash(npx esbuild:*)",
-      "Bash(echo \"EXITCODE=$?\")"
+      "Bash(echo \"EXITCODE=$?\")",
+      "PowerShell(Resolve-DnsName *)",
+      "PowerShell(Test-NetConnection *)"
     ]
   }
 }

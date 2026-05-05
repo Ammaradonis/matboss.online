@@ -69,6 +69,11 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+    # Permissions-Policy: allow Stripe Elements + Google Pay/Apple Pay payframes
+    # to fetch their payment-method manifests and run wallet flows. Without
+    # this, Chrome blocks pay.google.com manifest fetches inside Stripe's
+    # iframe and logs "Unable to download payment manifest" warnings.
+    Permissions-Policy = "payment=*, publickey-credentials-get=*"
 
 # SEO: robots.txt caching
 [[headers]]

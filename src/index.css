@@ -12,11 +12,8 @@
   }
 
   body {
-    @apply bg-dojo-black text-white font-body;
+    @apply bg-white text-white font-body;
     overflow-x: hidden;
-    background-image:
-      radial-gradient(ellipse at 20% 50%, rgba(220,38,38,0.03) 0%, transparent 50%),
-      radial-gradient(ellipse at 80% 20%, rgba(212,160,23,0.02) 0%, transparent 50%);
   }
 
   button,
