@@ -2,6 +2,8 @@ import type { Context } from '@netlify/functions';
 import { isSlotBookable, SLOT_POLICY_ERROR } from '../../src/lib/bookingRules';
 import { findSlotById } from './slotGenerator';
 
+const PHONE_PATTERN = /^\d{10}$/;
+
 export default async (req: Request, _context: Context) => {
   if (req.method !== 'POST') {
     return new Response(
@@ -33,6 +35,15 @@ export default async (req: Request, _context: Context) => {
     ) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!PHONE_PATTERN.test(String(phone))) {
+      return new Response(
+        JSON.stringify({
+          error: 'Phone must be exactly 10 digits with no parentheses, country codes, spaces, or hyphens.',
+        }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }

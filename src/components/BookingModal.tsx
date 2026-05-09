@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
 import { bookSlot, formatTimeForDisplay } from '../lib/api';
 
+const PHONE_PATTERN = /^\d{10}$/;
+
 interface Props {
   slot: TimeSlot;
   timezone: string;
@@ -43,12 +45,23 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
+  function updatePhone(value: string) {
+    if (/^\d{0,10}$/.test(value)) {
+      update('phone', value);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
 
     if (!form.school_name || !form.owner_name || !form.email || !form.phone || !form.num_students || !form.current_software) {
       setError('Please fill in all required fields.');
+      return;
+    }
+
+    if (!PHONE_PATTERN.test(form.phone)) {
+      setError('Phone must be exactly 10 digits with no parentheses, country codes, spaces, or hyphens.');
       return;
     }
 
@@ -164,14 +177,24 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               <input
                 type="tel"
                 value={form.phone}
-                onChange={(e) => update('phone', e.target.value)}
-                placeholder="(619) 555-0100"
+                onChange={(e) => updatePhone(e.target.value)}
+                placeholder="6195550100"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                pattern="[0-9]{10}"
+                minLength={10}
+                maxLength={10}
+                aria-describedby="phone-requirements"
+                title="Enter exactly 10 digits with no parentheses, country codes, spaces, or hyphens."
                 className="w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
                            text-white text-sm placeholder:text-gray-600
                            focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30
                            transition-colors"
                 required
               />
+              <p id="phone-requirements" className="mt-1.5 text-[10px] leading-relaxed text-gray-500 sm:text-[11px]">
+                Enter exactly 10 digits with no parentheses, country codes, spaces, or hyphens.
+              </p>
             </div>
           </div>
 
