@@ -94,6 +94,17 @@ type Persona = 'risk-averse' | 'thrill-seeker' | 'price-sensitive' | 'status-dri
 type BookingReason = 'beginner-friendly' | 'kid-safety' | 'schedule-fit' | 'location-convenience' | 'injury-concern' | 'price-value' | 'exploratory' | 'social-energy';
 type ArbitrationMove = 'clarify' | 'answer' | 'preempt' | 'book' | 'parallel';
 type IdleStrike = 0 | 1 | 2 | 3;
+type AiConversationAction = 'none' | 'ask_followup' | 'offer_slots' | 'microproof' | 'mat_tour' | 'calendar_share' | 'escalate';
+
+interface AiConversationReply {
+  text: string;
+  quickReplies?: string[];
+  action?: AiConversationAction;
+  confidence?: number;
+  provider?: 'openai' | 'anthropic';
+  model?: string;
+  fallbackUsed?: boolean;
+}
 
 interface ScheduleSlot {
   id: string;
@@ -230,6 +241,7 @@ interface ConversationState {
   momentumLockActive: boolean;
   dropOffSaveShown: boolean;
   calendarShared: boolean;
+  calendarShareOffered: boolean;
   liveActivityTicks: number;
   lastNurtureTick?: number;
   learnedIntentsAppliedAt?: number;
@@ -806,6 +818,48 @@ function calculateTypingDelay(previousBotText: string, nextKind: MessageKind): n
   return computeAdaptiveDelay(previousBotText, nextKind, 'neu', undefined, []);
 }
 
+function findSlotMention(userText: string, slots: ScheduleSlot[]): ScheduleSlot | undefined {
+  const lower = userText.toLowerCase();
+  return slots.find(s =>
+    lower.includes(`${s.day.toLowerCase()} · ${s.time.toLowerCase()}`)
+    || lower.includes(s.id)
+    || (lower.includes(s.day.toLowerCase()) && userText.includes(s.time))
+  );
+}
+
+function shouldUseAiConversation(
+  userText: string,
+  topIntent: { intent: string; confidence: number } | undefined,
+  currentState: ConversationState
+): boolean {
+  if (currentState.step === 'post-booking' || currentState.step === 'escalate' || currentState.humanShadowActive) return false;
+  if (/use my location|connect google calendar|connect outlook|skip.*show me anyway/i.test(userText)) return false;
+  if (/show weekend traveler slots|book a virtual intro|hold.*local legend|local legend.*rate/i.test(userText)) return false;
+  if (currentState.step === 'micro-day-pref' && /weekday|weekend|either/i.test(userText)) return false;
+  if (currentState.step === 'micro-time-pref' && /evening|morning|earlier|either/i.test(userText)) return false;
+  if (!topIntent) return true;
+  if (topIntent.intent === 'greeting') return true;
+  if (topIntent.intent.startsWith('objection:')) return true;
+  if (topIntent.intent === 'escalate:human') return false;
+  // Keep high-structure funnel moves deterministic so AI cannot derail booking mechanics.
+  if (
+    topIntent.intent.startsWith('action:book')
+    || topIntent.intent.startsWith('art:')
+    || topIntent.intent.startsWith('exp:')
+    || topIntent.intent.startsWith('age:')
+    || topIntent.intent.startsWith('time:')
+    || topIntent.intent.startsWith('location:')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function kindForAiReply(reply: AiConversationReply): MessageKind {
+  if (reply.quickReplies?.length) return 'quick-replies';
+  return 'text';
+}
+
 function toObjectionKey(intent?: string): ObjectionKey | null {
   if (!intent?.startsWith('objection:')) return null;
   return intent.split(':')[1] as ObjectionKey;
@@ -871,9 +925,11 @@ function deriveNextMemory(
     }
   }
 
-  // A5: dual risk/readiness prediction (updated after every turn)
-  next.churnRisk = computeChurnRisk(next, responseTimesMs);
-  next.dropOffRisk = detectDropOffSignals(next, responseTimesMs) ? Math.max(next.dropOffRisk, 0.65) : Math.max(0, next.dropOffRisk - 0.08);
+  // A5/C4/D1: dual risk/readiness and drop-off prediction from the user's reply pace,
+  // not the bot's own response latency.
+  const userPaceSeries = next.userResponseTimesMs.length ? next.userResponseTimesMs : responseTimesMs;
+  next.churnRisk = computeChurnRisk(next, userPaceSeries);
+  next.dropOffRisk = detectDropOffSignals(next, userPaceSeries) ? Math.max(next.dropOffRisk, 0.65) : Math.max(0, next.dropOffRisk - 0.08);
 
   // C2: persona inference (locks in first detected persona, doesn't flip every turn)
   if (!next.persona) {
@@ -1449,6 +1505,7 @@ interface RebuttalStat {
   shown: number;
   nextAction: number; // clicks toward slots or booking
   bookings: number;
+  dropOffs: number;
 }
 
 const REBUTTAL_STATS_KEY = 'matboss_rebuttal_stats_v1';
@@ -1471,16 +1528,19 @@ function saveRebuttalStats(stats: Record<string, RebuttalStat>) {
 
 function logRebuttalShown(variantId: string) {
   const stats = loadRebuttalStats();
-  if (!stats[variantId]) stats[variantId] = { variantId, shown: 0, nextAction: 0, bookings: 0 };
+  if (!stats[variantId]) stats[variantId] = { variantId, shown: 0, nextAction: 0, bookings: 0, dropOffs: 0 };
+  stats[variantId].dropOffs = stats[variantId].dropOffs ?? 0;
   stats[variantId].shown += 1;
   saveRebuttalStats(stats);
 }
 
-function logRebuttalOutcome(variantId: string, outcome: 'nextAction' | 'booking') {
+function logRebuttalOutcome(variantId: string, outcome: 'nextAction' | 'booking' | 'dropOff') {
   const stats = loadRebuttalStats();
-  if (!stats[variantId]) stats[variantId] = { variantId, shown: 0, nextAction: 0, bookings: 0 };
+  if (!stats[variantId]) stats[variantId] = { variantId, shown: 0, nextAction: 0, bookings: 0, dropOffs: 0 };
+  stats[variantId].dropOffs = stats[variantId].dropOffs ?? 0;
   if (outcome === 'nextAction') stats[variantId].nextAction += 1;
   if (outcome === 'booking') stats[variantId].bookings += 1;
+  if (outcome === 'dropOff') stats[variantId].dropOffs += 1;
   saveRebuttalStats(stats);
 }
 
@@ -1508,7 +1568,7 @@ function pickRebuttalVariant(
     if (persona === 'price-sensitive' && v.toneFit.includes('skeptic-data')) score += 0.4;
     const s = stats[v.id];
     if (s && s.shown > 0) {
-      const ctr = (s.nextAction + s.bookings * 3) / s.shown;
+      const ctr = ((s.nextAction + s.bookings * 3) - ((s.dropOffs ?? 0) * 0.8)) / s.shown;
       score += ctr;
     }
     // Epsilon-greedy: 15% random exploration
@@ -1758,6 +1818,7 @@ const INITIAL_STATE: ConversationState = {
   momentumLockActive: false,
   dropOffSaveShown: false,
   calendarShared: false,
+  calendarShareOffered: false,
   liveActivityTicks: 0,
 };
 
@@ -1802,7 +1863,9 @@ export default function LiveBookingBot() {
   const strike2TimerRef = useRef<number | null>(null);
   const strike3TimerRef = useRef<number | null>(null);
   const liveActivityTimerRef = useRef<number | null>(null);
+  const liveSocketRef = useRef<WebSocket | null>(null);
   const nurtureTimerRefs = useRef<number[]>([]);
+  const stateStepRef = useRef<ConversationState['step']>(INITIAL_STATE.step);
   const hiddenAtRef = useRef<number | null>(null);
   const bootedRef = useRef(false);
   const sessionIdRef = useRef(`local-${Math.random().toString(36).slice(2, 8)}`);
@@ -1812,6 +1875,12 @@ export default function LiveBookingBot() {
   const lastBotSentAtRef = useRef<number>(Date.now()); // D1: for user-pace mirror
   const rebuttalsShownRef = useRef<string[]>([]); // track variants shown this session
   const activeVariantIdRef = useRef<string | null>(null); // variant awaiting outcome
+  const activeVariantNextActionLoggedRef = useRef(false);
+  const activeVariantDropOffLoggedRef = useRef(false);
+
+  useEffect(() => {
+    stateStepRef.current = state.step;
+  }, [state.step]);
 
   /* ─── Persist on every change ─── */
   useEffect(() => {
@@ -1937,6 +2006,10 @@ export default function LiveBookingBot() {
     strike2TimerRef.current = window.setTimeout(() => {
       if (hasEscalatedRef.current) return;
       if (Date.now() - lastActivityAt < 175000) return;
+      if (activeVariantIdRef.current && !activeVariantDropOffLoggedRef.current) {
+        logRebuttalOutcome(activeVariantIdRef.current, 'dropOff');
+        activeVariantDropOffLoggedRef.current = true;
+      }
       const featuredSlot = lastOfferedSlots[0] || slots[0];
       const artName = featuredSlot?.art ?? 'class';
       pushBot({
@@ -1951,6 +2024,10 @@ export default function LiveBookingBot() {
     strike3TimerRef.current = window.setTimeout(() => {
       if (hasEscalatedRef.current) return;
       if (Date.now() - lastActivityAt < 295000) return;
+      if (activeVariantIdRef.current && !activeVariantDropOffLoggedRef.current) {
+        logRebuttalOutcome(activeVariantIdRef.current, 'dropOff');
+        activeVariantDropOffLoggedRef.current = true;
+      }
       const featuredSlot = lastOfferedSlots[0] || slots[0];
       pushBot({
         kind: 'drop-off-save',
@@ -2014,6 +2091,24 @@ export default function LiveBookingBot() {
         // Pick a random live-activity template
         const featuredSlot = lastOfferedSlots[0] || slots[Math.floor(Math.random() * slots.length)];
         const kind: 'booking' | 'viewing' | 'arriving' = Math.random() < 0.5 ? 'booking' : Math.random() < 0.7 ? 'viewing' : 'arriving';
+        if (featuredSlot) {
+          setSlots(prev => prev.map(slot => {
+            if (slot.id !== featuredSlot.id) return slot;
+            if (kind === 'viewing') {
+              const delta = Math.random() < 0.72 ? 1 : -1;
+              return { ...slot, viewers: Math.max(1, slot.viewers + delta) };
+            }
+            if (kind === 'booking') {
+              return {
+                ...slot,
+                viewers: Math.max(1, slot.viewers + 1),
+                recentSignups: slot.recentSignups + 1,
+                spotsLeft: Math.max(1, slot.spotsLeft - (Math.random() < 0.25 ? 1 : 0)),
+              };
+            }
+            return { ...slot, viewers: Math.max(1, slot.viewers + (Math.random() < 0.5 ? 1 : 0)) };
+          }));
+        }
         const templates = LIVE_ACTIVITY_TEMPLATES[kind];
         let text = templates[Math.floor(Math.random() * templates.length)];
         text = text
@@ -2045,6 +2140,7 @@ export default function LiveBookingBot() {
   useEffect(() => {
     return () => {
       nurtureTimerRefs.current.forEach(t => window.clearTimeout(t));
+      liveSocketRef.current?.close();
     };
   }, []);
 
@@ -2060,6 +2156,204 @@ export default function LiveBookingBot() {
   const pushUser = useCallback((text: string) => {
     setMessages(prev => [...prev, { id: nextId.current++, sender: 'user', kind: 'text', text }]);
   }, []);
+
+  const annotateLatestUserMessage = useCallback((
+    text: string,
+    topIntent: { intent: string; confidence: number } | undefined,
+    sentiment: 'neg' | 'neu' | 'pos'
+  ) => {
+    setMessages(prev => {
+      const next = [...prev];
+      for (let i = next.length - 1; i >= 0; i -= 1) {
+        const message = next[i];
+        if (message.sender === 'user' && message.text === text && !message.meta) {
+          next[i] = {
+            ...message,
+            meta: {
+              intent: topIntent?.intent,
+              confidence: topIntent?.confidence,
+              sentiment,
+            },
+          };
+          break;
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const markRebuttalNextAction = useCallback(() => {
+    if (!activeVariantIdRef.current || activeVariantNextActionLoggedRef.current) return;
+    logRebuttalOutcome(activeVariantIdRef.current, 'nextAction');
+    activeVariantNextActionLoggedRef.current = true;
+  }, []);
+
+  const requestAiReply = useCallback(async ({
+    userText,
+    topIntent,
+    allIntents,
+    sentiment,
+    nextEntities,
+    nextMemory,
+    nextState,
+  }: {
+    userText: string;
+    topIntent: { intent: string; confidence: number } | undefined;
+    allIntents: { intent: string; confidence: number }[];
+    sentiment: 'neg' | 'neu' | 'pos';
+    nextEntities: Entities;
+    nextMemory: MemoryLayer;
+    nextState: ConversationState;
+  }): Promise<AiConversationReply | null> => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 7500);
+
+    try {
+      const response = await fetch('/.netlify/functions/live-booking-ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          userText,
+          intents: allIntents.slice(0, 4),
+          topIntent,
+          sentiment,
+          entities: nextEntities,
+          state: {
+            step: nextState.step,
+            mode: nextState.mode,
+            leadScore: nextState.leadScore,
+            hotLead: nextState.hotLead,
+            archetype: nextState.archetype,
+            calendarShared: nextState.calendarShared,
+            calendarShareOffered: nextState.calendarShareOffered,
+            momentumLockActive: nextState.momentumLockActive,
+          },
+          memory: {
+            objections: nextMemory.objections.slice(-6),
+            objectionCounts: nextMemory.objectionCounts,
+            hesitations: nextMemory.hesitations,
+            confidenceScore: nextMemory.confidenceScore,
+            unclearCount: nextMemory.unclearCount,
+            persona: nextMemory.persona,
+            dropOffRisk: nextMemory.dropOffRisk,
+            conversionReadiness: nextMemory.conversionReadiness,
+            churnRisk: nextMemory.churnRisk,
+          },
+          geoStatus,
+          clock: {
+            dayOfWeek: clock.dayOfWeek,
+            clock12: clock.clock12,
+            tzLabel: clock.tzLabel,
+            frontDeskOpen: clock.frontDeskOpen,
+            minutesUntilFrontDeskOpen: clock.minutesUntilFrontDeskOpen,
+          },
+          recentMessages: messages.slice(-10).map(message => ({
+            sender: message.sender,
+            kind: message.kind,
+            text: message.text.slice(0, 800),
+            meta: message.meta,
+          })),
+          lastOfferedSlots: lastOfferedSlots.slice(0, 4).map(slot => ({
+            id: slot.id,
+            day: slot.day,
+            time: slot.time,
+            label: slot.label,
+            art: slot.art,
+            location: slot.location,
+            beginnerFriendly: slot.beginnerFriendly,
+            kidFriendly: slot.kidFriendly,
+            spotsLeft: slot.spotsLeft,
+            viewers: slot.viewers,
+            recentSignups: slot.recentSignups,
+          })),
+        }),
+      });
+
+      if (!response.ok) return null;
+      const data = await response.json() as AiConversationReply;
+      if (!data || typeof data.text !== 'string' || !data.text.trim()) return null;
+
+      return {
+        ...data,
+        text: data.text.slice(0, 1200),
+        quickReplies: Array.isArray(data.quickReplies)
+          ? data.quickReplies.filter(reply => typeof reply === 'string' && reply.trim()).slice(0, 4)
+          : undefined,
+      };
+    } catch {
+      return null;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }, [clock.clock12, clock.dayOfWeek, clock.frontDeskOpen, clock.minutesUntilFrontDeskOpen, clock.tzLabel, geoStatus, lastOfferedSlots, messages]);
+
+  /* ─── B2: Optional WebSocket live proof feed, with timer simulation as fallback ─── */
+  useEffect(() => {
+    const url = import.meta.env.VITE_MATBOSS_LIVE_ACTIVITY_WS_URL as string | undefined;
+    if (!url || typeof WebSocket === 'undefined') return;
+
+    const socket = new WebSocket(url);
+    liveSocketRef.current = socket;
+
+    socket.onmessage = event => {
+      try {
+        const payload = JSON.parse(String(event.data)) as {
+          kind?: 'booking' | 'viewing' | 'arriving';
+          text?: string;
+          slotId?: string;
+          viewers?: number;
+          spotsLeft?: number;
+          recentSignups?: number;
+          neighborhood?: SDNeighborhood;
+          day?: string;
+          time?: string;
+          art?: ScheduleSlot['art'];
+        };
+        if (payload.slotId || typeof payload.viewers === 'number' || typeof payload.spotsLeft === 'number' || typeof payload.recentSignups === 'number') {
+          setSlots(prev => prev.map(slot => slot.id === payload.slotId
+            ? {
+                ...slot,
+                viewers: typeof payload.viewers === 'number' ? Math.max(0, payload.viewers) : slot.viewers,
+                spotsLeft: typeof payload.spotsLeft === 'number' ? Math.max(0, payload.spotsLeft) : slot.spotsLeft,
+                recentSignups: typeof payload.recentSignups === 'number' ? Math.max(0, payload.recentSignups) : slot.recentSignups,
+              }
+            : slot));
+        }
+
+        const activityStep = stateStepRef.current;
+        const shouldSurface = activityStep === 'schedule'
+          || activityStep === 'qualify-exp'
+          || activityStep === 'micro-day-pref'
+          || activityStep === 'micro-time-pref';
+        if (!shouldSurface) return;
+
+        const kind = payload.kind ?? 'viewing';
+        const fallbackText = kind === 'booking'
+          ? `⚡ Someone from ${payload.neighborhood ?? 'San Diego'} just booked the ${payload.day ?? 'next'} ${payload.time ?? 'prime'} spot.`
+          : kind === 'arriving'
+            ? `🥋 Fresh dojo arrival from ${payload.neighborhood ?? 'San Diego'} — the mats are active right now.`
+            : `👀 ${payload.viewers ?? 4} people are eyeing this slot right now.`;
+        pushBot({
+          kind: 'live-activity',
+          text: payload.text || fallbackText,
+          liveActivityKind: kind,
+        });
+        setState(prev => ({ ...prev, liveActivityTicks: prev.liveActivityTicks + 1 }));
+      } catch {
+        // Ignore malformed live-feed frames; the local simulation still runs.
+      }
+    };
+
+    socket.onerror = () => {
+      socket.close();
+    };
+
+    return () => {
+      liveSocketRef.current = null;
+      socket.close();
+    };
+  }, [pushBot]);
 
   const recentMessages = useMemo(() => messages.slice(-3), [messages]);
 
@@ -2191,6 +2485,13 @@ export default function LiveBookingBot() {
     pushUser(text);
     setInput('');
 
+    if (
+      /\b(show|slots?|schedule|book|reserve|lock|trial|pick for me|yes|let'?s do it|sign me up)\b/i.test(text)
+      && !/\b(one more question|tell me more first|not yet|no\b)/i.test(text)
+    ) {
+      markRebuttalNextAction();
+    }
+
     if (/use my location/i.test(text)) {
       requestPreciseLocation();
       return;
@@ -2248,6 +2549,7 @@ export default function LiveBookingBot() {
     const intents = applyLearnedIntents(text, rawIntents);
     const topIntent = intents[0];
     const sentiment = detectSentiment(text);
+    annotateLatestUserMessage(text, topIntent, sentiment);
 
     // Extract entities
     const newEntities = extractEntities(text, entities);
@@ -2281,14 +2583,17 @@ export default function LiveBookingBot() {
     window.setTimeout(() => {
       const responseMs = performance.now() - sentAt;
       setResponseTimes(r => [...r, responseMs]);
-      respond(text, topIntent, intents, sentiment, newEntities, nextMemory, nextState);
-      setThinking(false);
-      lastBotSentAtRef.current = Date.now();
+      void respond(text, topIntent, intents, sentiment, newEntities, nextMemory, nextState)
+        .finally(() => {
+          setThinking(false);
+          lastBotSentAtRef.current = Date.now();
+        });
     }, delay);
   };
 
   /* ─── B1: Calendar share simulated flow ─── */
   const handleCalendarShare = useCallback(() => {
+    setState(prev => ({ ...prev, calendarShareOffered: true }));
     pushBot({
       kind: 'calendar-share',
       text: `📅✨💎 OKAY watch this magic — I'm about to cross-reference your free/busy calendar with our LIVE schedule and serve you slots that WILL NOT CLASH with your real life! 🔮🎯 I only see free/busy (zero event details, zero creeping 🫡), and in 2 seconds you get a schedule that's been PERSONALLY bent around your week! 🌟`,
@@ -2297,7 +2602,7 @@ export default function LiveBookingBot() {
   }, [pushBot]);
 
   /* ─── Responder: the brain ─── */
-  const respond = (
+  const respond = async (
     userText: string,
     topIntent: { intent: string; confidence: number } | undefined,
     allIntents: { intent: string; confidence: number }[],
@@ -2315,7 +2620,7 @@ export default function LiveBookingBot() {
     // Calendar connect flow (B1)
     if (/connect google calendar|connect outlook|skip.*show me anyway/i.test(userText)) {
       const shouldUseCalendar = !/skip/i.test(userText);
-      setState(prev => ({ ...prev, calendarShared: shouldUseCalendar }));
+      setState(prev => ({ ...prev, calendarShared: shouldUseCalendar, calendarShareOffered: true }));
       if (!shouldUseCalendar) {
         pushBot({
           kind: 'text',
@@ -2463,6 +2768,66 @@ export default function LiveBookingBot() {
       return;
     }
 
+    const pickedSlot = findSlotMention(userText, slots);
+    if (pickedSlot) {
+      confirmBooking(pickedSlot);
+      return;
+    }
+
+    if (shouldUseAiConversation(userText, topIntent, currentState)) {
+      const aiReply = await requestAiReply({
+        userText,
+        topIntent,
+        allIntents,
+        sentiment,
+        nextEntities: newEntities,
+        nextMemory: currentMemory,
+        nextState: currentState,
+      });
+
+      if (aiReply) {
+        pushBot({
+          kind: kindForAiReply(aiReply),
+          text: aiReply.text,
+          quickReplies: aiReply.quickReplies,
+          meta: {
+            intent: `ai:${aiReply.action ?? 'none'}`,
+            confidence: aiReply.confidence,
+            sentiment,
+            archetype: currentState.archetype,
+            persona: currentMemory.persona,
+          },
+        });
+
+        const aiAction = aiReply.action ?? 'none';
+        if (aiAction === 'microproof') {
+          const objection = toObjectionKey(topIntent?.intent) || currentMemory.objections[currentMemory.objections.length - 1];
+          if (objection) window.setTimeout(() => injectMicroproof(objection, newEntities), 850);
+        } else if (aiAction === 'offer_slots') {
+          window.setTimeout(() => offerSlots(newEntities, { memoryOverride: currentMemory }), 750);
+        } else if (aiAction === 'calendar_share') {
+          window.setTimeout(() => handleCalendarShare(), 650);
+        } else if (aiAction === 'mat_tour') {
+          window.setTimeout(() => {
+            pushBot({
+              kind: 'mat-tour',
+              text: "🎥💎 Here's the first-class preview so your brain can see the path before your feet hit the mat:",
+              matTourScenes: buildMatTourScenes(lastOfferedSlots[0], newEntities),
+              quickReplies: ['Show me beginner slots', 'That helps', 'Talk to Carlos'],
+            });
+          }, 700);
+          setState(prev => ({ ...prev, matTourShown: true }));
+        } else if (aiAction === 'escalate') {
+          window.setTimeout(() => triggerEscalation('AI assistant recommended escalation.', {
+            ents: newEntities,
+            mem: currentMemory,
+            convo: currentState,
+          }), 450);
+        }
+        return;
+      }
+    }
+
     // A4: Arbitration — check if we should do parallel / preempt / book / clarify / answer
     const arbitration = arbitrateIntent(allIntents, currentMemory, currentState, newEntities);
 
@@ -2575,6 +2940,21 @@ export default function LiveBookingBot() {
         kind: 'empathy',
         text: `💙🫂 HEY — I FEEL you 1000%, and I want you to know that vulnerability is literal WARRIOR energy right there! 🛡️✨ Every single champion who's ever walked onto our mats felt EXACTLY what you're feeling right now — and I mean EVERY single one! 🥋💪 Zero sales pitch, zero pressure, just real talk coming up. I got you. 💎🔥`,
       });
+      if (
+        !topIntent?.intent.startsWith('objection:')
+        && !currentState.matTourShown
+        && (newEntities.experience === 'Beginner' || /nervous|scared|anxious|not sure|what to expect|afraid|unsure/i.test(userText))
+      ) {
+        window.setTimeout(() => {
+          pushBot({
+            kind: 'mat-tour',
+            text: "🎥💎 Second calm-the-brain beat before I ask you to choose anything: here is the real first-class movie so the unknown stops doing scary math in your head.",
+            matTourScenes: buildMatTourScenes(lastOfferedSlots[0], newEntities),
+            quickReplies: ['Show me beginner slots', 'That helps', 'Talk to Carlos'],
+          });
+        }, 650);
+        setState(prev => ({ ...prev, matTourShown: true }));
+      }
     }
 
     if (currentState.hotLead && !state.hotLead && !currentState.humanShadowActive) {
@@ -2626,6 +3006,17 @@ export default function LiveBookingBot() {
     // Art-detected path
     if (topIntent.intent.startsWith('art:')) {
       const art = topIntent.intent.split(':')[1] as ScheduleSlot['art'];
+      if (newEntities.experience) {
+        pushBot({
+          kind: 'text',
+          text: sentiment === 'pos'
+            ? `⚡🔥 YES — ${art} + ${newEntities.experience.toLowerCase()} energy is more than enough signal. I am skipping the extra qualifying fluff and jumping straight to the cleanest schedule matches for you!! 🚀🥋`
+            : `🥋💎 ${art} + ${newEntities.experience.toLowerCase()} is LOCKED. I already have enough to match you intelligently, so I'm pulling the lowest-friction slots now. 🎯`,
+        });
+        window.setTimeout(() => offerSlots({ ...newEntities, art }, { memoryOverride: currentMemory }), sentiment === 'pos' ? 450 : 900);
+        setState(prev => ({ ...prev, step: 'schedule' }));
+        return;
+      }
       pushBot({
         kind: 'text',
         text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in San Diego! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} sprinkled across North Park, PB, La Jolla, AND Hillcrest — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
@@ -2691,6 +3082,14 @@ export default function LiveBookingBot() {
             fallback: ['Show weekend traveler slots', 'Book a virtual intro', 'Use my location'],
           }),
         });
+        return;
+      }
+      if (
+        !currentState.calendarShared
+        && !currentState.calendarShareOffered
+        && (newEntities.art || newEntities.experience || newEntities.audienceType || currentState.leadScore >= 55)
+      ) {
+        handleCalendarShare();
         return;
       }
       // Skip redundant questions if we already know
@@ -2797,11 +3196,7 @@ export default function LiveBookingBot() {
     }
 
     // Slot pick detection (user typed/picked a slot)
-    const slotPicked = slots.find(s =>
-      userText.toLowerCase().includes(`${s.day.toLowerCase()} · ${s.time.toLowerCase()}`) ||
-      userText.toLowerCase().includes(s.id) ||
-      (userText.toLowerCase().includes(s.day.toLowerCase()) && userText.includes(s.time))
-    );
+    const slotPicked = findSlotMention(userText, slots);
     if (slotPicked) {
       confirmBooking(slotPicked);
       return;
@@ -3086,6 +3481,8 @@ export default function LiveBookingBot() {
     );
     rebuttalsShownRef.current.push(variant.id);
     activeVariantIdRef.current = variant.id;
+    activeVariantNextActionLoggedRef.current = false;
+    activeVariantDropOffLoggedRef.current = false;
     logRebuttalShown(variant.id);
     pushBot({
       kind: 'microproof',
@@ -3284,6 +3681,8 @@ export default function LiveBookingBot() {
     if (activeVariantIdRef.current) {
       logRebuttalOutcome(activeVariantIdRef.current, 'booking');
       activeVariantIdRef.current = null;
+      activeVariantNextActionLoggedRef.current = false;
+      activeVariantDropOffLoggedRef.current = false;
     }
 
     // Determine primary booking reason for personalized nurture
@@ -3450,6 +3849,9 @@ export default function LiveBookingBot() {
     hasEscalatedRef.current = false;
     hasShownIdleNudgeRef.current = false;
     postEscalationTurnRef.current = 0;
+    activeVariantIdRef.current = null;
+    activeVariantNextActionLoggedRef.current = false;
+    activeVariantDropOffLoggedRef.current = false;
     window.setTimeout(() => {
       pushBot({
         kind: 'quick-replies',
@@ -4006,6 +4408,7 @@ function MessageBubble({
           <div className="bg-violet-500/5 border border-violet-400/20 rounded-2xl rounded-bl-md p-4">
             <div className="text-[10px] font-mono text-violet-300 uppercase tracking-widest mb-2">🎥🥋 Mental mat tour</div>
             <div className="text-sm text-white leading-relaxed whitespace-pre-wrap">{message.text}</div>
+            <LiveMatTourPulse />
             {message.matTourScenes && (
               <div className="mt-3 space-y-2">
                 {message.matTourScenes.map(scene => (
@@ -4110,6 +4513,29 @@ function MessageBubble({
 
 function BotAvatar() {
   return <div className="w-8 h-8 rounded-full bg-gradient-to-br from-dojo-red to-dojo-blood flex-shrink-0 flex items-center justify-center font-heading text-white text-xs">M</div>;
+}
+
+function LiveMatTourPulse() {
+  const [now, setNow] = useState(() => sdNow());
+
+  useEffect(() => {
+    const iv = window.setInterval(() => setNow(sdNow()), 1000);
+    return () => window.clearInterval(iv);
+  }, []);
+
+  const liveCount = 6 + ((now.weekdayIdx * 5 + now.hour24 * 3 + now.minute) % 13);
+  const checkIns = 2 + ((now.hour24 + now.minute) % 6);
+
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] font-mono uppercase tracking-widest">
+      <div className="rounded-lg bg-black/25 border border-violet-400/20 px-3 py-2 text-violet-100">
+        👀 Live mat cam <span className="text-white">{liveCount}</span>
+      </div>
+      <div className="rounded-lg bg-black/25 border border-violet-400/20 px-3 py-2 text-violet-100">
+        🥋 SD check-ins <span className="text-white">{checkIns}</span>
+      </div>
+    </div>
+  );
 }
 
 function TypingBubble() {
