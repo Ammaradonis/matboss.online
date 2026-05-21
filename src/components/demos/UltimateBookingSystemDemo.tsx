@@ -902,14 +902,14 @@ function CalendarCard({
           if (!cell.isCurrentMonth) {
             cls += ' text-slate-200 cursor-default';
           } else if (isSelected) {
-            cls += ' bg-dojo-red text-white font-semibold shadow-md shadow-dojo-red/30';
+            cls += ' bg-slate-900 text-white font-bold shadow-lg shadow-slate-900/30 ring-2 ring-dojo-red ring-offset-2 ring-offset-white';
           } else if (isAvailable) {
-            cls += ' bg-dojo-red/10 text-slate-900 font-medium hover:bg-dojo-red/25 cursor-pointer';
+            cls += ' bg-dojo-red text-white font-semibold shadow-md shadow-dojo-red/40 hover:bg-dojo-crimson hover:scale-105 cursor-pointer';
           } else {
             cls += ' text-slate-300 cursor-default';
           }
-          if (isToday && cell.isCurrentMonth && !isSelected) {
-            cls += ' ring-2 ring-dojo-red/40 ring-offset-2 ring-offset-white';
+          if (isToday && cell.isCurrentMonth && !isSelected && !isAvailable) {
+            cls += ' ring-2 ring-dojo-red/60 ring-offset-2 ring-offset-white';
           }
 
           const interactive = cell.isCurrentMonth && isAvailable;
@@ -1035,8 +1035,8 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
   if (typeof document === 'undefined') return null;
 
   const inputClass =
-    'w-full rounded bg-white border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-dojo-red focus:ring-1 focus:ring-dojo-red/40 transition-colors';
-  const labelClass = 'block text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1';
+    'w-full rounded bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-dojo-red focus:ring-1 focus:ring-dojo-red/40 transition-colors';
+  const labelClass = 'block text-[11px] font-bold uppercase tracking-widest text-slate-800 mb-1.5';
 
   const headerSummary = (
     <div className="flex flex-col gap-1">
