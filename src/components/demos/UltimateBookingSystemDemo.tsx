@@ -500,7 +500,7 @@ type SlotRowProps = {
 };
 
 function SlotRow({ slot, onUpdate, onRemove }: SlotRowProps) {
-  const isCustomClassType = !DEMO_CLASS_TYPES.includes(slot.classType) && slot.classType !== '';
+  const isCustomClassType = !DEMO_CLASS_TYPES.includes(slot.classType);
   const classTypeSelectValue = isCustomClassType ? '__custom__' : slot.classType;
 
   const baseInput =
