@@ -620,8 +620,12 @@ function SlotRow({ slot, onUpdate, onRemove }: SlotRowProps) {
         <button
           type="button"
           onClick={onRemove}
-          className="text-[10px] font-semibold uppercase tracking-widest text-gray-500 hover:text-dojo-red transition-colors"
+          className="inline-flex items-center gap-1.5 rounded border border-dojo-red bg-dojo-red px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-white shadow-sm shadow-dojo-red/30 hover:bg-dojo-crimson hover:border-dojo-crimson transition-colors focus:outline-none focus:ring-2 focus:ring-dojo-red/50"
+          aria-label="Remove slot"
         >
+          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M1 7h22M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" />
+          </svg>
           Remove
         </button>
       </div>
@@ -693,20 +697,23 @@ function SchedulePanel({
   const selectedSlots = selectedDate ? slotsByDate[selectedDate] ?? [] : [];
 
   const filterSelectClass =
-    'w-full rounded bg-dojo-carbon border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-dojo-red transition-colors';
+    'w-full rounded bg-white border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-dojo-red focus:ring-1 focus:ring-dojo-red/40 transition-colors';
+  const filterLabelClass =
+    'block text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1';
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-dojo-red/20 bg-dojo-dark/70 backdrop-blur-sm p-4 md:p-5">
+      <div className="rounded-2xl bg-white/95 text-slate-900 shadow-2xl shadow-black/40 p-4 md:p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-[10px] font-mono text-dojo-red uppercase tracking-[0.3em] mb-1">◆ Schedule</p>
-            <h3 className="font-heading text-xl text-white tracking-wider">{config.schoolName || 'Your School'}</h3>
+            <h3 className="font-heading text-xl text-slate-900 tracking-wider">{config.schoolName || 'Your School'}</h3>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <Field label="Class Type">
+          <label className="block">
+            <span className={filterLabelClass}>Class Type</span>
             <select
               value={effectiveFilters.classType}
               onChange={(e) => onFilterChange('classType', e.target.value)}
@@ -717,8 +724,9 @@ function SchedulePanel({
                 <option key={ct} value={ct}>{ct}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Instructor">
+          </label>
+          <label className="block">
+            <span className={filterLabelClass}>Instructor</span>
             <select
               value={effectiveFilters.instructor}
               onChange={(e) => onFilterChange('instructor', e.target.value)}
@@ -729,8 +737,9 @@ function SchedulePanel({
                 <option key={it} value={it}>{it}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Age Group">
+          </label>
+          <label className="block">
+            <span className={filterLabelClass}>Age Group</span>
             <select
               value={effectiveFilters.ageGroup}
               onChange={(e) => onFilterChange('ageGroup', e.target.value)}
@@ -741,8 +750,9 @@ function SchedulePanel({
                 <option key={ag} value={ag}>{ag}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Audience">
+          </label>
+          <label className="block">
+            <span className={filterLabelClass}>Audience</span>
             <select
               value={effectiveFilters.customAudience}
               onChange={(e) => onFilterChange('customAudience', e.target.value)}
@@ -753,7 +763,7 @@ function SchedulePanel({
                 <option key={au} value={au}>{au}</option>
               ))}
             </select>
-          </Field>
+          </label>
         </div>
       </div>
 
@@ -772,13 +782,13 @@ function SchedulePanel({
       />
 
       {selectedDate && (
-        <div className="rounded-2xl border border-dojo-red/20 bg-dojo-dark/70 backdrop-blur-sm p-4 md:p-5 animate-fade-in">
-          <p className="text-sm text-gray-400 mb-3">
+        <div className="rounded-2xl bg-white/95 text-slate-900 shadow-2xl shadow-black/40 p-4 md:p-5 animate-fade-in">
+          <p className="text-sm text-slate-600 mb-3">
             Available times for{' '}
-            <span className="text-white font-semibold">{formatLongDate(selectedDate)}</span>
+            <span className="text-slate-900 font-semibold">{formatLongDate(selectedDate)}</span>
           </p>
           {selectedSlots.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">No slots match the current filters.</p>
+            <p className="text-sm text-slate-500 italic">No slots match the current filters.</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {selectedSlots.map((slot) => (
@@ -786,21 +796,21 @@ function SchedulePanel({
                   key={slot.id}
                   type="button"
                   onClick={() => onSelectSlot(slot)}
-                  className="group flex flex-col items-start gap-1 rounded-xl border border-white/10 bg-dojo-black/50 px-4 py-3 text-left hover:border-dojo-red/60 hover:bg-dojo-red/5 transition-colors"
+                  className="group flex flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left hover:border-dojo-red hover:bg-dojo-red/5 transition-colors"
                 >
-                  <span className="text-white font-semibold text-sm">
+                  <span className="text-slate-900 font-semibold text-sm">
                     {formatTimeRange(slot.startTime, slot.endTime)}
                   </span>
-                  <span className="text-gray-400 text-xs">
+                  <span className="text-slate-600 text-xs">
                     {slot.classType}
                     {slot.instructor ? ` · ${slot.instructor}` : ''}
                   </span>
                   <div className="flex flex-wrap gap-1.5 mt-1">
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] uppercase tracking-widest text-gray-300">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] uppercase tracking-widest text-slate-700">
                       {slot.ageGroup}
                     </span>
                     {slot.customAudience && (
-                      <span className="px-2 py-0.5 rounded-full bg-dojo-red/20 text-[10px] uppercase tracking-widest text-dojo-red">
+                      <span className="px-2 py-0.5 rounded-full bg-dojo-red/10 text-[10px] uppercase tracking-widest text-dojo-red">
                         {slot.customAudience}
                       </span>
                     )}
@@ -1025,24 +1035,24 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
   if (typeof document === 'undefined') return null;
 
   const inputClass =
-    'w-full rounded bg-dojo-carbon border border-white/10 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-dojo-red transition-colors';
-  const labelClass = 'block text-[10px] font-semibold uppercase tracking-widest text-gray-500 mb-1';
+    'w-full rounded bg-white border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-dojo-red focus:ring-1 focus:ring-dojo-red/40 transition-colors';
+  const labelClass = 'block text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1';
 
   const headerSummary = (
     <div className="flex flex-col gap-1">
       <p className="text-[10px] font-mono text-dojo-red uppercase tracking-[0.3em]">◆ Confirm Booking</p>
-      <h3 className="font-heading text-xl text-white tracking-wider">{slot.classType}</h3>
-      <p className="text-sm text-gray-300">{formatLongDate(slot.date)}</p>
-      <p className="text-sm text-gray-400">
+      <h3 className="font-heading text-xl text-slate-900 tracking-wider">{slot.classType}</h3>
+      <p className="text-sm text-slate-700">{formatLongDate(slot.date)}</p>
+      <p className="text-sm text-slate-600">
         {formatTimeRange(slot.startTime, slot.endTime)}
         {slot.instructor ? ` · ${slot.instructor}` : ''}
       </p>
       <div className="flex flex-wrap gap-1.5 mt-1">
-        <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] uppercase tracking-widest text-gray-300">
+        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] uppercase tracking-widest text-slate-700">
           {slot.ageGroup}
         </span>
         {slot.customAudience && (
-          <span className="px-2 py-0.5 rounded-full bg-dojo-red/20 text-[10px] uppercase tracking-widest text-dojo-red">
+          <span className="px-2 py-0.5 rounded-full bg-dojo-red/10 text-[10px] uppercase tracking-widest text-dojo-red">
             {slot.customAudience}
           </span>
         )}
@@ -1062,16 +1072,16 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
     >
       <div
         ref={panelRef}
-        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-dojo-red/30 bg-dojo-dark shadow-2xl"
+        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-black/40"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-white/5 bg-dojo-dark/95 backdrop-blur px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white/95 backdrop-blur px-5 py-4">
           <div id="demo-booking-modal-title" className="min-w-0 flex-1">
             {headerSummary}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
             aria-label="Close"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1082,16 +1092,16 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
 
         {submitted ? (
           <div className="px-5 py-12 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-dojo-red/20 text-dojo-red">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-dojo-red/10 text-dojo-red">
               <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h4 className="font-heading text-2xl text-white tracking-wider mb-2">Booking Confirmed</h4>
-            <p className="text-sm text-gray-400 mb-1">
+            <h4 className="font-heading text-2xl text-slate-900 tracking-wider mb-2">Booking Confirmed</h4>
+            <p className="text-sm text-slate-600 mb-1">
               {slot.classType} · {formatLongDate(slot.date)}
             </p>
-            <p className="text-sm text-gray-500">{formatTimeRange(slot.startTime, slot.endTime)}</p>
+            <p className="text-sm text-slate-500">{formatTimeRange(slot.startTime, slot.endTime)}</p>
             <p className="mt-6 text-[10px] font-mono uppercase tracking-[0.3em] text-dojo-red">
               ◆ Redirecting…
             </p>
@@ -1203,8 +1213,8 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
                       key={method}
                       className={`flex items-center gap-2 px-3 py-2 rounded border cursor-pointer text-xs uppercase tracking-widest font-semibold transition-colors ${
                         checked
-                          ? 'border-dojo-red bg-dojo-red/15 text-dojo-red'
-                          : 'border-white/10 bg-dojo-carbon text-gray-400 hover:border-white/20'
+                          ? 'border-dojo-red bg-dojo-red/10 text-dojo-red'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
                       <input
