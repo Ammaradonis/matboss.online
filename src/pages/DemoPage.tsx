@@ -8,6 +8,7 @@ import TrialConversionSequence from '../components/demos/TrialConversionSequence
 import LiveBookingBot from '../components/demos/LiveBookingBot';
 import AdminHoursSavedDashboard from '../components/demos/AdminHoursSavedDashboard';
 import CompetitiveGapAudit from '../components/demos/CompetitiveGapAudit';
+import UltimateBookingSystemDemo from '../components/demos/UltimateBookingSystemDemo';
 
 const PROGRAMS = [
   'Brazilian Jiu-Jitsu (BJJ)',
@@ -382,6 +383,11 @@ export default function DemoPage() {
           </form>
         )}
       </div>
+
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* ULTIMATE BOOKING SYSTEM DEMO — Admin + Schedule, browser-only */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      <UltimateBookingSystemDemo />
 
       {/* ═══════════════════════════════════════════════════════════════ */}
       {/* LIVE DEMO SHOWCASE — 6 interactive demos below the form */}
