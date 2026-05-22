@@ -482,7 +482,7 @@ function AdminPanel({
         <button
           type="button"
           onClick={onAddSlot}
-          className="mt-4 w-full rounded border border-dashed border-dojo-red/40 bg-dojo-red/5 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-dojo-red hover:bg-dojo-red/10 hover:border-dojo-red transition-colors"
+          className="mt-4 w-full rounded border border-dojo-red bg-dojo-red px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white shadow-md shadow-dojo-red/30 hover:bg-red-700 hover:border-red-700 transition-colors"
         >
           + Add Slot
         </button>
