@@ -49,7 +49,7 @@ Matching conversational velocity to emotional state builds **neural rapport**. A
 **Enhancement:** Store three variations of each microproof (e.g., `price_v1`: statistical, `price_v2`: value comparison, `price_v3`: testimonial-based). The bot randomly serves these variations to different sessions. In the background, track which variation correlates with the **highest next-action rate** (clicking a slot or booking).
 
 **Logic:**
-This turns a static script into a **Darwinian conversion machine**. The system learns in real-time that *"Parents in Pacific Beach respond better to the safety stats, while adults in Hillcrest respond better to the value comparison."* Over time, the bot stops guessing and starts deploying **proven, high-probability rebuttals** based on the specific entity profile, effectively giving you a data-driven sales closer operating 24/7.
+This turns a static script into a **Darwinian conversion machine**. The system learns in real-time that *"Parents in East End respond better to the safety stats, while adults in South Shore respond better to the value comparison."* Over time, the bot stops guessing and starts deploying **proven, high-probability rebuttals** based on the specific entity profile, effectively giving you a data-driven sales closer operating 24/7.
 
 ### 5. Hyper-Local Geo-Fenced "Neighborhood Special"
 **Enhancement:** When a user shares their location (or zip) and is within **1 mile** of a specific dojo location, the bot triggers an exclusive offer: *"🔥 You're literally a 4-minute walk from our {Location} dojo. Because you're a neighbor, I've unlocked a 'Local Legend' rate—first month 20% off. Want me to hold it?"*
@@ -289,7 +289,7 @@ New `MessageKind: 'mat-tour'`. Trigger when:
 - `state.step === 'schedule'` AND `memory.hesitations >= 2` AND no slot picked in 45s  
 OR user says “nervous / scared / not sure what to expect”.
 
-Content = 3–4 vivid emoji scenes + fake “live cam count” that updates with the SD clock.
+Content = 3–4 vivid emoji scenes + fake “live cam count” that updates with the Alameda clock.
 
 **Logic:**  
 Uncertainty is the #1 silent killer of bookings (especially for beginners/parents). Giving them a vivid mental movie before they commit reduces perceived risk dramatically — the same reason test-drives and VR tours convert so well. This is the conversational equivalent of a 15-second video without actually embedding one.
@@ -317,7 +317,7 @@ Store in state + localStorage. Then use `useEffect` + `clock` listener to trigge
 - Day 0 (morning) → “You’re gonna crush it today 🔥”
 
 **Logic:**  
-No-show rate in martial arts is ~25–35%. The biggest drop-off happens in the 48–72 hours after booking. By injecting value *exactly* when decision regret peaks (using your real SD clock), you turn the bot into a retention engine instead of just a booking engine. This single feature usually pays for the entire bot in the first month via reduced no-shows.
+No-show rate in martial arts is ~25–35%. The biggest drop-off happens in the 48–72 hours after booking. By injecting value *exactly* when decision regret peaks (using your real Alameda clock), you turn the bot into a retention engine instead of just a booking engine. This single feature usually pays for the entire bot in the first month via reduced no-shows.
 
 ---
 

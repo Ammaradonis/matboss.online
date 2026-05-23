@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 
 const messages = [
-  'San Diego dojos losing 30% of trial students weekly — enrollment systems outperform ads 3:1',
+  'Alameda dojos losing 30% of trial students weekly — enrollment systems outperform ads 3:1',
   'New data: 92% of trial no-shows never rebook without automated follow-up',
-  'Average San Diego school loses $48,000/year to enrollment leakage',
+  'Average Alameda school loses $48,000/year to enrollment leakage',
   'Schools with automated recovery convert 340% more trials into members',
   'Enrollment collapse accelerating — Q3 2024 data now available',
 ];

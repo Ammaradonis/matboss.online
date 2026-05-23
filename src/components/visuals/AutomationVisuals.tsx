@@ -259,7 +259,7 @@ export function AutomationInteractive() {
   const simulation = [
     { time: 'T+0s', event: 'Sarah fills out trial form on your website', type: 'lead' as const },
     { time: 'T+12s', event: 'MatBoss sends SMS: "Confirmed! Your BJJ trial is Thursday at 6pm"', type: 'auto' as const },
-    { time: 'T+24h', event: 'Reminder SMS: "Sarah, your trial at SD BJJ Academy is tomorrow!"', type: 'auto' as const },
+    { time: 'T+24h', event: 'Reminder SMS: "Sarah, your trial at Alameda BJJ Academy is tomorrow!"', type: 'auto' as const },
     { time: 'T+46h', event: 'Reminder SMS: "See you in 2 hours, Sarah. Bring water & a towel."', type: 'auto' as const },
     { time: 'T+47.5h', event: 'Final nudge: "30 minutes! Coach Mike is excited to meet you."', type: 'auto' as const },
     { time: 'T+48h', event: 'Sarah shows up for trial class', type: 'success' as const },

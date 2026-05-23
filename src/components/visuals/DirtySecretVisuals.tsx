@@ -104,7 +104,7 @@ export function DirtySecretDiagram() {
     'No-show recovery engine',
     'Post-trial follow-up',
     'Works with existing software',
-    'San Diego-specific tuning',
+    'Alameda-specific tuning',
     'Ongoing support & optimization',
   ];
 

@@ -57,7 +57,7 @@ export default function BlogPostPage() {
     <div className="min-h-screen bg-dojo-black text-white">
       <SEO
         title={`${post.title} — MatBoss News`}
-        description={`${post.excerpt} By Ammar Alkheder, founder of MatBoss — San Diego martial arts enrollment automation.`}
+        description={`${post.excerpt} By Ammar Alkheder, founder of MatBoss — Alameda martial arts enrollment automation.`}
         canonical={`/news/${post.category}/${post.slug}`}
         ogType="article"
         ogImage={post.thumbnail.startsWith('http') ? post.thumbnail : `https://matboss.online${post.thumbnail}`}

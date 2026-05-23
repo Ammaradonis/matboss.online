@@ -78,13 +78,13 @@ export default function SectionAdminOverload() {
             </h2>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              You spent years mastering your craft. You built a respected San Diego martial arts
+              You spent years mastering your craft. You built a respected Alameda martial arts
               school from nothing. But your enrollment process? It's held together with sticky
               notes, memory, and hope.
             </p>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Every San Diego dojo owner I talk to is doing the same thing: manually texting
+              Every Alameda dojo owner I talk to is doing the same thing: manually texting
               reminders, calling no-shows between classes, and praying their front desk remembers
               to follow up. That's not a system. That's survival.
             </p>
@@ -92,10 +92,10 @@ export default function SectionAdminOverload() {
             <div className="p-4 rounded-xl bg-dojo-gold/5 border border-dojo-gold/15">
               <p className="text-sm text-gray-300 italic">
                 "I was spending 90 minutes a day on admin work that should have been automated.
-                My San Diego BJJ academy was growing, but I was drowning."
+                My Alameda BJJ academy was growing, but I was drowning."
               </p>
               <p className="text-xs text-gray-500 mt-2">
-                — San Diego Academy Owner, 140 students
+                — Alameda Academy Owner, 140 students
               </p>
             </div>
           </div>

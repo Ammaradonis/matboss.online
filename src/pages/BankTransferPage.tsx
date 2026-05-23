@@ -35,8 +35,8 @@ export default function BankTransferPage() {
   return (
     <div className="min-h-screen bg-dojo-black dojo-mat-bg">
       <SEO
-        title="Bank Transfer Payment — MatBoss San Diego"
-        description="Pay for MatBoss enrollment automation via bank transfer. Built for San Diego martial arts schools by Ammar Alkheder."
+        title="Bank Transfer Payment — MatBoss Alameda"
+        description="Pay for MatBoss enrollment automation via bank transfer. Built for Alameda martial arts schools by Ammar Alkheder."
         canonical="/bank-transfer"
         noindex
       />

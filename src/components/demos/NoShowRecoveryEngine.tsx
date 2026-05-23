@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatSDTimestamp, useSanDiegoClock, minutesToHuman } from './sdTime';
+import { formatAlamedaTimestamp, useAlamedaClock, minutesToHuman } from './alamedaTime';
 
 type Channel = 'SMS' | 'EMAIL' | 'SYSTEM';
 type StepStatus = 'queued' | 'sending' | 'delivered' | 'read' | 'triggered' | 'failed';
@@ -25,26 +25,26 @@ const MARTIAL_ARTS = [
   'Kids Program',
 ];
 
-const SD_LOCATIONS = [
-  'North Park',
-  'Pacific Beach',
-  'La Jolla',
-  'Chula Vista',
-  'Mission Valley',
-  'Carlsbad',
-  'Oceanside',
-  'Hillcrest',
+const ALAMEDA_LOCATIONS = [
+  'Park Street',
+  'Webster Street',
+  'Bay Farm',
+  'Crown Beach',
+  'West End',
+  'East End',
+  'Marina Village',
+  'Harbor Bay',
 ];
 
 function tsNow() {
-  return formatSDTimestamp();
+  return formatAlamedaTimestamp();
 }
 
 export default function NoShowRecoveryEngine() {
-  const sd = useSanDiegoClock(30000);
+  const alameda = useAlamedaClock(30000);
   const [studentName, setStudentName] = useState('Marcus Chen');
   const [martialArt, setMartialArt] = useState('Brazilian Jiu-Jitsu');
-  const [location, setLocation] = useState('North Park');
+  const [location, setLocation] = useState('Park Street');
   const [running, setRunning] = useState(false);
   const [complete, setComplete] = useState(false);
   const [clock, setClock] = useState(0); // elapsed ms in sim
@@ -92,7 +92,7 @@ export default function NoShowRecoveryEngine() {
       labelTime: 'T + 24h (compressed)',
       channel: 'SMS',
       title: '24-hour reminder',
-      body: `Tomorrow's the day, ${studentName.split(' ')[0]}. Your ${martialArt} trial is at 6:30 PM. Address: 2847 University Ave, ${location}. Free parking in the lot behind the building. Reply C to confirm.`,
+      body: `Tomorrow's the day, ${studentName.split(' ')[0]}. Your ${martialArt} trial is at 6:30 PM. Address: 1428 Park St, ${location}. Free parking in the lot behind the building. Reply C to confirm.`,
       status: 'queued',
       branch: 'main',
     },
@@ -281,10 +281,10 @@ export default function NoShowRecoveryEngine() {
             </span>
             <span className="text-gray-700">·</span>
             <span>
-              SD <span className="text-dojo-gold">{sd.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {sd.tzLabel}
+              Alameda <span className="text-dojo-gold">{alameda.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {alameda.tzLabel}
             </span>
-            {!sd.frontDeskOpen && (
-              <span className="text-dojo-red">· front desk CLOSED · {minutesToHuman(sd.minutesUntilFrontDeskOpen)} until reopen</span>
+            {!alameda.frontDeskOpen && (
+              <span className="text-dojo-red">· front desk CLOSED · {minutesToHuman(alameda.minutesUntilFrontDeskOpen)} until reopen</span>
             )}
           </div>
         </div>
@@ -326,7 +326,7 @@ export default function NoShowRecoveryEngine() {
           </div>
           <div>
             <label className="block text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">
-              San Diego Location
+              Alameda Location
             </label>
             <select
               value={location}
@@ -334,7 +334,7 @@ export default function NoShowRecoveryEngine() {
               disabled={running}
               className="w-full rounded bg-dojo-carbon border border-white/10 px-3 py-2 text-sm text-white focus:outline-none focus:border-dojo-red disabled:opacity-50"
             >
-              {SD_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+              {ALAMEDA_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
           </div>
         </div>

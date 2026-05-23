@@ -467,7 +467,7 @@ CREATE TABLE IF NOT EXISTS benchmark_snapshots (
     school_id               UUID REFERENCES schools(school_id) ON DELETE CASCADE,
     cohort_key              TEXT NOT NULL,
     cohort_size             INTEGER NOT NULL,
-    region                  TEXT NOT NULL DEFAULT 'San Diego',
+    region                  TEXT NOT NULL DEFAULT 'Alameda',
     discipline              TEXT,
     trial_volume_band       TEXT,
     software_provider       TEXT,

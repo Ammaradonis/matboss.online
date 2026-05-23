@@ -14,7 +14,7 @@ export function HeroChart() {
       ([e]) => {
         if (e.isIntersecting && !started.current) {
           started.current = true;
-          // Simulate students being lost every ~3s across SD dojos
+          // Simulate students being lost every ~3s across Alameda dojos
           const iv = setInterval(() => setLost((p) => p + 1), 2800);
           return () => clearInterval(iv);
         }
@@ -29,7 +29,7 @@ export function HeroChart() {
     <div ref={ref} className="mt-14 max-w-4xl mx-auto">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-          Live Simulation — San Diego Dojos
+          Live Simulation — Alameda Dojos
         </span>
       </div>
       <div className="relative bg-dojo-dark/80 border border-dojo-red/20 rounded-2xl p-8 overflow-hidden">
@@ -49,7 +49,7 @@ export function HeroChart() {
           <div className="text-center">
             <div className="text-xs font-mono text-gray-600 uppercase tracking-widest mb-1">Dojos Leaking Students</div>
             <div className="font-heading text-4xl text-dojo-gold">87%</div>
-            <div className="text-[10px] text-gray-500 mt-1">of San Diego martial arts schools</div>
+            <div className="text-[10px] text-gray-500 mt-1">of Alameda martial arts schools</div>
           </div>
 
           {/* Center: the counter */}
@@ -63,7 +63,7 @@ export function HeroChart() {
             >
               {lost}
             </div>
-            <div className="text-sm text-gray-400 mt-2">across San Diego dojos right now</div>
+            <div className="text-sm text-gray-400 mt-2">across Alameda dojos right now</div>
           </div>
 
           {/* Right stat */}

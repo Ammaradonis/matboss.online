@@ -34,7 +34,7 @@ Enhancement 2: "Smart Pre-fill via School Website Scraper" – During school pro
 
 Enhancement 3: "Live Trial Simulation and Test Drive" – After automation config, a sandbox where owner can simulate a trial booking (via a test lead), triggering the actual workflow in a test mode, showing messages in real-time. Builds confidence.
 
-Enhancement 4: "Peer Benchmarking with Anonymous San Diego Dojo Data" – On the dashboard walkthrough, show (anonymized) metrics from similar local schools (e.g., average no-show recovery rate, show rate) to set context and motivate.
+Enhancement 4: "Peer Benchmarking with Anonymous Alameda Dojo Data" – On the dashboard walkthrough, show (anonymized) metrics from similar local schools (e.g., average no-show recovery rate, show rate) to set context and motivate.
 
 Enhancement 5: "AI-Powered Email/SMS Copy Optimizer" – During automation config, an AI suggests message copy variations based on discipline, tone preference, and even pulls school's brand voice from website. Could be a toggle.
 
@@ -54,12 +54,12 @@ Here are 6 hyper-smart enhancements with the logic behind each, designed to elev
 **Logic:** This removes the single largest profile friction point: “What software do I use and where do I find the connection details?” By using the website as a fingerprint, MatBoss acts like a consultant who did their homework. It demonstrates deep vertical competence (recognizing martial arts school tech) and accelerates time-to-integration. Even if the auto-detection is 80% accurate, the confirmation step feels like smart assistance, not a chore. The underlying data also helps MatBoss geo-validate timezone and location without a single manual entry error.
 
 ### 3. Sandbox Test Drive with a Synthetic Lead *(Automation Stage)*
-**Enhancement:** As soon as the “San Diego Trial Recovery Baseline” preset is activated, the owner is offered a one-click “Test Your System” button. MatBoss creates a synthetic trial booking (with dummy prospect data) and, in real-time, displays a simulated phone screen showing the exact SMS/email messages that would fire, with actual timestamps compressed into seconds. The owner watches the entire workflow unfold: confirmation → reminders → no-show recovery → staff alert.  
+**Enhancement:** As soon as the “Alameda Trial Recovery Baseline” preset is activated, the owner is offered a one-click “Test Your System” button. MatBoss creates a synthetic trial booking (with dummy prospect data) and, in real-time, displays a simulated phone screen showing the exact SMS/email messages that would fire, with actual timestamps compressed into seconds. The owner watches the entire workflow unfold: confirmation → reminders → no-show recovery → staff alert.  
 **Logic:** The biggest trust gap in automation onboarding is the owner wondering, “Will it actually work?” A live sandbox transforms an abstract workflow diagram into a tangible experience. It’s a micro-demo that proves the system is *already operating for their school*, not just configured. This also catches any timing or template issues before real leads are contacted, dramatically reducing support tickets and anxiety. The psychological payoff is immense: the owner leaves this stage feeling the automation is *done*, not just set up.
 
 ### 4. Local Peer Benchmarking Overlay *(Dashboard Walkthrough)*
-**Enhancement:** On the initial dashboard, alongside the school’s own metrics, MatBoss displays a subtle “San Diego Average” comparison tile. It shows anonymized, aggregated stats from other martial arts schools on the platform in the same region: average trial show rate, no-show recovery contact speed, and trial-to-enrollment conversion rate. The walkthrough tooltip says, “Here’s how your follow-up system stacks up against similar dojos once your data flows in.”  
-**Logic:** This injects a healthy competitive nudge and context. Owners often have no idea what “good” numbers are. By showing that a nearby BJJ school is recovering 40% of no-shows, MatBoss sets a performance baseline. It also reinforces the local, martial arts-specific positioning. The feature is data-safe (aggregated, anonymized) and turns the dashboard from a reporting tool into a performance coach. The owner’s internal motivation shifts from “Did my automation fire?” to “Am I beating the San Diego average?”
+**Enhancement:** On the initial dashboard, alongside the school’s own metrics, MatBoss displays a subtle “Alameda Average” comparison tile. It shows anonymized, aggregated stats from other martial arts schools on the platform in the same region: average trial show rate, no-show recovery contact speed, and trial-to-enrollment conversion rate. The walkthrough tooltip says, “Here’s how your follow-up system stacks up against similar dojos once your data flows in.”  
+**Logic:** This injects a healthy competitive nudge and context. Owners often have no idea what “good” numbers are. By showing that a nearby BJJ school is recovering 40% of no-shows, MatBoss sets a performance baseline. It also reinforces the local, martial arts-specific positioning. The feature is data-safe (aggregated, anonymized) and turns the dashboard from a reporting tool into a performance coach. The owner’s internal motivation shifts from “Did my automation fire?” to “Am I beating the Alameda average?”
 
 ### 5. Brand-Aware AI Copy Assistant *(Automation Stage)*
 **Enhancement:** When the owner previews the preset message templates, a small “Refine with AI” button appears. Clicking it analyzes the school name, discipline, and tone preference (direct/warm/parent-focused) and then generates three SMS and email variants that sound like they were written by the school’s own staff. The owner can swipe through variants and select one.  
@@ -304,7 +304,7 @@ Logic:
 You already define that the owner should be able to finish core onboarding in 10–20 minutes and that every question should be justified by its operational purpose. Dynamic branching preserves velocity for small schools (no sense in interrogating them like a multi-location gym) while extracting richer configuration and expectations from high-impact accounts where extra minutes up front materially improve automation fit and downstream metrics like show rate and trial-to-enrollment conversion.
 
 4. Embedded “Copy Lab” in Automation Setup
-When the owner accepts the “San Diego Trial Recovery Baseline” preset, add a tiny “Copy Lab” pane that shows the actual SMS/email messages for each step with 1–2 smart variants tailored to their school profile (kids vs adults, BJJ vs karate, tone preference). They can toggle between “Recommended,” “More Formal,” and “More Casual,” and optionally personalize a single headline line while keeping timing and logic locked.
+When the owner accepts the “Alameda Trial Recovery Baseline” preset, add a tiny “Copy Lab” pane that shows the actual SMS/email messages for each step with 1–2 smart variants tailored to their school profile (kids vs adults, BJJ vs karate, tone preference). They can toggle between “Recommended,” “More Formal,” and “More Casual,” and optionally personalize a single headline line while keeping timing and logic locked.
 
 Logic:
 The blueprint correctly says owners should not be forced to design workflows from scratch and should default to recommended automation, but copy is the one part they intuitively care about and may distrust if it feels generic. A constrained Copy Lab gives them a sense of control and brand fit without exploding complexity in the workflow builder; they stay in “preset mode,” but feel like MatBoss respects their voice, making them more likely to activate the preset rather than promising to “come back later and tune messages” (which often never happens).
@@ -340,8 +340,8 @@ Here are 6 hyper-smart enhancements to the plan:
 
 ## 4. Dynamic "Smart-Timing" Recommendations
 
-* The Enhancement: Instead of a static "3 hours before class" reminder in Stage 6, use the school's Geo-location and San Diego Traffic Data to suggest reminder timing.
-* The Logic: A 30-minute reminder is useless if the student lives 40 minutes away in North County during rush hour. Suggesting a "San Diego Traffic-Aware" sequence builds massive trust in MatBoss as a local expert, not just a generic automation bot (pp. 4, 40).
+* The Enhancement: Instead of a static "3 hours before class" reminder in Stage 6, use the school's Geo-location and Alameda Traffic Data to suggest reminder timing.
+* The Logic: A 30-minute reminder is useless if the student lives 40 minutes away in Bay Farm during rush hour. Suggesting a "Alameda Traffic-Aware" sequence builds massive trust in MatBoss as a local expert, not just a generic automation bot (pp. 4, 40).
 
 ## 5. The "White Glove" Escape Hatch (Automated Friction Detection)
 

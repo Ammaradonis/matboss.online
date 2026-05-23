@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSanDiegoClock } from './sdTime';
+import { useAlamedaClock } from './alamedaTime';
 
 type MartialArt = 'BJJ' | 'Muay Thai' | 'Karate' | 'MMA' | 'Judo' | 'Kids';
 type Branch = 'showed-up' | 'no-show' | 'positive' | 'silent';
@@ -33,7 +33,7 @@ const STEPS: Step[] = [
     title: 'Instant booking confirmation',
     preview: 'Welcome to the mat. Your trial is locked in.',
     fullBody: (name, school, art) =>
-      `Hey ${name} — welcome to ${school}. Your ${art.label} trial is confirmed. Instructor: Sensei Carlos Mendez. Address: 2847 University Ave, San Diego. What to wear: ${art.wear}. What to bring: water bottle, a clean towel. Reply STOP to opt out.`,
+      `Hey ${name} — welcome to ${school}. Your ${art.label} trial is confirmed. Instructor: Sensei Carlos Mendez. Address: 1428 Park St, Alameda. What to wear: ${art.wear}. What to bring: water bottle, a clean towel. Reply STOP to opt out.`,
     branches: {
       'showed-up': { nextId: 2, note: 'Main sequence → continues to 24h reminder' },
       'no-show': { nextId: 2, note: 'Main sequence → continues to 24h reminder' },
@@ -65,7 +65,7 @@ const STEPS: Step[] = [
     title: 'Day-of reminder with map pin',
     preview: 'Parking + address + last-mile nudge.',
     fullBody: (name, school, _art) =>
-      `${name}, we're expecting you in 60 min at ${school}. Google Maps link: maps.google.com/?q=2847+University+Ave+SanDiego. Parking note: FREE lot behind the building, entry on Florida St. Your first class is on the house — just show up. — Coach Carlos`,
+      `${name}, we're expecting you in 60 min at ${school}. Google Maps link: maps.google.com/?q=1428+Park+St+Alameda. Parking note: FREE lot behind the building, entry on Central Ave. Your first class is on the house — just show up. — Coach Carlos`,
     branches: {
       'showed-up': { nextId: 4, note: 'Student checked in → continues to post-class' },
       'no-show': { nextId: 7, note: '⚠️ BRANCH → No-show recovery sequence fires' },
@@ -148,9 +148,9 @@ const BRANCH_META: { id: Branch; label: string; color: string; description: stri
 ];
 
 export default function TrialConversionSequence() {
-  const clock = useSanDiegoClock(30000);
+  const clock = useAlamedaClock(30000);
   const [studentName, setStudentName] = useState('Alex Rivera');
-  const [schoolName, setSchoolName] = useState('Pacific Coast BJJ');
+  const [schoolName, setSchoolName] = useState('Alameda BJJ');
   const [artId, setArtId] = useState<MartialArt>('BJJ');
   const [branch, setBranch] = useState<Branch>('showed-up');
   const [activeId, setActiveId] = useState(1);
@@ -204,7 +204,7 @@ export default function TrialConversionSequence() {
             <span>{visibleSteps.length} steps · branching logic active</span>
             <span className="text-gray-700">·</span>
             <span>
-              SD <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </span>
           </div>
         </div>

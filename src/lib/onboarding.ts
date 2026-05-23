@@ -489,7 +489,7 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
     email: profileSeed.email,
     phone: profileSeed.phone,
     website: '',
-    address: 'San Diego, CA',
+    address: 'Alameda, CA',
     timezone: 'America/Los_Angeles',
     discipline: 'Brazilian Jiu Jitsu',
     currentSoftware: profileSeed.current_software,
@@ -526,7 +526,7 @@ export function createInitialOnboardingData(seed: CheckoutSeed | null): Onboardi
       shadowSyncSummary: 'Ready to analyze recent trial records without contacting historical leads.',
     },
     automation: {
-      presetName: 'San Diego Trial Recovery Baseline',
+      presetName: 'Alameda Trial Recovery Baseline',
       activated: false,
       copyApproved: false,
       ghostTrialStatus: 'not-run',
@@ -733,13 +733,13 @@ export function createWebsiteIntelligence(profile: SchoolProfile, providerHint =
 
   return {
     status: 'suggested',
-    detectedPhone: profile.phone || '(619) 555-0188',
-    detectedAddress: profile.address || 'San Diego, CA',
+    detectedPhone: profile.phone || '(510) 555-0188',
+    detectedAddress: profile.address || 'Alameda, CA',
     detectedDiscipline: profile.discipline || 'Brazilian Jiu Jitsu',
     detectedSoftware: provider || profile.currentSoftware || 'Website form or manual intake',
     detectedTimezone: profile.timezone || 'America/Los_Angeles',
     confidenceScore: provider ? 84 : 68,
-    findingsSummary: `Public signals for ${profile.schoolName || schoolSlug} suggest ${provider || 'a non-direct intake path'} with San Diego timezone and martial arts-specific trial classes.`,
+    findingsSummary: `Public signals for ${profile.schoolName || schoolSlug} suggest ${provider || 'a non-direct intake path'} with Alameda timezone and martial arts-specific trial classes.`,
   };
 }
 
@@ -811,7 +811,7 @@ function getBenchmarkCohortSize(profile: SchoolProfile): number {
 
 function getHighestImpactAutoFix(data: OnboardingData, missingData: string[]): string {
   if (missingData.length > 0) return missingData[0];
-  if (!data.automation.activated) return 'Activate the San Diego Trial Recovery Baseline preset.';
+  if (!data.automation.activated) return 'Activate the Alameda Trial Recovery Baseline preset.';
   if (data.integration.connectionStatus === 'not-started') return 'Run the connection test or activate the recommended fallback path.';
   if (data.automation.ghostTrialStatus !== 'complete') return 'Run the Ghost Trial before live prospects receive automation.';
   return 'Monitor first protected trial and keep the first report scheduled.';
@@ -857,7 +857,7 @@ function getActivationSentryFix(
     return 'Keep monitoring first protected trial and send the first Recovery Report.';
   }
   if (!data.automation.activated) {
-    return 'Activate the San Diego Trial Recovery Baseline preset.';
+    return 'Activate the Alameda Trial Recovery Baseline preset.';
   }
   if (data.integration.connectionStatus === 'not-started') {
     return `Start ${labelIntegrationPath(recommendedIntegrationPath)} so MatBoss has a live trial source.`;

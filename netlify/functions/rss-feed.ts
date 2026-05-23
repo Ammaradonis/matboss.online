@@ -52,7 +52,7 @@ export default async (_req: Request, _context: Context) => {
   <channel>
     <title>MatBoss News</title>
     <link>${SITE_URL}/news</link>
-    <description>San Diego martial arts enrollment intelligence, market analysis, and automation insights from MatBoss.</description>
+    <description>Alameda martial arts enrollment intelligence, market analysis, and automation insights from MatBoss.</description>
     <language>en-us</language>
     <lastBuildDate>${escapeXml(toRfc822(latestPubDate))}</lastBuildDate>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />

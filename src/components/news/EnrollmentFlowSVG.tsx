@@ -74,7 +74,7 @@ export default function EnrollmentFlowSVG({ className = '' }: { className?: stri
       {/* Bottom annotation */}
       <line x1="100" y1="270" x2="700" y2="270" stroke="rgba(220,38,38,0.1)" strokeWidth="0.5" />
       <text x="400" y="290" textAnchor="middle" fill="rgba(255,255,255,0.25)" fontSize="9" fontFamily="monospace">
-        96% LEAKAGE RATE — $115,200/yr LOST REVENUE (AVG SAN DIEGO SCHOOL)
+        96% LEAKAGE RATE — $115,200/yr LOST REVENUE (AVG ALAMEDA SCHOOL)
       </text>
 
       {/* Arrow markers */}

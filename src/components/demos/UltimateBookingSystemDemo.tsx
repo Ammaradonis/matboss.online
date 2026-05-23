@@ -1155,7 +1155,7 @@ function DemoBookingModal({ slot, onClose, onSubmitBooking }: DemoBookingModalPr
                   required
                   value={form.phone}
                   onChange={onTextChange}
-                  placeholder="(619) 000-0000"
+                  placeholder="(510) 000-0000"
                   className={inputClass}
                 />
               </label>

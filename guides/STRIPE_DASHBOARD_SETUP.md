@@ -177,7 +177,7 @@ Both the success and failure Make.com webhooks receive the **same JSON payload s
 
 | Field              | Description                                                       | Example                 |
 |--------------------|-------------------------------------------------------------------|-------------------------|
-| `school_name`      | Name of the martial arts school                                   | `"San Diego MMA"`       |
+| `school_name`      | Name of the martial arts school                                   | `"Alameda MMA"`       |
 | `owner_name`       | Full name of the school owner                                     | `"John Smith"`          |
 | `email`            | Owner's email address                                             | `"john@example.com"`    |
 | `phone`            | Owner's phone number                                              | `"(619) 555-0123"`      |

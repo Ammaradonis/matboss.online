@@ -136,7 +136,7 @@ export function getDefaultConfig(): DemoBookingConfig {
     weeklyRules[wd] = { enabled: seed.enabled, slots: seed.slots.map(slotFromSeed) };
   }
   return {
-    schoolName: 'San Diego Combat Academy',
+    schoolName: 'Alameda Combat Academy',
     timeZone: 'America/Los_Angeles',
     weeklyRules,
   };

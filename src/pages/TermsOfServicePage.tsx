@@ -12,7 +12,7 @@ export default function TermsOfServicePage() {
     <div className="min-h-screen bg-dojo-black text-gray-300">
       <SEO
         title="Terms of Service | MatBoss Official Website — Ammar Alkheder"
-        description="Official Terms of Service for MatBoss Official Website — the #1 enrollment automation platform for San Diego martial arts schools, BJJ academies, karate dojos, and MMA gyms. Founded by Ammar Alkheder. Understand your rights, usage policies, service agreements, and legal obligations when using MatBoss enrollment automation software."
+        description="Official Terms of Service for MatBoss Official Website — the #1 enrollment automation platform for Alameda martial arts schools, BJJ academies, karate dojos, and MMA gyms. Founded by Ammar Alkheder. Understand your rights, usage policies, service agreements, and legal obligations when using MatBoss enrollment automation software."
         canonical="/terms"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -23,7 +23,7 @@ export default function TermsOfServicePage() {
           '@type': 'WebPage',
           '@id': 'https://matboss.online/terms',
           name: 'Terms of Service | MatBoss Official Website',
-          description: 'Official Terms of Service for MatBoss, the enrollment automation platform for San Diego martial arts schools by Ammar Alkheder.',
+          description: 'Official Terms of Service for MatBoss, the enrollment automation platform for Alameda martial arts schools by Ammar Alkheder.',
           url: 'https://matboss.online/terms',
           inLanguage: 'en-US',
           isPartOf: { '@id': 'https://matboss.online/#website' },
@@ -38,7 +38,7 @@ export default function TermsOfServicePage() {
           dateModified: '2026-04-01',
           publisher: { '@id': 'https://matboss.online/#organization' },
           author: { '@id': 'https://matboss.online/#founder' },
-          keywords: 'MatBoss terms of service, MatBoss Official Website legal, Ammar Alkheder MatBoss terms, San Diego martial arts enrollment platform terms, martial arts software terms of use',
+          keywords: 'MatBoss terms of service, MatBoss Official Website legal, Ammar Alkheder MatBoss terms, Alameda martial arts enrollment platform terms, martial arts software terms of use',
         }}
       />
       <div className="max-w-4xl mx-auto px-4 py-16 md:py-24">
@@ -51,7 +51,7 @@ export default function TermsOfServicePage() {
         <div className="mb-12 border-b border-white/10 pb-8">
           <h1 className="font-heading text-4xl md:text-5xl text-white tracking-wider mb-2">TERMS OF SERVICE</h1>
           <p className="text-lg text-dojo-red font-heading tracking-wide">MATBOSS</p>
-          <p className="text-sm text-gray-500 mt-1">Enrollment Automation for San Diego Martial Arts Schools</p>
+          <p className="text-sm text-gray-500 mt-1">Enrollment Automation for Alameda Martial Arts Schools</p>
           <div className="mt-4 text-sm text-gray-500 space-y-1">
             <p>Ammar Alkheder</p>
             <p>Effective Date: April 1, 2026</p>
@@ -102,7 +102,7 @@ export default function TermsOfServicePage() {
               These Terms of Service (these "Terms") constitute a legally binding agreement between you ("Customer," "you," or "your") and Ammar Alkheder, doing business as MatBoss ("Company," "we," "us," or "our"), governing your access to and use of the MatBoss platform, including all related software, automation workflows, APIs, documentation, and support services (collectively, the "Service").
             </p>
             <p>
-              The Service is designed exclusively for martial arts schools, academies, and dojos operating within the San Diego, California metropolitan area. By subscribing to, accessing, or using the Service, you acknowledge that you have read, understood, and agree to be bound by these Terms. If you are entering into these Terms on behalf of a business entity, you represent and warrant that you have the authority to bind that entity to these Terms.
+              The Service is designed exclusively for martial arts schools, academies, and dojos operating within the Alameda, California metropolitan area. By subscribing to, accessing, or using the Service, you acknowledge that you have read, understood, and agree to be bound by these Terms. If you are entering into these Terms on behalf of a business entity, you represent and warrant that you have the authority to bind that entity to these Terms.
             </p>
           </div>
 
@@ -152,7 +152,7 @@ export default function TermsOfServicePage() {
           <div>
             <h2>4. ELIGIBILITY AND ACCOUNT REGISTRATION</h2>
             <p className="mb-3">
-              The Service is available exclusively to martial arts schools, academies, gyms, and dojos that: (a) maintain a physical training facility within the San Diego, California metropolitan area; (b) offer trial classes or introductory sessions to prospective students; and (c) are operated by individuals or entities that are at least 18 years of age or the age of majority in their jurisdiction.
+              The Service is available exclusively to martial arts schools, academies, gyms, and dojos that: (a) maintain a physical training facility within the Alameda, California metropolitan area; (b) offer trial classes or introductory sessions to prospective students; and (c) are operated by individuals or entities that are at least 18 years of age or the age of majority in their jurisdiction.
             </p>
             <p className="mb-3">
               To register for the Service, you must provide accurate, current, and complete information as prompted by the registration form, including your school name, physical address, primary contact information, and details regarding your current booking and enrollment processes. You agree to maintain and promptly update this information to keep it accurate.
@@ -208,7 +208,7 @@ export default function TermsOfServicePage() {
           <div>
             <h2>8. PERMITTED USE AND RESTRICTIONS</h2>
             <p className="mb-3">
-              Subject to these Terms, the Company grants Customer a limited, non-exclusive, non-transferable, revocable right to access and use the Service solely for Customer's internal business operations related to enrollment management at Customer's martial arts school(s) within the San Diego metropolitan area.
+              Subject to these Terms, the Company grants Customer a limited, non-exclusive, non-transferable, revocable right to access and use the Service solely for Customer's internal business operations related to enrollment management at Customer's martial arts school(s) within the Alameda County area.
             </p>
             <p>
               Customer shall not, and shall not permit any third party to: (a) sublicense, sell, resell, lease, or otherwise make the Service available to any third party; (b) modify, adapt, translate, reverse engineer, decompile, or disassemble any portion of the Service; (c) use the Service to build a competing product or service; (d) use the Service to transmit unsolicited or unauthorized advertising, spam, or any form of duplicative or unsolicited messages in violation of applicable laws; (e) use the Service to store or transmit material that infringes upon the intellectual property rights of any third party; (f) attempt to gain unauthorized access to the Service, its servers, or any related systems or networks; (g) use the Service for any unlawful purpose or in violation of any applicable federal, state, or local law, rule, or regulation; or (h) use any automated means, including bots, scrapers, or spiders, to access the Service for any purpose without the Company's express written permission.
@@ -387,7 +387,7 @@ export default function TermsOfServicePage() {
               Any dispute, controversy, or claim arising out of or relating to these Terms, including the breach, termination, or validity thereof, shall first be subject to good-faith negotiation between the parties for a period of thirty (30) days following written notice of the dispute.
             </p>
             <p className="mb-3">
-              If the dispute is not resolved through negotiation, it shall be resolved by binding arbitration administered by the American Arbitration Association ("AAA") under its Commercial Arbitration Rules then in effect. The arbitration shall be conducted by a single arbitrator in San Diego, California. The arbitrator's decision shall be final and binding, and judgment on the award rendered may be entered in any court of competent jurisdiction.
+              If the dispute is not resolved through negotiation, it shall be resolved by binding arbitration administered by the American Arbitration Association ("AAA") under its Commercial Arbitration Rules then in effect. The arbitration shall be conducted by a single arbitrator in Alameda, California. The arbitrator's decision shall be final and binding, and judgment on the award rendered may be entered in any court of competent jurisdiction.
             </p>
             <p className="mb-3">
               Each party shall bear its own costs of arbitration, and the parties shall share equally the fees and expenses of the arbitrator and the AAA. Notwithstanding the foregoing, either party may seek injunctive or other equitable relief in any court of competent jurisdiction to prevent the actual or threatened infringement, misappropriation, or violation of intellectual property rights or Confidential Information.
@@ -438,7 +438,7 @@ export default function TermsOfServicePage() {
             <div className="p-4 rounded-lg bg-dojo-carbon/50 border border-white/5 text-gray-400 space-y-1">
               <p className="text-white font-semibold">Ammar Alkheder</p>
               <p>d/b/a MatBoss</p>
-              <p>San Diego, California</p>
+              <p>Alameda, California</p>
               <p>Email: <a href="mailto:legal@matboss.online" className="text-dojo-red hover:underline">legal@matboss.online</a></p>
               <p>Web: <a href="https://www.matboss.online" className="text-dojo-red hover:underline">www.matboss.online</a></p>
             </div>

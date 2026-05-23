@@ -1,11 +1,11 @@
 const headlines = [
-  'BREAKING: 23% of San Diego martial arts schools closed since 2019',
+  'BREAKING: 23% of Alameda martial arts schools closed since 2019',
   'ANALYSIS: Cost per enrollment reaches $500 for manual-process schools',
   'DATA: 4-hour follow-up window determines 67% of trial conversions',
   'REPORT: Automated schools growing 15% while industry shrinks 22%',
   'INSIGHT: $2.3B spent on martial arts marketing — 96% wasted on leakage',
   'ALERT: No-show recovery gap widening between automated and manual schools',
-  'UPDATE: Average student lifetime value in San Diego now $2,400',
+  'UPDATE: Average student lifetime value in Alameda now $2,400',
   'TREND: Top-quartile schools share one trait — automated enrollment systems',
 ];
 

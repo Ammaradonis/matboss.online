@@ -54,7 +54,7 @@ export default function SectionDetonation() {
       days: 'Day 15–30',
       title: 'Pipeline at Full Capacity',
       description:
-        "Every trial booking is tracked. Every no-show is pursued. Every warm lead gets followed up. Your San Diego academy is running a system that most competitors don't even know exists.",
+        "Every trial booking is tracked. Every no-show is pursued. Every warm lead gets followed up. Your Alameda academy is running a system that most competitors don't even know exists.",
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path

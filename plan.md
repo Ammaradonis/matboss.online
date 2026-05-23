@@ -2,7 +2,7 @@
 
 This document defines the ideal onboarding process for MatBoss, based on the staged architecture in `matboss_onboarding_architecture.html` and the current product positioning in this repository.
 
-MatBoss is not positioned as a generic SaaS dashboard. It is the Enrollment Automation Engine for San Diego martial arts schools. Its job is to sit on top of the software a dojo already uses, seal the trial-to-enrollment leaks, automate the follow-up discipline most schools fail to maintain manually, and help the owner see measurable recovered revenue as quickly as possible.
+MatBoss is not positioned as a generic SaaS dashboard. It is the Enrollment Automation Engine for Alameda martial arts schools. Its job is to sit on top of the software a dojo already uses, seal the trial-to-enrollment leaks, automate the follow-up discipline most schools fail to maintain manually, and help the owner see measurable recovered revenue as quickly as possible.
 
 The perfect onboarding process therefore cannot feel like a normal account setup wizard. It must feel like an enrollment system audit, implementation, activation, and first performance review compressed into a clear guided path.
 
@@ -107,7 +107,7 @@ This point belongs on:
 The owner should not be forced to build workflows from scratch. The workflow builder should offer a recommended preset named:
 
 ```text
-San Diego Trial Recovery Baseline
+Alameda Trial Recovery Baseline
 ```
 
 This preset should include:
@@ -217,7 +217,7 @@ The hyper-smart version also adds an intelligence layer across the columns:
 | Shadow simulation | Historical "what MatBoss would have done" report | Shadow Sync Service | `shadow_simulations`, `simulation_events` |
 | Sandbox test drive | Synthetic lead and compressed real-time workflow preview | Simulation Runner | `workflow_simulations` |
 | Data confidence | Missing data warnings and fixes | Data Quality Service | `data_quality_snapshots` |
-| Benchmarking | San Diego peer comparison tile | Benchmark Aggregator | `benchmark_snapshots` |
+| Benchmarking | Alameda peer comparison tile | Benchmark Aggregator | `benchmark_snapshots` |
 | First-win engine | First protected trial, first message, first recovery report | First Win Service | `first_win_events` |
 
 ## 4. Ideal Timeline
@@ -361,7 +361,7 @@ The review should compare:
 - Enrollment Discipline Score movement.
 - Data Confidence Score movement.
 - Progress against the owner's own 30-day goal.
-- Local benchmark context against anonymized San Diego martial arts schools.
+- Local benchmark context against anonymized Alameda martial arts schools.
 
 ### 4.7 Day 30: Success review
 
@@ -461,7 +461,7 @@ $6,642 estimated recovered opportunity
 The result should be framed through loss aversion:
 
 ```text
-Pacific Coast Jiu Jitsu may be leaving $6,642 in recoverable enrollment opportunity on the mat this month.
+Alameda Jiu Jitsu may be leaving $6,642 in recoverable enrollment opportunity on the mat this month.
 ```
 
 The CTA below the result should become specific:
@@ -550,7 +550,7 @@ Do not ask for all school setup details yet. Save deeper profile questions for S
 If the owner entered a school name in the leakage calculator, MatBoss should run a public Places lookup and show a confirmable match:
 
 ```text
-We found Pacific Coast Jiu Jitsu in San Diego.
+We found Alameda Jiu Jitsu in Alameda.
 Use this address and phone for setup?
 ```
 
@@ -819,12 +819,12 @@ otp_generated
 
 ### 5.10 Perfect example
 
-An owner named Daniel runs a BJJ academy in San Diego. He clicks "Start Enrollment System Setup." The signup page says MatBoss will connect to his existing software and activate trial recovery automation. He enters:
+An owner named Daniel runs a BJJ academy in Alameda. He clicks "Start Enrollment System Setup." The signup page says MatBoss will connect to his existing software and activate trial recovery automation. He enters:
 
 ```text
 Owner name: Daniel Reyes
-School name: Pacific Coast Jiu Jitsu
-Email: daniel@pacificcoastbjj.com
+School name: Alameda Jiu Jitsu
+Email: daniel@alamedabjj.com
 Password: [strong password]
 ```
 
@@ -852,7 +852,7 @@ Recommended UI:
 ```text
 Check your email
 
-We sent a 6-digit code to daniel@pacificcoastbjj.com.
+We sent a 6-digit code to daniel@alamedabjj.com.
 Enter it below to continue setting up your enrollment automation.
 
 [ _ _ _ _ _ _ ]
@@ -1359,8 +1359,8 @@ The UI should show every inferred value as a confirmation, not an invisible over
 ```text
 We found these details on your website. Confirm what is correct.
 
-Phone: 619-555-0100
-Address: 1234 Garnet Ave, San Diego, CA
+Phone: 510-555-0100
+Address: 1234 Park St, Alameda, CA
 Detected booking tool: Zen Planner
 Primary discipline: Brazilian Jiu Jitsu
 ```
@@ -1402,9 +1402,9 @@ Other
 Example:
 
 ```text
-School name: Pacific Coast Jiu Jitsu
+School name: Alameda Jiu Jitsu
 Primary discipline: Brazilian Jiu Jitsu
-Website: https://pacificcoastbjj.example
+Website: https://alamedabjj.example
 ```
 
 ### 8.3.1 Goal-linked narrative
@@ -1452,13 +1452,13 @@ Main phone
 Timezone
 ```
 
-Default timezone for San Diego:
+Default timezone for Alameda:
 
 ```text
 America/Los_Angeles
 ```
 
-Even if the user is currently outside California, the brand positioning and target geography are San Diego first. The product should not assume the browser timezone is the school timezone.
+Even if the user is currently outside California, the brand positioning and target geography are Alameda first. The product should not assume the browser timezone is the school timezone.
 
 Recommended helper text:
 
@@ -1733,7 +1733,7 @@ After the owner confirms discipline, trial volume, current software, and economi
 Example:
 
 ```text
-Pacific Coast Jiu Jitsu books about 28 trial classes per month. With an estimated 30 percent no-show rate, 8 to 9 trial students may miss class before the enrollment conversation starts. Because one student is worth roughly $3,321 over 18 months, even two recovered trial opportunities can materially cover MatBoss. Your largest current leak is delayed no-show follow-up, so the first automation target is contact within 15 minutes of a missed trial.
+Alameda Jiu Jitsu books about 28 trial classes per month. With an estimated 30 percent no-show rate, 8 to 9 trial students may miss class before the enrollment conversation starts. Because one student is worth roughly $3,321 over 18 months, even two recovered trial opportunities can materially cover MatBoss. Your largest current leak is delayed no-show follow-up, so the first automation target is contact within 15 minutes of a missed trial.
 ```
 
 The owner can approve, edit, or regenerate it. The approved summary should appear later in:
@@ -1782,7 +1782,7 @@ Example:
 ```text
 Name: Daniel Reyes
 Role: Owner
-Phone: 619-555-0100
+Phone: 510-555-0100
 Alerts: No-show, rebooked, weekly report
 ```
 
@@ -2060,9 +2060,9 @@ school_revenue_estimate_generated
 Daniel completes the profile:
 
 ```text
-School: Pacific Coast Jiu Jitsu
+School: Alameda Jiu Jitsu
 Discipline: Brazilian Jiu Jitsu
-Location: San Diego, CA
+Location: Alameda, CA
 Current software: Zen Planner
 Monthly trials: 21 to 40
 Trial type: 7-day trial
@@ -2321,7 +2321,7 @@ Extraction confidence example:
 
 ```text
 Student name: Maya Thompson, 96 percent confidence
-Parent phone: 619-555-0100, 92 percent confidence
+Parent phone: 510-555-0100, 92 percent confidence
 Preferred class: Kids BJJ, 81 percent confidence
 Trial date: Tuesday 5:30 PM, 76 percent confidence, needs confirmation
 ```
@@ -2723,7 +2723,7 @@ The owner sees "Connection healthy" and continues to automation.
 Before continuing, Daniel also sees a Shadow Sync:
 
 ```text
-In the last 14 days, Pacific Coast Jiu Jitsu had 4 missed trials. MatBoss would have contacted all 4 within 15 minutes and escalated 2 to owner follow-up. Estimated missed opportunity: $6,642.
+In the last 14 days, Alameda Jiu Jitsu had 4 missed trials. MatBoss would have contacted all 4 within 15 minutes and escalated 2 to owner follow-up. Estimated missed opportunity: $6,642.
 ```
 
 This makes the automation stage feel like the obvious next step rather than another configuration screen.
@@ -2743,7 +2743,7 @@ The smart version should also make the invisible visible. Before the first real 
 Preset name:
 
 ```text
-San Diego Trial Recovery Baseline
+Alameda Trial Recovery Baseline
 ```
 
 Preset description:
@@ -2822,7 +2822,7 @@ Immediately after booking
 SMS example:
 
 ```text
-Hi Maya, you are booked for your trial class at Pacific Coast Jiu Jitsu on Tuesday at 5:30 PM. Reply YES to confirm or HELP if you need a different time.
+Hi Maya, you are booked for your trial class at Alameda Jiu Jitsu on Tuesday at 5:30 PM. Reply YES to confirm or HELP if you need a different time.
 ```
 
 Email example:
@@ -2832,11 +2832,11 @@ Subject: Your trial class is booked
 
 Hi Maya,
 
-Your trial class at Pacific Coast Jiu Jitsu is booked for Tuesday at 5:30 PM.
+Your trial class at Alameda Jiu Jitsu is booked for Tuesday at 5:30 PM.
 
 Please arrive 10 minutes early. Wear comfortable athletic clothes and bring water.
 
-If you need to reschedule, reply to this email or call the school at 619-555-0100.
+If you need to reschedule, reply to this email or call the school at 510-555-0100.
 ```
 
 Owner alert example:
@@ -2861,12 +2861,12 @@ Recommended reminder timing:
 30 minutes before trial
 ```
 
-The exact timing should be smart by default. For San Diego schools, MatBoss should consider school location, class time, day of week, and common local travel friction when recommending reminder timing.
+The exact timing should be smart by default. For Alameda schools, MatBoss should consider school location, class time, day of week, and common local travel friction when recommending reminder timing.
 
 Traffic-aware timing examples:
 
 ```text
-North County prospect, weekday 5:30 PM trial in central San Diego:
+Bay Farm prospect, weekday 5:30 PM trial in central Alameda:
 Add a 90-minute travel-aware reminder because rush-hour travel may exceed 40 minutes.
 ```
 
@@ -2880,7 +2880,7 @@ If precise student location is unavailable, MatBoss should use conservative scho
 24-hour SMS:
 
 ```text
-Reminder: Maya's trial class at Pacific Coast Jiu Jitsu is tomorrow at 5:30 PM. Reply YES to confirm or RESCHEDULE if another time works better.
+Reminder: Maya's trial class at Alameda Jiu Jitsu is tomorrow at 5:30 PM. Reply YES to confirm or RESCHEDULE if another time works better.
 ```
 
 3-hour SMS:
@@ -2892,7 +2892,7 @@ Maya's trial class is today at 5:30 PM. Please arrive 10 minutes early. Reply RE
 30-minute SMS:
 
 ```text
-Pacific Coast Jiu Jitsu trial starts in 30 minutes. We will see you soon.
+Alameda Jiu Jitsu trial starts in 30 minutes. We will see you soon.
 ```
 
 ### 10.5 Workflow 3: No-show recovery sequence
@@ -2927,7 +2927,7 @@ Hi Maya, we missed you at trial class today. No problem if something came up. Wa
 4-hour SMS:
 
 ```text
-Quick follow-up from Pacific Coast Jiu Jitsu. We can move Maya's trial to Wednesday or Thursday this week. Reply WED, THU, or HELP.
+Quick follow-up from Alameda Jiu Jitsu. We can move Maya's trial to Wednesday or Thursday this week. Reply WED, THU, or HELP.
 ```
 
 Next-morning SMS:
@@ -2961,7 +2961,7 @@ Timing:
 1-hour SMS:
 
 ```text
-Thanks for coming to Pacific Coast Jiu Jitsu today. If Maya enjoyed class, the next step is choosing a membership option. Want us to send the beginner schedule and enrollment details?
+Thanks for coming to Alameda Jiu Jitsu today. If Maya enjoyed class, the next step is choosing a membership option. Want us to send the beginner schedule and enrollment details?
 ```
 
 24-hour SMS:
@@ -2987,7 +2987,7 @@ Trial lead is older than 7 days, not enrolled, and not marked lost
 SMS:
 
 ```text
-Hi Maya, checking back from Pacific Coast Jiu Jitsu. If you are still considering martial arts, we can help you restart with a beginner-friendly class this week.
+Hi Maya, checking back from Alameda Jiu Jitsu. If you are still considering martial arts, we can help you restart with a beginner-friendly class this week.
 ```
 
 Email:
@@ -3097,7 +3097,7 @@ Example variants:
 
 ```text
 Recommended:
-Hi Maya, we missed you at Pacific Coast Jiu Jitsu today. No problem if something came up. Want us to hold a spot for another class this week?
+Hi Maya, we missed you at Alameda Jiu Jitsu today. No problem if something came up. Want us to hold a spot for another class this week?
 ```
 
 ```text
@@ -3744,7 +3744,7 @@ The score can include restrained gamification through operational milestones, no
 Leak Sealed: No-show recovery active
 Data Upgrade: Phone coverage above 85 percent
 Speed Win: No-show contact under 20 minutes
-Local Edge: Contact speed ahead of San Diego benchmark
+Local Edge: Contact speed ahead of Alameda benchmark
 ```
 
 These badges should be earned from real system state and should always link to the behavior that produced them.
@@ -3878,12 +3878,12 @@ Guaranteed revenue
 
 ### 12.6.1 Local peer benchmarking overlay
 
-The dashboard should include an anonymized San Diego benchmark tile when enough aggregated data exists.
+The dashboard should include an anonymized Alameda benchmark tile when enough aggregated data exists.
 
 Benchmark examples:
 
 ```text
-San Diego martial arts benchmark
+Alameda martial arts benchmark
 
 Average trial show rate: 68%
 Fast no-show contact benchmark: within 20 minutes
@@ -3895,7 +3895,7 @@ The school view should compare without shaming:
 
 ```text
 Your no-show contact speed: 15 minutes
-San Diego benchmark: 20 minutes
+Alameda benchmark: 20 minutes
 Status: Ahead of local average
 ```
 
@@ -4006,7 +4006,7 @@ Use tooltips in a specific order:
 6. "This confirms your integration is healthy."
 7. "This is your Data Confidence Score. It shows whether MatBoss has enough clean data to automate reliably."
 8. "This is your Recovery Pulse. It estimates near-term recovered opportunity based on active trials."
-9. "This benchmark compares your follow-up discipline against anonymized San Diego martial arts schools."
+9. "This benchmark compares your follow-up discipline against anonymized Alameda martial arts schools."
 10. "This live feed shows the system working without you."
 
 The walkthrough should take under two minutes.
@@ -4241,7 +4241,7 @@ Send my first Recovery Report to my phone now
 If live data exists, the report should contain real setup proof:
 
 ```text
-Pacific Coast Jiu Jitsu is live.
+Alameda Jiu Jitsu is live.
 9 upcoming trials monitored.
 21 reminders scheduled.
 No-show recovery armed.
@@ -4262,7 +4262,7 @@ This verifies SMS/email owner alert delivery and creates a concrete "I saw it on
 The success page can offer a low-pressure social proof or referral action:
 
 ```text
-Know another San Diego martial arts owner who loses trial students to manual follow-up?
+Know another Alameda martial arts owner who loses trial students to manual follow-up?
 Send them the leakage calculator.
 ```
 
@@ -4281,7 +4281,7 @@ Body:
 ```text
 Your MatBoss onboarding is complete.
 
-Active for Pacific Coast Jiu Jitsu:
+Active for Alameda Jiu Jitsu:
 
 - Trial booking confirmation
 - Trial reminder sequence
@@ -4399,7 +4399,7 @@ momentum_sequence_scheduled
 Daniel sees:
 
 ```text
-Pacific Coast Jiu Jitsu is active.
+Alameda Jiu Jitsu is active.
 
 9 upcoming trial classes are being monitored.
 21 reminder messages are scheduled.
@@ -4713,7 +4713,7 @@ If the owner stops at automation:
 ```text
 Subject: One click turns on the recommended trial recovery sequence
 
-Your profile and trial source are ready. Activate the San Diego Trial Recovery Baseline to start protecting trial bookings.
+Your profile and trial source are ready. Activate the Alameda Trial Recovery Baseline to start protecting trial bookings.
 ```
 
 If the owner stops after activation but before dashboard:
@@ -4803,7 +4803,7 @@ Your Enrollment Discipline Score moved from 34 to 61. The next highest-ROI fix i
 Day 14 example:
 
 ```text
-Your no-show contact speed is ahead of the San Diego benchmark. The next optimization is post-trial enrollment follow-up within 1 hour of attendance.
+Your no-show contact speed is ahead of the Alameda benchmark. The next optimization is post-trial enrollment follow-up within 1 hour of attendance.
 ```
 
 Day 30 example:
@@ -5053,7 +5053,7 @@ Instead:
 MatBoss found a trial request but needs confirmation before automation can send.
 
 Student: Maya Thompson
-Phone: 619-555-0100
+Phone: 510-555-0100
 Trial time: Tuesday 5:30 PM, needs confirmation
 ```
 
@@ -5232,13 +5232,13 @@ Daniel Reyes
 School:
 
 ```text
-Pacific Coast Jiu Jitsu
+Alameda Jiu Jitsu
 ```
 
 Location:
 
 ```text
-San Diego, CA
+Alameda, CA
 ```
 
 Current software:
@@ -5299,9 +5299,9 @@ He pays. Stripe confirms. MatBoss records the subscription.
 Daniel enters:
 
 ```text
-Pacific Coast Jiu Jitsu
+Alameda Jiu Jitsu
 Brazilian Jiu Jitsu
-San Diego, CA
+Alameda, CA
 28 monthly trials
 $179 average membership
 7-day trial
@@ -5340,7 +5340,7 @@ Estimated missed opportunity: $6,642
 
 ### 19.7 Automation
 
-Daniel accepts the "San Diego Trial Recovery Baseline" preset. MatBoss schedules reminders for upcoming trials.
+Daniel accepts the "Alameda Trial Recovery Baseline" preset. MatBoss schedules reminders for upcoming trials.
 
 Daniel opens Copy Lab, chooses the parent-focused BJJ variant for kids' trial reminders, and runs a Ghost Trial. The simulated timeline shows confirmation, reminders, no-show recovery, and owner alert in compressed time.
 
@@ -5371,7 +5371,7 @@ First report in 7 days
 
 ### 19.10 Success
 
-Daniel receives an onboarding complete email. The MatBoss team sees that Pacific Coast Jiu Jitsu is active and healthy.
+Daniel receives an onboarding complete email. The MatBoss team sees that Alameda Jiu Jitsu is active and healthy.
 
 He sends the first Recovery Report to his phone and receives confirmation that the next real trial is protected.
 
@@ -5384,7 +5384,7 @@ Send my first Recovery Report to my phone now
 He receives:
 
 ```text
-MatBoss is live for Pacific Coast Jiu Jitsu. 9 upcoming trials monitored, 21 reminders scheduled, no-show recovery armed. First protected trial: Sarah Kim, Thu 6:00 PM.
+MatBoss is live for Alameda Jiu Jitsu. 9 upcoming trials monitored, 21 reminders scheduled, no-show recovery armed. First protected trial: Sarah Kim, Thu 6:00 PM.
 ```
 
 ## 20. Example Fallback Journey
@@ -5400,7 +5400,7 @@ Samantha Lee
 School:
 
 ```text
-North Park Karate
+West End Karate
 ```
 
 Current process:

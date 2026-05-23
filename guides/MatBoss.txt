@@ -8,7 +8,7 @@ Martial arts schools only
 
 California only
 
-Starting with San Diego only
+Starting with Alameda only
 
 
 Positioning Core
@@ -24,7 +24,7 @@ We sit on top and increase conversion.
 
 One-Line Identity
 
-“Enrollment Automation for San Diego Martial Arts Schools.”
+“Enrollment Automation for Alameda Martial Arts Schools.”
 
 Revenue Frame
 
@@ -64,13 +64,13 @@ No guru energy
 
 ---
 
-SAN DIEGO–FIRST BRANDING STRATEGY
+ALAMEDA–FIRST BRANDING STRATEGY
 
 Geographic Positioning
 
 All content should:
 
-Mention San Diego
+Mention Alameda
 
 Mention local dojo culture
 
@@ -79,11 +79,11 @@ Speak as if embedded in the ecosystem
 
 Examples:
 
-“San Diego BJJ schools…”
+“Alameda BJJ schools…”
 
-“If you run a dojo in San Diego…”
+“If you run a dojo in Alameda…”
 
-“Most San Diego martial arts academies lose…”
+“Most Alameda martial arts academies lose…”
 
 
 This builds artificial local authority and mirrors the hyperlocal saturation approach used early by DoorDash.
@@ -119,7 +119,7 @@ Weak reminder systems
 
 Hook examples:
 
-“San Diego dojo owners are losing 3–5 students per month without realizing it.”
+“Alameda dojo owners are losing 3–5 students per month without realizing it.”
 
 “Your trial booking form isn’t the problem. Your follow-up is.”
 
@@ -179,11 +179,11 @@ Not “AI bot.” Call it: “Enrollment Engine.”
 
 Content themes:
 
-“What I’m seeing across San Diego dojos…”
+“What I’m seeing across Alameda dojos…”
 
 “Pattern I’ve noticed in BJJ academies here…”
 
-“Why San Diego schools plateau at 120 students…”
+“Why Alameda schools plateau at 120 students…”
 
 
 Even if based on interview insights.
@@ -206,7 +206,7 @@ PROFILE STRUCTURE
 
 Bio:
 
-Enrollment Automation for San Diego Martial Arts Schools
+Enrollment Automation for Alameda Martial Arts Schools
 
 Increase paid signups without more ads
 
@@ -234,7 +234,7 @@ Hook (3 seconds) Pain Amplification Micro-Insight Authority Frame Direct CTA
 
 Example structure:
 
-Hook: “San Diego dojo owners — quick question.”
+Hook: “Alameda dojo owners — quick question.”
 
 Pain: “How many trial students don’t show up each week?”
 
@@ -287,7 +287,7 @@ Avoid fake testimonials. Use pattern recognition language.
 
 Do NOT act like vendor. Act like:
 
-“Enrollment systems analyst for San Diego martial arts schools.”
+“Enrollment systems analyst for Alameda martial arts schools.”
 
 Analysts are trusted. Vendors are avoided.
 
@@ -379,7 +379,7 @@ Rotate across:
 
 LONG-TERM EXPANSION PLAN (Invisible But Strategic)
 
-Phase 1: Own San Diego narrative.
+Phase 1: Own Alameda narrative.
 
 Phase 2: Add Orange County.
 
@@ -443,7 +443,7 @@ Think: Performance coach, not marketer.
 
 FINAL STRUCTURE SUMMARY (FOR AI INPUT)
 
-Account Identity: Enrollment Automation for San Diego Martial Arts Schools.
+Account Identity: Enrollment Automation for Alameda Martial Arts Schools.
 
 Mission: Increase paid enrollments through automated trial conversion systems.
 
@@ -453,7 +453,7 @@ CTA: Comment SYSTEM or DM ENROLL.
 
 Tone: Disciplined, structured, analytical, local authority.
 
-Geography: San Diego only (for now).
+Geography: Alameda only (for now).
 
 Expansion: City-by-city saturation model." is the mantra of our software.
 

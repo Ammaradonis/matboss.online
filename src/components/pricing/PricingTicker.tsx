@@ -1,11 +1,11 @@
 const messages = [
-  'ALERT: Founding rate locked for first 10 San Diego schools only',
-  '3 San Diego academies deployed their Enrollment Engine this week',
+  'ALERT: Founding rate locked for first 10 Alameda schools only',
+  '3 East Bay academies deployed their Enrollment Engine this week',
   'WARNING: Setup fee waiver expires when founding slots fill',
-  'Chula Vista MMA gym recovered 11 students in first 30 days',
-  'INTEL: Average San Diego dojo recoups MatBoss cost in 6 days',
+  'Oakland MMA gym recovered 11 students in first 30 days',
+  'INTEL: Average Alameda dojo recoups MatBoss cost in 6 days',
   'BREAKING: 4 founding slots remaining at $197/mo rate',
-  'La Jolla Jiu-Jitsu academy locked in — deployment begins Monday',
+  'Bay Farm Jiu-Jitsu academy locked in — deployment begins Monday',
   'DATA: 94% of deployed schools see ROI within first billing cycle',
 ];
 

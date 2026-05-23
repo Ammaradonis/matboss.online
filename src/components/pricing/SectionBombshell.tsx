@@ -28,7 +28,7 @@ export default function SectionBombshell() {
     'No-show recovery sequences',
     'Post-trial enrollment follow-up',
     'Works with your existing booking software',
-    'San Diego-specific optimization',
+    'Alameda-specific optimization',
     'Ongoing system tuning & support',
   ];
 
@@ -48,7 +48,7 @@ export default function SectionBombshell() {
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            The Price That Made a SaaS Founder in La Jolla
+            The Price That Made a SaaS Founder in the East Bay
             <span className="text-dojo-red"> Spit Out His Coffee.</span>
           </h2>
         </div>

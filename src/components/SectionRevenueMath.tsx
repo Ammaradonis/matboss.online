@@ -22,13 +22,13 @@ export default function SectionRevenueMath() {
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            The Revenue Your San Diego Dojo Is
+            The Revenue Your Alameda Dojo Is
             <span className="text-dojo-red"> Already Earning</span> — But Not Collecting.
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
             This isn't about getting more leads. It's about converting the leads you already
-            have. Every San Diego martial arts school sitting on 15+ trials per month is leaving
+            have. Every Alameda martial arts school sitting on 15+ trials per month is leaving
             thousands on the table.
           </p>
         </div>
@@ -38,7 +38,7 @@ export default function SectionRevenueMath() {
           <div className="bg-dojo-dark/60 border border-white/5 rounded-2xl overflow-hidden">
             <div className="px-5 py-3 border-b border-white/5 bg-dojo-carbon/50">
               <h3 className="text-xs font-mono text-gray-500 uppercase tracking-widest">
-                San Diego Dojo Revenue Recovery Breakdown
+                Alameda Dojo Revenue Recovery Breakdown
               </h3>
             </div>
 
@@ -73,7 +73,7 @@ export default function SectionRevenueMath() {
               </p>
               <p className="text-sm text-gray-400">
                 3 extra students per month = <span className="text-dojo-gold font-bold">$5,400–$9,000</span> in
-                annual revenue your San Diego school is currently losing.
+                annual revenue your Alameda school is currently losing.
               </p>
             </div>
           </div>

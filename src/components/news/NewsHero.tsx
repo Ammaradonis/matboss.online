@@ -27,7 +27,7 @@ export default function NewsHero() {
             <p className="text-gray-400 text-sm sm:text-base max-w-lg leading-relaxed mb-8 font-body">
               Enrollment data. System intelligence. Revenue analysis.
               <br />
-              The operational feed for San Diego martial arts schools
+              The operational feed for Alameda martial arts schools
               that refuse to lose students to broken processes.
             </p>
 

@@ -1,5 +1,5 @@
 # MatBoss Official Website — https://matboss.online
-# Enrollment Automation for San Diego Martial Arts Schools
+# Enrollment Automation for Alameda Martial Arts Schools
 # Founded by Ammar Alkheder
 
 User-agent: *

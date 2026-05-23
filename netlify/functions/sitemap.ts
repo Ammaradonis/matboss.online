@@ -23,7 +23,7 @@ function buildKeywords(title: string, category: string): string {
   return [
     'MatBoss',
     'Ammar Alkheder',
-    'San Diego martial arts',
+    'Alameda martial arts',
     'enrollment automation',
     category,
     title,

@@ -1,6 +1,6 @@
 import type { TimeSlot } from '../types';
 
-export const SD_TIMEZONE = 'America/Los_Angeles';
+export const ALAMEDA_TIMEZONE = 'America/Los_Angeles';
 export const MIN_BOOKING_LEAD_HOURS = 12;
 export const MIN_BOOKING_LEAD_MS = MIN_BOOKING_LEAD_HOURS * 60 * 60 * 1000;
 export const SLOT_POLICY_ERROR =
@@ -8,7 +8,7 @@ export const SLOT_POLICY_ERROR =
 
 type SlotLike = Pick<TimeSlot, 'slot_date' | 'start_time' | 'is_booked'>;
 
-interface SanDiegoDateTimeParts {
+interface AlamedaDateTimeParts {
   year: string;
   month: string;
   day: string;
@@ -17,8 +17,8 @@ interface SanDiegoDateTimeParts {
   second: string;
 }
 
-const sanDiegoDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: SD_TIMEZONE,
+const alamedaDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ALAMEDA_TIMEZONE,
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -28,10 +28,10 @@ const sanDiegoDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
-function getSanDiegoDateTimeParts(date = new Date()): SanDiegoDateTimeParts {
-  const parts: Partial<SanDiegoDateTimeParts> = {};
+function getAlamedaDateTimeParts(date = new Date()): AlamedaDateTimeParts {
+  const parts: Partial<AlamedaDateTimeParts> = {};
 
-  for (const part of sanDiegoDateTimeFormatter.formatToParts(date)) {
+  for (const part of alamedaDateTimeFormatter.formatToParts(date)) {
     if (
       part.type === 'year' ||
       part.type === 'month' ||
@@ -59,18 +59,18 @@ function normalizeTime(time: string): string {
   return [hour, minute, second].map((segment) => segment.padStart(2, '0').slice(-2)).join(':');
 }
 
-export function formatSanDiegoLocalDateTime(date = new Date()): string {
-  const parts = getSanDiegoDateTimeParts(date);
+export function formatAlamedaLocalDateTime(date = new Date()): string {
+  const parts = getAlamedaDateTimeParts(date);
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
-export function getSanDiegoDateObject(date = new Date()): Date {
-  const parts = getSanDiegoDateTimeParts(date);
+export function getAlamedaDateObject(date = new Date()): Date {
+  const parts = getAlamedaDateTimeParts(date);
   return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
 }
 
 export function getBookingCutoffLocalDateTime(now = new Date()): string {
-  return formatSanDiegoLocalDateTime(new Date(now.getTime() + MIN_BOOKING_LEAD_MS));
+  return formatAlamedaLocalDateTime(new Date(now.getTime() + MIN_BOOKING_LEAD_MS));
 }
 
 export function getSlotStartLocalDateTime(slot: Pick<TimeSlot, 'slot_date' | 'start_time'>): string {

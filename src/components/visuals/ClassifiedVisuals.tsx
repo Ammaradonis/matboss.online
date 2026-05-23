@@ -14,11 +14,11 @@ export function ClassifiedChart() {
   }, []);
 
   const redactions = [
-    { label: 'What CRM agencies charge SD dojos', originalHidden: '$800 – $3,000/mo', severity: 95 },
+    { label: 'What CRM agencies charge Alameda dojos', originalHidden: '$800 – $3,000/mo', severity: 95 },
     { label: 'True no-show rate across academies', originalHidden: '37% average', severity: 88 },
     { label: 'Annual revenue lost to bad follow-up', originalHidden: '$47,000+', severity: 92 },
     { label: 'What it actually costs to automate', originalHidden: '$197/mo — MatBoss', severity: 100 },
-    { label: 'How many SD dojos have zero automation', originalHidden: '87% of all schools', severity: 78 },
+    { label: 'How many Alameda dojos have zero automation', originalHidden: '87% of all schools', severity: 78 },
   ];
 
   return (
@@ -168,7 +168,7 @@ export function ClassifiedDiagram() {
 
         <div className="mt-4 text-center">
           <span className="text-[10px] font-mono text-gray-600">
-            CLASSIFICATION: ALL INTEL NOW DECLASSIFIED FOR SAN DIEGO ACADEMY OWNERS
+            CLASSIFICATION: ALL INTEL NOW DECLASSIFIED FOR ALAMEDA ACADEMY OWNERS
           </span>
         </div>
       </div>
@@ -192,7 +192,7 @@ export function ClassifiedInteractive() {
   }, []);
 
   const terminalSequence = [
-    '> Authenticating San Diego academy owner...',
+    '> Authenticating Alameda academy owner...',
     '> Clearance level: FOUNDING MEMBER',
     '> Accessing enrollment intelligence database...',
     '> ALERT: 87% of local dojos have zero automation',

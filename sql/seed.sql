@@ -1,7 +1,7 @@
 -- MatBoss Online — Seed Script
 -- Generates 91 days of available time slots starting from today.
 -- Schedule: Weekdays 7-9 AM & 5-8 PM, Saturday 8-11 AM, Sunday 9-11 AM
--- All times in Pacific Time (San Diego).
+-- All times in Pacific Time (Alameda).
 -- Run AFTER migration.sql
 
 -- Clear existing future slots (safe to re-run)

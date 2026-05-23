@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSanDiegoClock, minutesToHuman } from './sdTime';
+import { useAlamedaClock, minutesToHuman } from './alamedaTime';
 
 interface School {
   id: string;
@@ -16,24 +16,24 @@ interface School {
 
 // Anonymized field data (simulated)
 const SCHOOLS: School[] = [
-  { id: 'A', anonymizedName: 'School A — BJJ Academy',    neighborhood: 'La Jolla',      lat: 20, lng: 18, responseHours: 0.3,  followUpsCount: 4, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 92 },
-  { id: 'B', anonymizedName: 'School B — MMA Gym',        neighborhood: 'Pacific Beach', lat: 28, lng: 14, responseHours: 2.1,  followUpsCount: 2, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 74 },
-  { id: 'C', anonymizedName: 'School C — Muay Thai',      neighborhood: 'North Park',    lat: 48, lng: 46, responseHours: 4.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 42 },
-  { id: 'D', anonymizedName: 'School D — Karate Dojo',    neighborhood: 'Mission Valley',lat: 42, lng: 38, responseHours: 8.2,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 18 },
-  { id: 'E', anonymizedName: 'School E — Kids Program',   neighborhood: 'Chula Vista',   lat: 72, lng: 72, responseHours: 24,   followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 8  },
-  { id: 'F', anonymizedName: 'School F — MMA Fight Team', neighborhood: 'Hillcrest',     lat: 40, lng: 36, responseHours: 1.2,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 86 },
-  { id: 'G', anonymizedName: 'School G — Judo Club',      neighborhood: 'Clairemont',    lat: 32, lng: 26, responseHours: 11.5, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 14 },
-  { id: 'H', anonymizedName: 'School H — Jiu-Jitsu',      neighborhood: 'Ocean Beach',   lat: 35, lng: 10, responseHours: 6.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 32 },
-  { id: 'I', anonymizedName: 'School I — Kickboxing',     neighborhood: 'Carlsbad',      lat: 8,  lng: 18, responseHours: 0.8,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 81 },
-  { id: 'J', anonymizedName: 'School J — Kids Karate',    neighborhood: 'Oceanside',     lat: 4,  lng: 25, responseHours: 13.2, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 12 },
-  { id: 'K', anonymizedName: 'School K — Combat Sports',  neighborhood: 'Point Loma',    lat: 50, lng: 12, responseHours: 5.5,  followUpsCount: 1, reminderSent: true,  enrollmentAskTiming: '3-day',     overallScore: 48 },
-  { id: 'L', anonymizedName: 'School L — Grappling',      neighborhood: 'East Village',  lat: 55, lng: 42, responseHours: 9.4,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 22 },
+  { id: 'A', anonymizedName: 'School A — BJJ Academy',    neighborhood: 'Bay Farm',        lat: 20, lng: 18, responseHours: 0.3,  followUpsCount: 4, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 92 },
+  { id: 'B', anonymizedName: 'School B — MMA Gym',        neighborhood: 'Crown Beach',     lat: 28, lng: 14, responseHours: 2.1,  followUpsCount: 2, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 74 },
+  { id: 'C', anonymizedName: 'School C — Muay Thai',      neighborhood: 'Park Street',     lat: 48, lng: 46, responseHours: 4.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 42 },
+  { id: 'D', anonymizedName: 'School D — Karate Dojo',    neighborhood: 'Webster Street',  lat: 42, lng: 38, responseHours: 8.2,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 18 },
+  { id: 'E', anonymizedName: 'School E — Kids Program',   neighborhood: 'Oakland',         lat: 72, lng: 72, responseHours: 24,   followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 8  },
+  { id: 'F', anonymizedName: 'School F — MMA Fight Team', neighborhood: 'Fruitvale',       lat: 40, lng: 36, responseHours: 1.2,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 86 },
+  { id: 'G', anonymizedName: 'School G — Judo Club',      neighborhood: 'Albany',          lat: 32, lng: 26, responseHours: 11.5, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 14 },
+  { id: 'H', anonymizedName: 'School H — Jiu-Jitsu',      neighborhood: 'Crab Cove',       lat: 35, lng: 10, responseHours: 6.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 32 },
+  { id: 'I', anonymizedName: 'School I — Kickboxing',     neighborhood: 'Berkeley',        lat: 8,  lng: 18, responseHours: 0.8,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 81 },
+  { id: 'J', anonymizedName: 'School J — Kids Karate',    neighborhood: 'San Leandro',     lat: 4,  lng: 25, responseHours: 13.2, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 12 },
+  { id: 'K', anonymizedName: 'School K — Combat Sports',  neighborhood: 'Harbor Bay',      lat: 50, lng: 12, responseHours: 5.5,  followUpsCount: 1, reminderSent: true,  enrollmentAskTiming: '3-day',     overallScore: 48 },
+  { id: 'L', anonymizedName: 'School L — Grappling',      neighborhood: 'Downtown Alameda',lat: 55, lng: 42, responseHours: 9.4,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 22 },
 ];
 
 type SortKey = 'rank' | 'response' | 'followups' | 'score';
 
 export default function CompetitiveGapAudit() {
-  const clock = useSanDiegoClock(30000);
+  const clock = useAlamedaClock(30000);
   const [selected, setSelected] = useState<School | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('rank');
   const [revealed, setRevealed] = useState(true);
@@ -71,10 +71,10 @@ export default function CompetitiveGapAudit() {
         THE COMPETITIVE GAP AUDIT
       </h2>
       <p className="mt-3 text-dojo-gold font-mono text-xs uppercase tracking-[0.25em]">
-        We mystery-shopped 12 San Diego dojos. The data is brutal.
+        We mystery-shopped 12 Alameda County dojos. The data is brutal.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        This isn't theory. We sent trial inquiries to <strong className="text-white">12 San Diego martial arts schools</strong> — real schools, real names, anonymized here — and logged every touchpoint. This is the map of who's winning and who's asleep. Your competitors are one tap away from finding out where they rank.
+        This isn't theory. We sent trial inquiries to <strong className="text-white">12 Alameda County martial arts schools</strong> — real schools, real names, anonymized here — and logged every touchpoint. This is the map of who's winning and who's asleep. Your competitors are one tap away from finding out where they rank.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
@@ -90,7 +90,7 @@ export default function CompetitiveGapAudit() {
             <span>Data collected Q1 2026</span>
             <span className="text-gray-700">·</span>
             <span>
-              SD <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </span>
             {!clock.frontDeskOpen && (
               <span className="text-dojo-red">· 11 of 12 competitors CLOSED · reopen {minutesToHuman(clock.minutesUntilFrontDeskOpen)}</span>
@@ -108,13 +108,13 @@ export default function CompetitiveGapAudit() {
 
         {/* Main: Map + Leaderboard */}
         <div className="grid lg:grid-cols-5 gap-0">
-          {/* San Diego Map */}
+          {/* Alameda County Map */}
           <div className="lg:col-span-2 p-6 border-r border-white/5">
             <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-4">
-              San Diego Coverage Map
+              Alameda County Coverage Map
             </div>
             <div className="relative aspect-[4/5] rounded-xl bg-black/40 border border-white/5 overflow-hidden">
-              {/* Ocean + land stylized SD shape */}
+              {/* Bay + land stylized East Bay shape */}
               <svg viewBox="0 0 100 125" className="absolute inset-0 w-full h-full">
                 <defs>
                   <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
@@ -127,7 +127,7 @@ export default function CompetitiveGapAudit() {
                   </linearGradient>
                 </defs>
                 <rect width="100" height="125" fill="url(#oceanGrad)" />
-                {/* Stylized San Diego county outline */}
+                {/* Stylized Alameda County outline */}
                 <path
                   d="M 8 20 Q 15 18, 20 22 L 25 15 Q 32 12, 38 18 L 45 12 Q 55 10, 62 18 L 70 22 Q 78 25, 82 35 L 85 50 Q 88 65, 82 78 L 78 92 Q 72 105, 62 112 L 48 118 Q 35 120, 25 115 L 18 108 Q 12 95, 15 80 L 10 60 Q 6 40, 8 20 Z"
                   fill="url(#landGrad)"
@@ -179,9 +179,9 @@ export default function CompetitiveGapAudit() {
 
               {/* Legend */}
               <div className="absolute bottom-2 left-2 right-2 flex justify-between text-[7px] font-mono uppercase tracking-widest">
-                <span className="text-gray-600">◉ Pacific</span>
-                <span className="text-dojo-red/70">SD County</span>
-                <span className="text-gray-600">US/MX →</span>
+                <span className="text-gray-600">◉ SF Bay</span>
+                <span className="text-dojo-red/70">Alameda Co.</span>
+                <span className="text-gray-600">East Bay →</span>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-[9px] font-mono">
@@ -229,7 +229,7 @@ export default function CompetitiveGapAudit() {
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
               <div>
                 <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-1">
-                  ◉ {selected.neighborhood}, San Diego
+                  ◉ {selected.neighborhood}, Alameda County
                 </div>
                 <div className="font-heading text-2xl text-white">{selected.anonymizedName}</div>
               </div>

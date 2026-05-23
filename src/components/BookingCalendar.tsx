@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { TimeSlot, CalendarDay } from '../types';
 import { fetchAvailability, formatTimeForDisplay, detectTimezone } from '../lib/api';
-import { filterBookableSlots, getSanDiegoDateObject } from '../lib/bookingRules';
+import { filterBookableSlots, getAlamedaDateObject } from '../lib/bookingRules';
 import BookingModal from './BookingModal';
 import BookingSuccess from './BookingSuccess';
 import type { BookingConfirmation } from '../types';
@@ -21,7 +21,7 @@ const MONTH_NAMES = [
 ];
 
 export default function BookingCalendar() {
-  const [currentDate, setCurrentDate] = useState(() => getSanDiegoDateObject());
+  const [currentDate, setCurrentDate] = useState(() => getAlamedaDateObject());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [slots, setSlots] = useState<TimeSlot[]>([]);
@@ -90,7 +90,7 @@ export default function BookingCalendar() {
       });
     }
 
-    const today = getSanDiegoDateObject(now);
+    const today = getAlamedaDateObject(now);
     today.setHours(0, 0, 0, 0);
 
     // Current month days
@@ -147,11 +147,11 @@ export default function BookingCalendar() {
   }
 
   function navigateMonth(delta: number) {
-    const maxDate = getSanDiegoDateObject(now);
+    const maxDate = getAlamedaDateObject(now);
     maxDate.setDate(maxDate.getDate() + 91);
 
     const newDate = new Date(year, month + delta, 1);
-    const today = getSanDiegoDateObject(now);
+    const today = getAlamedaDateObject(now);
     today.setDate(1);
     today.setHours(0, 0, 0, 0);
 
@@ -288,7 +288,7 @@ export default function BookingCalendar() {
             <path strokeLinecap="round" strokeWidth="1.5" d="M12 6v6l4 2" />
           </svg>
           <span>
-            San Diego, CA — Pacific Time ({now.toLocaleTimeString('en-US', {
+            Alameda, CA — Pacific Time ({now.toLocaleTimeString('en-US', {
               timeZone: timezone,
               hour: '2-digit',
               minute: '2-digit',

@@ -717,8 +717,8 @@ export default function OnboardingPage() {
       ...current,
       profile: {
         ...current.profile,
-        address: current.profile.address || 'San Diego, CA',
-        phone: current.profile.phone || '(619) 555-0188',
+        address: current.profile.address || 'Alameda, CA',
+        phone: current.profile.phone || '(510) 555-0188',
         website: current.profile.website || `https://${current.profile.schoolName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'yourdojo'}.com`,
         timezone: 'America/Los_Angeles',
       },
@@ -921,7 +921,7 @@ export default function OnboardingPage() {
               <TextField label="Owner email" type="email" value={data.profile.email} onChange={(value) => updateProfile('email', value)} required />
               <TextField label="Owner phone" type="tel" value={data.profile.phone} onChange={(value) => updateProfile('phone', value)} required />
               <TextField label="Website" value={data.profile.website} onChange={(value) => updateProfile('website', value)} placeholder="https://yourdojo.com" />
-              <TextField label="Address" value={data.profile.address} onChange={(value) => updateProfile('address', value)} placeholder="San Diego, CA" />
+              <TextField label="Address" value={data.profile.address} onChange={(value) => updateProfile('address', value)} placeholder="Alameda, CA" />
               <TextField label="Current software" value={data.profile.currentSoftware} onChange={(value) => updateProfile('currentSoftware', value)} placeholder="Zen Planner, Mindbody, Kicksite, spreadsheet..." />
               <TextField label="Current students" type="number" value={data.profile.currentStudents} onChange={(value) => updateProfile('currentStudents', value)} />
               <TextField label="Monthly trial classes" type="number" value={data.profile.monthlyTrialVolume} onChange={(value) => updateProfile('monthlyTrialVolume', value)} />
@@ -1222,7 +1222,7 @@ export default function OnboardingPage() {
             eyebrow="Activation"
             stageLabel="Step 6 of 9: Automation"
             minutes="About 3 minutes"
-            title="Activate The San Diego Trial Recovery Baseline."
+            title="Activate The Alameda Trial Recovery Baseline."
             message="The owner should not build workflows from scratch. This preset turns no-show reminders, recovery attempts, enrollment follow-up, and owner alerts live with editable copy."
           >
             <div className="rounded-2xl border border-dojo-red/25 bg-dojo-red/10 p-5">
@@ -1512,7 +1512,7 @@ export default function OnboardingPage() {
                 <p className="text-xs font-mono uppercase tracking-widest text-gray-500">Local Benchmark</p>
                 {intelligence.benchmarkDisplayAllowed ? (
                   <div>
-                    <p className="mt-3 font-heading text-3xl tracking-wide text-white">San Diego peer view active</p>
+                    <p className="mt-3 font-heading text-3xl tracking-wide text-white">Alameda peer view active</p>
                     <p className="mt-2 text-sm leading-relaxed text-gray-400">
                       Compared against an anonymized cohort of {intelligence.benchmarkCohortSize} martial arts schools in the same trial volume band.
                     </p>
@@ -1693,7 +1693,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-dojo-black dojo-mat-bg">
       <SEO
         title="Onboarding - Enrollment System Setup"
-        description="Post-payment MatBoss onboarding for San Diego martial arts schools."
+        description="Post-payment MatBoss onboarding for Alameda martial arts schools."
         canonical="/onboarding"
         noindex
       />

@@ -16,8 +16,8 @@ export default function NewsPage() {
   return (
     <div className="min-h-screen bg-dojo-black text-white">
       <SEO
-        title="News — San Diego Martial Arts Enrollment Intelligence by MatBoss"
-        description="MatBoss News by Ammar Alkheder — market intelligence, enrollment data, and automation insights for San Diego martial arts schools, BJJ academies, and dojos. The enrollment crisis data the industry doesn't want you to see."
+        title="News — Alameda Martial Arts Enrollment Intelligence by MatBoss"
+        description="MatBoss News by Ammar Alkheder — market intelligence, enrollment data, and automation insights for Alameda martial arts schools, BJJ academies, and dojos. The enrollment crisis data the industry doesn't want you to see."
         canonical="/news"
         breadcrumbs={[
           { name: 'Home', url: '/' },

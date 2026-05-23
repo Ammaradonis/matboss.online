@@ -94,7 +94,7 @@ export function NoShowChart() {
           </div>
 
           <div className="text-sm text-gray-400 mt-4 mb-6 text-center">
-            San Diego Average No-Show Rate — <strong className="text-dojo-red">HEMORRHAGE ZONE</strong>
+            Alameda Average No-Show Rate — <strong className="text-dojo-red">HEMORRHAGE ZONE</strong>
           </div>
 
           {/* Zone legend */}
@@ -213,7 +213,7 @@ export function NoShowDiagram() {
         <div className="mt-6 p-3 rounded-xl bg-dojo-red/10 border border-dojo-red/20 text-center">
           <p className="text-xs text-gray-300">
             Without automated reminders, lead interest <strong className="text-dojo-red">decays to zero in 72 hours</strong>.
-            Most San Diego dojos respond in 4-6 hours — already too late.
+            Most Alameda dojos respond in 4-6 hours — already too late.
           </p>
         </div>
       </div>

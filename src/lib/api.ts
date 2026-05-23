@@ -1,9 +1,9 @@
 import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
 import {
   filterBookableSlots,
-  getSanDiegoDateObject,
+  getAlamedaDateObject,
   isSlotBookable,
-  SD_TIMEZONE,
+  ALAMEDA_TIMEZONE,
   SLOT_POLICY_ERROR,
 } from './bookingRules';
 
@@ -21,7 +21,7 @@ function generateFallbackSlots(year: number, month: number): TimeSlot[] {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
     // Skip past dates
-    const today = getSanDiegoDateObject();
+    const today = getAlamedaDateObject();
     today.setHours(0, 0, 0, 0);
     if (date < today) continue;
 
@@ -177,7 +177,7 @@ export async function bookSlot(
 
 const WEBHOOK_URL = 'https://hook.eu1.make.com/yibfibqog07hbmut2jizf71k9u1jsqxy';
 
-function toSanDiegoTimestamp(dateStr: string, timeStr: string): string {
+function toAlamedaTimestamp(dateStr: string, timeStr: string): string {
   return `${dateStr}T${timeStr}:00`;
 }
 
@@ -194,7 +194,7 @@ function formatHumanDateTime(dateStr: string, timeStr: string): string {
 function toMakeTimestamp(dateStr: string, timeStr: string): string {
   const date = new Date(dateStr + 'T12:00:00Z');
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: SD_TIMEZONE,
+    timeZone: ALAMEDA_TIMEZONE,
     timeZoneName: 'longOffset',
   }).formatToParts(date);
   const offset = parts.find(p => p.type === 'timeZoneName')?.value.replace('GMT', '') || '-07:00';
@@ -220,9 +220,9 @@ function sendToWebhook(
       website: formData.website || '',
       monthly_trial_volume: formData.monthly_trial_volume || 0,
       biggest_challenge: formData.biggest_challenge || '',
-      slot_date: toSanDiegoTimestamp(slot.slot_date, '00:00'),
-      start_time: toSanDiegoTimestamp(slot.slot_date, slot.start_time),
-      end_time: toSanDiegoTimestamp(slot.slot_date, slot.end_time),
+      slot_date: toAlamedaTimestamp(slot.slot_date, '00:00'),
+      start_time: toAlamedaTimestamp(slot.slot_date, slot.start_time),
+      end_time: toAlamedaTimestamp(slot.slot_date, slot.end_time),
       timezone: 'Pacific',
       'date-time': formatHumanDateTime(slot.slot_date, slot.start_time),
       Make_timestamp: toMakeTimestamp(slot.slot_date, slot.start_time),
@@ -231,7 +231,7 @@ function sendToWebhook(
 }
 
 export function detectTimezone(): string {
-  return SD_TIMEZONE;
+  return ALAMEDA_TIMEZONE;
 }
 
 export function formatTimeForDisplay(time24: string, timezone: string): string {

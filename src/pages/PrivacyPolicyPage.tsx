@@ -12,7 +12,7 @@ export default function PrivacyPolicyPage() {
     <div className="min-h-screen bg-dojo-black text-gray-300">
       <SEO
         title="Privacy Policy | MatBoss Official Website — CCPA & GDPR Compliant"
-        description="MatBoss Official Website Privacy Policy by Ammar Alkheder. Fully CCPA/CPRA and GDPR compliant data practices for the San Diego martial arts enrollment automation platform. Learn how MatBoss collects, uses, stores, and protects personal data for martial arts school owners, BJJ academies, karate dojos, and MMA gym operators across San Diego, CA."
+        description="MatBoss Official Website Privacy Policy by Ammar Alkheder. Fully CCPA/CPRA and GDPR compliant data practices for the Alameda martial arts enrollment automation platform. Learn how MatBoss collects, uses, stores, and protects personal data for martial arts school owners, BJJ academies, karate dojos, and MMA gym operators across Alameda, CA."
         canonical="/privacy"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
           '@type': 'WebPage',
           '@id': 'https://matboss.online/privacy',
           name: 'Privacy Policy | MatBoss Official Website',
-          description: 'CCPA/CPRA and GDPR compliant Privacy Policy for MatBoss, the enrollment automation platform for San Diego martial arts schools by Ammar Alkheder.',
+          description: 'CCPA/CPRA and GDPR compliant Privacy Policy for MatBoss, the enrollment automation platform for Alameda martial arts schools by Ammar Alkheder.',
           url: 'https://matboss.online/privacy',
           inLanguage: 'en-US',
           isPartOf: { '@id': 'https://matboss.online/#website' },
@@ -38,7 +38,7 @@ export default function PrivacyPolicyPage() {
           dateModified: '2026-04-01',
           publisher: { '@id': 'https://matboss.online/#organization' },
           author: { '@id': 'https://matboss.online/#founder' },
-          keywords: 'MatBoss privacy policy, MatBoss Official Website data privacy, Ammar Alkheder privacy, CCPA CPRA GDPR martial arts software, San Diego martial arts school data protection, enrollment platform privacy',
+          keywords: 'MatBoss privacy policy, MatBoss Official Website data privacy, Ammar Alkheder privacy, CCPA CPRA GDPR martial arts software, Alameda martial arts school data protection, enrollment platform privacy',
           speakable: {
             '@type': 'SpeakableSpecification',
             cssSelector: ['h1', 'h2'],
@@ -56,7 +56,7 @@ export default function PrivacyPolicyPage() {
           <h1 className="font-heading text-4xl md:text-5xl text-white tracking-wider mb-2">PRIVACY POLICY</h1>
           <p className="text-lg text-dojo-red font-heading tracking-wide">MATBOSS</p>
           <p className="text-sm text-gray-500 mt-1">by Ammar Alkheder</p>
-          <p className="text-sm text-gray-500">Enrollment Automation for San Diego Martial Arts Schools</p>
+          <p className="text-sm text-gray-500">Enrollment Automation for Alameda Martial Arts Schools</p>
           <div className="mt-4 text-sm text-gray-500 space-y-1">
             <p>Last Updated: April 1, 2026</p>
             <p>Effective Date: April 1, 2026</p>
@@ -73,7 +73,7 @@ export default function PrivacyPolicyPage() {
               By accessing or using our Services, you acknowledge that you have read, understood, and agree to be bound by this Privacy Policy. If you do not agree with the practices described herein, you must discontinue use of the Services immediately.
             </p>
             <p>
-              We are committed to protecting the privacy of the martial arts school community in San Diego and beyond. This Policy is designed to be transparent, precise, and structured — values we share with the martial arts professionals we serve.
+              We are committed to protecting the privacy of the martial arts school community in Alameda and beyond. This Policy is designed to be transparent, precise, and structured — values we share with the martial arts professionals we serve.
             </p>
           </div>
 
@@ -120,7 +120,7 @@ export default function PrivacyPolicyPage() {
               <li>Detecting, preventing, and responding to fraud, security incidents, and technical issues.</li>
               <li>Complying with legal obligations, including responding to lawful requests from governmental authorities.</li>
               <li>Communicating with Business Clients regarding service updates, policy changes, and operational notices.</li>
-              <li>Conducting research and analysis on enrollment trends across martial arts schools in San Diego and, in the future, other California markets.</li>
+              <li>Conducting research and analysis on enrollment trends across martial arts schools in Alameda and, in the future, other California markets.</li>
             </ul>
           </div>
 
@@ -149,7 +149,7 @@ export default function PrivacyPolicyPage() {
             <p className="mb-3">We may disclose information when required by law, regulation, legal process, or governmental request; when necessary to protect the rights, safety, or property of our Company, Business Clients, or others; in connection with the investigation or prevention of fraud or other illegal activities; or as part of a merger, acquisition, reorganization, or sale of assets, in which case the successor entity will be bound by this Policy.</p>
 
             <h3 className="text-white font-semibold mt-4 mb-2">5.4 Aggregated and De-Identified Data</h3>
-            <p>We may share aggregated or de-identified data that cannot reasonably be used to identify any individual. This may include industry benchmarks, enrollment trend analyses, and conversion rate studies for the San Diego martial arts school market.</p>
+            <p>We may share aggregated or de-identified data that cannot reasonably be used to identify any individual. This may include industry benchmarks, enrollment trend analyses, and conversion rate studies for the Alameda martial arts school market.</p>
           </div>
 
           {/* Section 6 */}
@@ -351,7 +351,7 @@ export default function PrivacyPolicyPage() {
             <p className="mb-3">This Privacy Policy is governed by and construed in accordance with the laws of the State of California, without regard to its conflict of laws principles. Any dispute arising out of or relating to this Policy or our data practices shall be resolved as follows:</p>
             <ul className="space-y-2 list-disc list-inside pl-2">
               <li>The parties shall first attempt to resolve any dispute through good-faith negotiation for a period of thirty (30) days.</li>
-              <li>If negotiation is unsuccessful, the dispute shall be submitted to binding arbitration administered by JAMS in San Diego County, California, under its Streamlined Arbitration Rules and Procedures.</li>
+              <li>If negotiation is unsuccessful, the dispute shall be submitted to binding arbitration administered by JAMS in Alameda County, California, under its Streamlined Arbitration Rules and Procedures.</li>
               <li>The arbitrator's decision shall be final and binding, and judgment may be entered in any court of competent jurisdiction.</li>
               <li>Each party shall bear its own costs and attorneys' fees, unless the arbitrator determines otherwise.</li>
               <li>Notwithstanding the foregoing, either party may seek injunctive or other equitable relief in a court of competent jurisdiction to prevent irreparable harm.</li>

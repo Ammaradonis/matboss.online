@@ -51,12 +51,12 @@ export default function SectionAutopsy() {
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            The Autopsy of a San Diego Academy
+            The Autopsy of a Alameda Academy
             <span className="text-dojo-red"> That Never Automated.</span>
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            We dissected the enrollment pipeline of a 130-student San Diego academy.
+            We dissected the enrollment pipeline of a 130-student Alameda academy.
             The owner thought business was fine. The numbers told a different story entirely.
           </p>
         </div>
@@ -93,7 +93,7 @@ export default function SectionAutopsy() {
             </div>
             <div className="stat-number">${totalCount},000</div>
             <div className="text-sm text-gray-400 mt-2">
-              in unrealized annual revenue — from a single San Diego school
+              in unrealized annual revenue — from a single Alameda school
             </div>
             <div className="mt-4 text-xs text-gray-500 font-mono border-t border-white/5 pt-3">
               Status: <span className="text-dojo-red font-bold">Entirely preventable.</span>

@@ -52,8 +52,8 @@ export default function PricingPage() {
   return (
     <div className="min-h-screen bg-dojo-black dojo-mat-bg">
       <SEO
-        title="Pricing — Enrollment Automation for San Diego Martial Arts Schools"
-        description="MatBoss pricing for San Diego martial arts schools. One extra student per month pays for the entire system. Three extra students equals $5,000-$9,000 in annual revenue increase. Founded by Ammar Alkheder."
+        title="Pricing — Enrollment Automation for Alameda Martial Arts Schools"
+        description="MatBoss pricing for Alameda martial arts schools. One extra student per month pays for the entire system. Three extra students equals $5,000-$9,000 in annual revenue increase. Founded by Ammar Alkheder."
         canonical="/pricing"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -61,7 +61,7 @@ export default function PricingPage() {
         ]}
         faq={[
           {
-            question: 'How much does MatBoss cost for San Diego martial arts schools?',
+            question: 'How much does MatBoss cost for Alameda martial arts schools?',
             answer: 'MatBoss pricing is designed so that one extra enrolled student per month covers the entire cost of the system. Visit the pricing page for current plans and enrollment automation packages.',
           },
           {

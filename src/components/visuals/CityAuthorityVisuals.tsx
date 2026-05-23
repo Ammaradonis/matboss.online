@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-/* ─── CHART: San Diego Competitive Analysis ─── */
+/* ─── CHART: Alameda Competitive Analysis ─── */
 export function CityChart() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -27,7 +27,7 @@ export function CityChart() {
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-          Chart — San Diego School Performance: Automated vs Manual
+          Chart — Alameda School Performance: Automated vs Manual
         </span>
       </div>
       <div className="bg-dojo-dark/80 border border-dojo-red/20 rounded-2xl p-6 md:p-8">
@@ -99,7 +99,7 @@ export function CityChart() {
   );
 }
 
-/* ─── DIAGRAM: San Diego Market Penetration Heatmap ─── */
+/* ─── DIAGRAM: Alameda Market Penetration Heatmap ─── */
 export function CityDiagram() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -113,18 +113,18 @@ export function CityDiagram() {
   }, []);
 
   const neighborhoods = [
-    { name: 'Pacific Beach', schools: 8, automated: 1, potential: '$72K' },
-    { name: 'Mission Valley', schools: 6, automated: 0, potential: '$54K' },
-    { name: 'Chula Vista', schools: 12, automated: 2, potential: '$108K' },
-    { name: 'La Jolla', schools: 5, automated: 1, potential: '$45K' },
-    { name: 'North Park', schools: 7, automated: 0, potential: '$63K' },
-    { name: 'Kearny Mesa', schools: 9, automated: 0, potential: '$81K' },
-    { name: 'El Cajon', schools: 11, automated: 1, potential: '$99K' },
-    { name: 'Oceanside', schools: 10, automated: 0, potential: '$90K' },
-    { name: 'Encinitas', schools: 6, automated: 0, potential: '$54K' },
-    { name: 'Downtown SD', schools: 4, automated: 1, potential: '$36K' },
-    { name: 'Escondido', schools: 8, automated: 0, potential: '$72K' },
-    { name: 'Santee', schools: 5, automated: 0, potential: '$45K' },
+    { name: 'Park Street', schools: 8, automated: 1, potential: '$72K' },
+    { name: 'Webster St', schools: 6, automated: 0, potential: '$54K' },
+    { name: 'Oakland', schools: 12, automated: 2, potential: '$108K' },
+    { name: 'Bay Farm', schools: 5, automated: 1, potential: '$45K' },
+    { name: 'West End', schools: 7, automated: 0, potential: '$63K' },
+    { name: 'Emeryville', schools: 9, automated: 0, potential: '$81K' },
+    { name: 'Hayward', schools: 11, automated: 1, potential: '$99K' },
+    { name: 'San Leandro', schools: 10, automated: 0, potential: '$90K' },
+    { name: 'Berkeley', schools: 6, automated: 0, potential: '$54K' },
+    { name: 'Downtown Alameda', schools: 4, automated: 1, potential: '$36K' },
+    { name: 'Fremont', schools: 8, automated: 0, potential: '$72K' },
+    { name: 'Union City', schools: 5, automated: 0, potential: '$45K' },
   ];
 
   const totalSchools = neighborhoods.reduce((s, n) => s + n.schools, 0);
@@ -134,7 +134,7 @@ export function CityDiagram() {
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-          Diagram — San Diego Market Opportunity Heatmap
+          Diagram — Alameda County Market Opportunity Heatmap
         </span>
       </div>
       <div className="bg-dojo-dark/80 border border-white/5 rounded-2xl p-6 md:p-8">
@@ -183,7 +183,7 @@ export function CityDiagram() {
         {/* Summary */}
         <div className="mt-6 grid grid-cols-3 gap-4">
           <div className="p-3 rounded-xl bg-dojo-carbon border border-white/5 text-center">
-            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Total SD Dojos</div>
+            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Total East Bay Dojos</div>
             <div className="font-heading text-3xl text-white">{totalSchools}</div>
           </div>
           <div className="p-3 rounded-xl bg-dojo-red/10 border border-dojo-red/20 text-center">

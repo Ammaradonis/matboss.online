@@ -375,7 +375,7 @@ export default function BankTransferCheckout() {
           </span>
 
           <h2 className="mx-auto mb-4 max-w-3xl font-heading text-3xl leading-tight tracking-wide text-white md:text-5xl">
-            Your San Diego Academy's Enrollment Engine
+            Your Alameda Academy's Enrollment Engine
             <span className="text-dojo-red"> Is One Form Away.</span>
           </h2>
 
@@ -398,7 +398,7 @@ export default function BankTransferCheckout() {
                         MatBoss Enrollment Engine
                       </h3>
                       <p className="text-[10px] text-gray-500">
-                        Founding Rate — San Diego Exclusive
+                        Founding Rate — Alameda Exclusive
                       </p>
                     </div>
                   </div>
@@ -434,7 +434,7 @@ export default function BankTransferCheckout() {
                       name="school_name"
                       value={formData.school_name}
                       onChange={handleChange}
-                      placeholder="e.g. San Diego BJJ Academy"
+                      placeholder="e.g. Alameda BJJ Academy"
                       className={inputClass('school_name')}
                       disabled={isFormLocked}
                     />
@@ -488,7 +488,7 @@ export default function BankTransferCheckout() {
                       name="phone"
                       value={formData.phone}
                       onChange={handleChange}
-                      placeholder="(619) 000-0000"
+                      placeholder="(510) 000-0000"
                       className={inputClass('phone')}
                       disabled={isFormLocked}
                     />

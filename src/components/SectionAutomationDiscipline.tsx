@@ -58,7 +58,7 @@ export default function SectionAutomationDiscipline() {
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
             In martial arts, you don't wing it. You drill. You repeat. You systematize.
-            Your San Diego dojo's enrollment process deserves the same rigor.
+            Your Alameda dojo's enrollment process deserves the same rigor.
             MatBoss is not a chatbot. It's a structured Enrollment Engine that sits on
             top of your existing booking software.
           </p>

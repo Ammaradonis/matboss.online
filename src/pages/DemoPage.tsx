@@ -34,13 +34,13 @@ const TRIAL_TIMES = (() => {
   return slots;
 })();
 
-const SAN_DIEGO_TZ = 'America/Los_Angeles';
+const ALAMEDA_TZ = 'America/Los_Angeles';
 const MIN_LEAD_HOURS = 25;
 
-function getSanDiegoOffset(dateStr: string, timeStr: string) {
+function getAlamedaOffset(dateStr: string, timeStr: string) {
   const approxMoment = new Date(`${dateStr}T${timeStr}:00Z`);
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: SAN_DIEGO_TZ,
+    timeZone: ALAMEDA_TZ,
     timeZoneName: 'longOffset',
   }).formatToParts(approxMoment);
   const raw = parts.find(p => p.type === 'timeZoneName')?.value ?? 'GMT-08:00';
@@ -49,7 +49,7 @@ function getSanDiegoOffset(dateStr: string, timeStr: string) {
 }
 
 function buildMakeTimestamp(dateStr: string, timeStr: string) {
-  return `${dateStr}T${timeStr}:00${getSanDiegoOffset(dateStr, timeStr)}`;
+  return `${dateStr}T${timeStr}:00${getAlamedaOffset(dateStr, timeStr)}`;
 }
 
 function buildHumanDateTime(dateStr: string, timeStr: string) {
@@ -68,10 +68,10 @@ function buildHumanDateTime(dateStr: string, timeStr: string) {
   return `${datePart} at ${timePart}`;
 }
 
-function getSanDiegoMinimum() {
+function getAlamedaMinimum() {
   const target = new Date(Date.now() + MIN_LEAD_HOURS * 60 * 60 * 1000);
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: SAN_DIEGO_TZ,
+    timeZone: ALAMEDA_TZ,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -105,7 +105,7 @@ export default function DemoPage() {
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const { minDate, minTime } = useMemo(getSanDiegoMinimum, []);
+  const { minDate, minTime } = useMemo(getAlamedaMinimum, []);
 
   const availableTimes = useMemo(() => {
     if (form.trial_date && form.trial_date === minDate) {
@@ -136,7 +136,7 @@ export default function DemoPage() {
       (form.trial_date === minDate && form.trial_time < minTime)
     ) {
       setStatus('error');
-      setErrorMsg('Trial must be booked at least 25 hours in advance (San Diego time).');
+      setErrorMsg('Trial must be booked at least 25 hours in advance (Alameda time).');
       return;
     }
 
@@ -179,8 +179,8 @@ export default function DemoPage() {
   return (
     <div className="min-h-screen bg-dojo-black text-gray-300">
       <SEO
-        title="Free Demo | MatBoss Official Website — Try MatBoss for Your San Diego Dojo"
-        description="Request a free demo of MatBoss — the enrollment automation platform built exclusively for San Diego martial arts schools, BJJ academies, karate dojos, and MMA gyms. Fill out the form and see MatBoss in action with your own school's data."
+        title="Free Demo | MatBoss Official Website — Try MatBoss for Your Alameda Dojo"
+        description="Request a free demo of MatBoss — the enrollment automation platform built exclusively for Alameda martial arts schools, BJJ academies, karate dojos, and MMA gyms. Fill out the form and see MatBoss in action with your own school's data."
         canonical="/demo"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -191,7 +191,7 @@ export default function DemoPage() {
           '@type': 'WebPage',
           '@id': 'https://matboss.online/demo',
           name: 'Free Demo | MatBoss Official Website',
-          description: 'Request a free demo of MatBoss enrollment automation for San Diego martial arts schools.',
+          description: 'Request a free demo of MatBoss enrollment automation for Alameda martial arts schools.',
           url: 'https://matboss.online/demo',
           inLanguage: 'en-US',
           isPartOf: { '@id': 'https://matboss.online/#website' },
@@ -206,7 +206,7 @@ export default function DemoPage() {
           dateModified: '2026-04-09',
           publisher: { '@id': 'https://matboss.online/#organization' },
           author: { '@id': 'https://matboss.online/#founder' },
-          keywords: 'MatBoss demo, MatBoss Official Website free trial, San Diego martial arts enrollment demo, BJJ academy demo, dojo automation free demo, Ammar Alkheder MatBoss',
+          keywords: 'MatBoss demo, MatBoss Official Website free trial, Alameda martial arts enrollment demo, BJJ academy demo, dojo automation free demo, Ammar Alkheder MatBoss',
         }}
       />
 
@@ -219,7 +219,7 @@ export default function DemoPage() {
           TRY MATBOSS FREE
         </h1>
         <p className="text-gray-500 text-sm mb-10">
-          San Diego dojo owners — fill out the form below and we'll run a live demo using your school's real programs and student flow.
+          Alameda dojo owners — fill out the form below and we'll run a live demo using your school's real programs and student flow.
         </p>
 
         {status === 'success' ? (
@@ -308,7 +308,7 @@ export default function DemoPage() {
                 name="phone"
                 type="tel"
                 required
-                placeholder="(619) 000-0000"
+                placeholder="(510) 000-0000"
                 value={form.phone}
                 onChange={handleChange}
                 className={inputClass}
@@ -345,7 +345,7 @@ export default function DemoPage() {
                 className={inputClass}
               />
               <p className="mt-1 text-[11px] text-gray-600">
-                Trials must be scheduled at least 25 hours ahead (San Diego time).
+                Trials must be scheduled at least 25 hours ahead (Alameda time).
               </p>
             </div>
 
@@ -415,7 +415,7 @@ export default function DemoPage() {
             <span className="text-dojo-red">ONE LIVE DEMO.</span>
           </h2>
           <p className="text-gray-400 max-w-xl mx-auto mb-8 leading-relaxed">
-            Scroll back to the form. We'll plug your real programs and trial flow into a live MatBoss instance and show you, on a screen-share call, exactly what this looks like running 24/7 on your San Diego dojo.
+            Scroll back to the form. We'll plug your real programs and trial flow into a live MatBoss instance and show you, on a screen-share call, exactly what this looks like running 24/7 on your Alameda dojo.
           </p>
           <button
             onClick={() => {
@@ -459,7 +459,7 @@ function DemoShowcaseIntro() {
           <span className="text-dojo-red">PRESS EVERY BUTTON.</span>
         </h2>
         <p className="text-gray-400 max-w-2xl mx-auto leading-relaxed mb-2">
-          Six interactive demos below. Zero slides. No stock video. Every widget runs live in your browser — press play, punch in your numbers, talk to the bot, click the branches. This is the exact machinery that runs under the hood at every MatBoss-powered San Diego dojo.
+          Six interactive demos below. Zero slides. No stock video. Every widget runs live in your browser — press play, punch in your numbers, talk to the bot, click the branches. This is the exact machinery that runs under the hood at every MatBoss-powered Alameda dojo.
         </p>
         <p className="text-gray-500 text-sm max-w-2xl mx-auto leading-relaxed">
           Fair warning: once you see the gap between what you're doing now and what automation handles in milliseconds, it's hard to un-see it.

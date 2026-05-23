@@ -29,7 +29,7 @@ export default function SectionDirtySecret() {
     {
       name: 'MatBoss Enrollment Engine',
       price: '$197/mo',
-      note: 'Purpose-built. San Diego. Done.',
+      note: 'Purpose-built. Alameda. Done.',
       highlight: true,
     },
   ];
@@ -53,7 +53,7 @@ export default function SectionDirtySecret() {
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            Here is what San Diego martial arts schools are actually being charged
+            Here is what Alameda martial arts schools are actually being charged
             for enrollment automation. We pulled these numbers from real contracts,
             real invoices, and real frustration.
           </p>

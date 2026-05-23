@@ -12,7 +12,7 @@ export default function DmarcPolicyPage() {
     <div className="min-h-screen bg-dojo-black text-gray-300">
       <SEO
         title="DMARC Email Authentication Policy | MatBoss Official Website"
-        description="Official DMARC, SPF, and DKIM email authentication policy for MatBoss Official Website (matboss.online) by Ammar Alkheder. Guarantees all emails from the MatBoss enrollment automation platform for San Diego martial arts schools, BJJ academies, and dojos are authenticated, legitimate, and protected against phishing and spoofing."
+        description="Official DMARC, SPF, and DKIM email authentication policy for MatBoss Official Website (matboss.online) by Ammar Alkheder. Guarantees all emails from the MatBoss enrollment automation platform for Alameda martial arts schools, BJJ academies, and dojos are authenticated, legitimate, and protected against phishing and spoofing."
         canonical="/dmarc"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -23,7 +23,7 @@ export default function DmarcPolicyPage() {
           '@type': 'WebPage',
           '@id': 'https://matboss.online/dmarc',
           name: 'DMARC Email Authentication Policy | MatBoss Official Website',
-          description: 'DMARC, SPF, and DKIM email authentication policy for MatBoss Official Website by Ammar Alkheder. Protecting San Diego martial arts school communications.',
+          description: 'DMARC, SPF, and DKIM email authentication policy for MatBoss Official Website by Ammar Alkheder. Protecting Alameda martial arts school communications.',
           url: 'https://matboss.online/dmarc',
           inLanguage: 'en-US',
           isPartOf: { '@id': 'https://matboss.online/#website' },
@@ -38,7 +38,7 @@ export default function DmarcPolicyPage() {
           dateModified: '2026-04-01',
           publisher: { '@id': 'https://matboss.online/#organization' },
           author: { '@id': 'https://matboss.online/#founder' },
-          keywords: 'MatBoss DMARC policy, MatBoss Official Website email authentication, matboss.online SPF DKIM, Ammar Alkheder email security, San Diego martial arts platform email policy, anti-phishing martial arts software',
+          keywords: 'MatBoss DMARC policy, MatBoss Official Website email authentication, matboss.online SPF DKIM, Ammar Alkheder email security, Alameda martial arts platform email policy, anti-phishing martial arts software',
         }}
       />
       <div className="max-w-4xl mx-auto px-4 py-16 md:py-24">
@@ -52,7 +52,7 @@ export default function DmarcPolicyPage() {
           <h1 className="font-heading text-4xl md:text-5xl text-white tracking-wider mb-2">DMARC POLICY</h1>
           <p className="text-lg text-dojo-red font-heading tracking-wide">MATBOSS</p>
           <p className="text-sm text-gray-500 mt-1">by Ammar Alkheder</p>
-          <p className="text-sm text-gray-500">Enrollment Automation for San Diego Martial Arts Schools</p>
+          <p className="text-sm text-gray-500">Enrollment Automation for Alameda Martial Arts Schools</p>
           <div className="mt-4 text-sm text-gray-500 space-y-1">
             <p>Last Updated: April 3, 2026</p>
             <p>Effective Date: April 3, 2026</p>
@@ -66,7 +66,7 @@ export default function DmarcPolicyPage() {
               This DMARC Policy describes how Ammar Alkheder, doing business as MatBoss ("Company," "we," "us," or "our"), implements Domain-based Message Authentication, Reporting, and Conformance (DMARC) along with supporting email authentication protocols to protect our domain, our Business Clients, and End Users from email fraud, phishing, and spoofing attacks.
             </p>
             <p>
-              Email authentication is a critical component of our security posture. As an enrollment automation platform that sends automated communications on behalf of martial arts schools in San Diego, we take the integrity and authenticity of every message seriously.
+              Email authentication is a critical component of our security posture. As an enrollment automation platform that sends automated communications on behalf of martial arts schools in Alameda, we take the integrity and authenticity of every message seriously.
             </p>
           </div>
 

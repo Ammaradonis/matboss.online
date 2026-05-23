@@ -185,7 +185,7 @@ export function AutopsyDiagram() {
         <div className="mt-6 p-3 rounded-xl bg-dojo-red/10 border border-dojo-red/20 text-center">
           <p className="text-xs text-gray-300">
             <strong className="text-dojo-red">Time of death: 72 hours post-inquiry.</strong>{' '}
-            Cause: systemic failure at every touchpoint. This story repeats 3-5 times per month at every unautomated San Diego dojo.
+            Cause: systemic failure at every touchpoint. This story repeats 3-5 times per month at every unautomated Alameda dojo.
           </p>
         </div>
       </div>

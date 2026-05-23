@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSanDiegoClock } from './sdTime';
+import { useAlamedaClock } from './alamedaTime';
 
-const SD_DEFAULTS = {
+const ALAMEDA_DEFAULTS = {
   monthlyTrials: 22,
   noShowPct: 37,
   membershipPrice: 175,
@@ -11,11 +11,11 @@ const SD_DEFAULTS = {
 type Mode = 'manual' | 'matboss';
 
 export default function EnrollmentLeakCalculator() {
-  const clock = useSanDiegoClock(30000);
-  const [monthlyTrials, setMonthlyTrials] = useState(SD_DEFAULTS.monthlyTrials);
-  const [noShowPct, setNoShowPct] = useState(SD_DEFAULTS.noShowPct);
-  const [membershipPrice, setMembershipPrice] = useState(SD_DEFAULTS.membershipPrice);
-  const [lifetimeMonths, setLifetimeMonths] = useState(SD_DEFAULTS.lifetimeMonths);
+  const clock = useAlamedaClock(30000);
+  const [monthlyTrials, setMonthlyTrials] = useState(ALAMEDA_DEFAULTS.monthlyTrials);
+  const [noShowPct, setNoShowPct] = useState(ALAMEDA_DEFAULTS.noShowPct);
+  const [membershipPrice, setMembershipPrice] = useState(ALAMEDA_DEFAULTS.membershipPrice);
+  const [lifetimeMonths, setLifetimeMonths] = useState(ALAMEDA_DEFAULTS.lifetimeMonths);
   const [mode, setMode] = useState<Mode>('manual');
   const [revealed, setRevealed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -144,7 +144,7 @@ export default function EnrollmentLeakCalculator() {
         Punch in your numbers. Watch the bleed in real time.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        Most San Diego dojo owners have <em className="text-white not-italic">never</em> run this math. Once you see the number, you can't un-see it. Defaults are loaded with the San Diego average — tap the sliders to make it yours.
+        Most Alameda dojo owners have <em className="text-white not-italic">never</em> run this math. Once you see the number, you can't un-see it. Defaults are loaded with the Alameda County average — tap the sliders to make it yours.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
@@ -153,23 +153,23 @@ export default function EnrollmentLeakCalculator() {
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-dojo-gold animate-pulse" />
             <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-              Leak Calculator · San Diego Benchmarks Loaded
+              Leak Calculator · Alameda Benchmarks Loaded
             </span>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-              SD <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </span>
             <button
               onClick={() => {
-                setMonthlyTrials(SD_DEFAULTS.monthlyTrials);
-                setNoShowPct(SD_DEFAULTS.noShowPct);
-                setMembershipPrice(SD_DEFAULTS.membershipPrice);
-                setLifetimeMonths(SD_DEFAULTS.lifetimeMonths);
+                setMonthlyTrials(ALAMEDA_DEFAULTS.monthlyTrials);
+                setNoShowPct(ALAMEDA_DEFAULTS.noShowPct);
+                setMembershipPrice(ALAMEDA_DEFAULTS.membershipPrice);
+                setLifetimeMonths(ALAMEDA_DEFAULTS.lifetimeMonths);
               }}
               className="text-[9px] font-mono text-gray-500 uppercase tracking-widest hover:text-dojo-gold transition-colors"
             >
-              ↻ Reset to SD Averages
+              ↻ Reset to Alameda Averages
             </button>
           </div>
         </div>

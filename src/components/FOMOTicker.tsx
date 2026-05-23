@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for San Diego schools',
-  '2 San Diego BJJ academies booked this morning',
-  'New: Enrollment leakage report available for San Diego dojos',
-  'San Diego martial arts schools recovered 47 no-shows last month',
-  'A Kearny Mesa dojo just locked in their Enrollment Engine',
-  '92% of San Diego trial no-shows never rebook — unless automated',
-  'Pacific Beach karate school added 6 students last month with MatBoss',
-  'Limited availability — San Diego Leakage Diagnosis filling fast',
+  'Only 3 diagnosis slots left this week for Alameda schools',
+  '2 Alameda BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Alameda dojos',
+  'East Bay martial arts schools recovered 47 no-shows last month',
+  'A Park Street dojo just locked in their Enrollment Engine',
+  '92% of Alameda trial no-shows never rebook — unless automated',
+  'A Bay Farm karate school added 6 students last month with MatBoss',
+  'Limited availability — Alameda Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {

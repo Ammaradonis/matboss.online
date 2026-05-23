@@ -323,7 +323,7 @@ async function runEnsureOnboardingTables(): Promise<void> {
       school_id UUID REFERENCES schools(school_id) ON DELETE CASCADE,
       cohort_key TEXT NOT NULL,
       cohort_size INTEGER NOT NULL,
-      region TEXT NOT NULL DEFAULT 'San Diego',
+      region TEXT NOT NULL DEFAULT 'Alameda',
       discipline TEXT,
       trial_volume_band TEXT,
       software_provider TEXT,
@@ -771,13 +771,13 @@ async function persistWorkflow(schoolId: string, data: any): Promise<string> {
   const trialConfig = data?.trialConfig ?? {};
   const existing = await pool.query(
     'SELECT workflow_id FROM workflows WHERE school_id = $1 AND name = $2 LIMIT 1',
-    [schoolId, automation.presetName || 'San Diego Trial Recovery Baseline'],
+    [schoolId, automation.presetName || 'Alameda Trial Recovery Baseline'],
   );
   const values = [
     schoolId,
-    automation.presetName || 'San Diego Trial Recovery Baseline',
+    automation.presetName || 'Alameda Trial Recovery Baseline',
     automation.activated ? 'active' : 'draft',
-    automation.presetName || 'San Diego Trial Recovery Baseline',
+    automation.presetName || 'Alameda Trial Recovery Baseline',
     trialConfig.quietHoursStart || '20:00',
     trialConfig.quietHoursEnd || '08:00',
   ];
@@ -988,11 +988,11 @@ async function persistCompletionProof(
         software_provider, benchmark_show_rate, benchmark_no_show_rebooking_rate,
         benchmark_contact_speed_minutes, display_allowed
       )
-      VALUES ($1, $2, $3, 'San Diego', $4, $5, $6, 0.68, 0.31, 23, $7)
+      VALUES ($1, $2, $3, 'Alameda', $4, $5, $6, 0.68, 0.31, 23, $7)
     `,
     [
       schoolId,
-      `sd-${profile.discipline || 'martial-arts'}-${toInt(profile.monthlyTrialVolume, 0) >= 12 ? 'active' : 'small'}`,
+      `al-${profile.discipline || 'martial-arts'}-${toInt(profile.monthlyTrialVolume, 0) >= 12 ? 'active' : 'small'}`,
       toInt(intelligence?.benchmarkCohortSize, 0),
       profile.discipline || '',
       toInt(profile.monthlyTrialVolume, 0) >= 30 ? '30-plus' : 'under-30',

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatSDTimestamp, useSanDiegoClock, minutesToHuman } from './sdTime';
+import { formatAlamedaTimestamp, useAlamedaClock, minutesToHuman } from './alamedaTime';
 
 type Operator = 'owner' | 'front-desk' | 'matboss';
 
@@ -33,13 +33,13 @@ const LIVE_FEED_EVENTS = [
   { channel: 'AUTO', text: 'Google review request → Sofia R. (5★)', color: '#facc15' },
   { channel: 'SMS', text: 'Reschedule confirmed → Marcus C. → Saturday 11AM', color: '#22c55e' },
   { channel: 'AUTO', text: 'Lapsed student winback → Priya N. (30-day)', color: '#f97316' },
-  { channel: 'SMS', text: 'Day-of nudge → Kai W. (La Jolla 7PM)', color: '#60a5fa' },
+  { channel: 'SMS', text: 'Day-of nudge → Kai W. (Bay Farm 7PM)', color: '#60a5fa' },
   { channel: 'EMAIL', text: 'Instructor intro → new parent (Kids program)', color: '#c084fc' },
   { channel: 'AUTO', text: 'Birthday wish → Carlos M. (member for 18 mo)', color: '#d4a017' },
 ];
 
 export default function AdminHoursSavedDashboard() {
-  const clock = useSanDiegoClock(30000);
+  const clock = useAlamedaClock(30000);
   const [operator, setOperator] = useState<Operator>('owner');
   const [hourlyRate, setHourlyRate] = useState(75);
   const [feedItems, setFeedItems] = useState<{ id: number; channel: string; text: string; color: string; time: string }[]>([]);
@@ -65,7 +65,7 @@ export default function AdminHoursSavedDashboard() {
     if (!revealed) return;
     const addEvent = () => {
       const ev = LIVE_FEED_EVENTS[Math.floor(Math.random() * LIVE_FEED_EVENTS.length)];
-      const now = formatSDTimestamp();
+      const now = formatAlamedaTimestamp();
       setFeedItems((prev) => [
         { id: feedIdRef.current++, ...ev, time: now },
         ...prev,
@@ -134,14 +134,14 @@ export default function AdminHoursSavedDashboard() {
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-dojo-red animate-pulse" />
             <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-              Time Audit · Typical San Diego Dojo
+              Time Audit · Typical Alameda Dojo
             </span>
           </div>
           <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest flex items-center gap-3 flex-wrap">
             <span>6-day week · 52 weeks/year</span>
             <span className="text-gray-700">·</span>
             <span>
-              SD <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </span>
           </div>
         </div>

@@ -24,13 +24,13 @@ export default function SectionClassified() {
         <h1 className="mb-6 text-center font-heading text-[2.75rem] leading-[0.96] tracking-wide text-white sm:text-5xl md:text-6xl lg:text-7xl">
           We Just Published the One Number
           <br />
-          <span className="text-dojo-red">Every San Diego Dojo Owner</span>
+          <span className="text-dojo-red">Every Alameda Dojo Owner</span>
           <br />
           Will Be Talking About This Month.
         </h1>
 
         <p className="text-center text-[15px] text-gray-400 sm:text-base md:text-lg max-w-2xl mx-auto mb-8 leading-relaxed">
-          For weeks, San Diego academy owners have been asking us the same question.
+          For weeks, Alameda academy owners have been asking us the same question.
           Today, we're answering it — and the number might break your brain.
           Scroll down. But don't say we didn't warn you.
         </p>
