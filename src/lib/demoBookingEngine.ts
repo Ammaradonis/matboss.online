@@ -126,6 +126,7 @@ function slotFromSeed([startTime, endTime, classType, instructor, ageGroup, cust
     instructor,
     ageGroup,
     customAudience,
+    isDraft: false,
   };
 }
 
@@ -189,6 +190,7 @@ export function newSlotRule(): DemoClassSlotRule {
     instructor: '',
     ageGroup: 'Adults',
     customAudience: '',
+    isDraft: true,
   };
 }
 
@@ -278,6 +280,7 @@ export function generateMonthSlots(input: {
     const dateStr = formatDate(date);
     const expanded: DemoTimeSlot[] = [];
     for (const rule of dayRule.slots) {
+      if (rule.isDraft) continue;
       const slot = expandRuleForDate(rule, dateStr);
       if (bookedIds.has(slot.id)) continue;
       if (!passesFilters(rule, filters)) continue;

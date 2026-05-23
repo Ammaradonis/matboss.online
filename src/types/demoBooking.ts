@@ -15,6 +15,7 @@ export type DemoClassSlotRule = {
   instructor: string;
   ageGroup: string;
   customAudience: string;
+  isDraft?: boolean;
 };
 
 export type DemoDayRule = {

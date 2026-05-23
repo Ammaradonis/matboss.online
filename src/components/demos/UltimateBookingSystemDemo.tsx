@@ -260,6 +260,13 @@ export default function UltimateBookingSystemDemo() {
     [selectedSlot]
   );
 
+  const pushSlot = useCallback(
+    (slotId: string) => {
+      setSlot(slotId, s => ({ ...s, isDraft: false }));
+    },
+    [setSlot]
+  );
+
   const monthLabel = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
 
   const localTime = useMemo(() => {
@@ -317,6 +324,7 @@ export default function UltimateBookingSystemDemo() {
             onUpdateSlot={setSlot}
             onRemoveSlot={removeSlot}
             onAddSlot={addSlot}
+            onPushSlot={pushSlot}
           />
 
           <SchedulePanel
@@ -366,6 +374,7 @@ type AdminPanelProps = {
   onUpdateSlot: (slotId: string, fn: (s: DemoClassSlotRule) => DemoClassSlotRule) => void;
   onRemoveSlot: (slotId: string) => void;
   onAddSlot: () => void;
+  onPushSlot: (slotId: string) => void;
 };
 
 function AdminPanel({
@@ -379,11 +388,16 @@ function AdminPanel({
   onUpdateSlot,
   onRemoveSlot,
   onAddSlot,
+  onPushSlot,
 }: AdminPanelProps) {
   const labelClass = 'block text-[10px] font-semibold uppercase tracking-widest text-gray-500 mb-1';
   const inputClass =
     'w-full rounded bg-dojo-carbon border border-white/10 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-dojo-red transition-colors';
   const selectClass = inputClass;
+
+  const draftSlots = dayRule.slots.filter(s => s.isDraft);
+  const pushedSlots = dayRule.slots.filter(s => !s.isDraft);
+  const activeDraft = draftSlots[0];
 
   return (
     <div className="rounded-2xl border border-dojo-red/20 bg-dojo-dark/70 backdrop-blur-sm p-5 md:p-6">
@@ -465,28 +479,87 @@ function AdminPanel({
           </p>
         )}
 
-        <div className="space-y-3">
-          {dayRule.slots.length === 0 && (
-            <p className="text-xs text-gray-500 italic">No slots configured for {DEMO_WEEKDAY_LABEL[activeWeekday]}.</p>
+        <div className="mb-6">
+          {activeDraft ? (
+            <div className="space-y-3">
+              <div className="relative pt-4 mt-2 border-t border-white/10">
+                <div className="absolute -top-2.5 left-4 bg-dojo-carbon px-2 text-[9px] font-mono text-dojo-red uppercase tracking-widest">
+                  Draft Configurator
+                </div>
+                <SlotRow
+                  slot={activeDraft}
+                  onUpdate={(fn) => onUpdateSlot(activeDraft.id, fn)}
+                  onRemove={() => onRemoveSlot(activeDraft.id)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => onPushSlot(activeDraft.id)}
+                className="w-full rounded bg-green-600 px-4 py-3 text-xs font-semibold uppercase tracking-widest text-white shadow-md shadow-green-900/30 hover:bg-green-700 transition-colors"
+              >
+                Push Slot to Calendar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onAddSlot}
+              className="w-full rounded border border-dojo-red bg-dojo-red px-4 py-3 text-xs font-semibold uppercase tracking-widest text-white shadow-md shadow-dojo-red/30 hover:bg-red-700 hover:border-red-700 transition-colors"
+            >
+              + Add New Slot
+            </button>
           )}
-          {dayRule.slots.map((slot) => (
-            <SlotRow
+        </div>
+
+        <div className="space-y-3 border-t border-white/5 pt-4">
+          <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-600 mb-2">Pushed Slots</p>
+          {pushedSlots.map((slot) => (
+            <PushedSlotRow
               key={slot.id}
               slot={slot}
-              onUpdate={(fn) => onUpdateSlot(slot.id, fn)}
               onRemove={() => onRemoveSlot(slot.id)}
             />
           ))}
-        </div>
 
-        <button
-          type="button"
-          onClick={onAddSlot}
-          className="mt-4 w-full rounded border border-dojo-red bg-dojo-red px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white shadow-md shadow-dojo-red/30 hover:bg-red-700 hover:border-red-700 transition-colors"
-        >
-          + Add Slot
-        </button>
+          {pushedSlots.length === 0 && !activeDraft && (
+            <p className="text-xs text-gray-500 italic">No slots configured for {DEMO_WEEKDAY_LABEL[activeWeekday]}.</p>
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+// ─── Pushed slot row (Compact) ────────────────────────────────────────────────
+
+type PushedSlotRowProps = {
+  slot: DemoClassSlotRule;
+  onRemove: () => void;
+};
+
+function PushedSlotRow({ slot, onRemove }: PushedSlotRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-dojo-black/20 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-mono text-dojo-red font-bold">
+          {formatClock(slot.startTime)} – {formatClock(slot.endTime)}
+        </span>
+        <span className="text-gray-300 font-semibold">{slot.classType}</span>
+        {slot.instructor && <span className="text-gray-500">· {slot.instructor}</span>}
+        <span className="px-1.5 py-0.5 rounded bg-white/5 text-[9px] text-gray-400 uppercase tracking-tighter">
+          {slot.ageGroup}
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="text-gray-600 hover:text-dojo-red transition-colors"
+        title="Remove slot"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
     </div>
   );
 }
