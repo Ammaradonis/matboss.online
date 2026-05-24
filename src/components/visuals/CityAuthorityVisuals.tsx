@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-/* ─── CHART: Alameda Competitive Analysis ─── */
+/* ─── CHART: Alpine Competitive Analysis ─── */
 export function CityChart() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -27,7 +27,7 @@ export function CityChart() {
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-          Chart — Alameda School Performance: Automated vs Manual
+          Chart — Alpine School Performance: Automated vs Manual
         </span>
       </div>
       <div className="bg-dojo-dark/80 border border-dojo-red/20 rounded-2xl p-6 md:p-8">
@@ -99,7 +99,7 @@ export function CityChart() {
   );
 }
 
-/* ─── DIAGRAM: Alameda Market Penetration Heatmap ─── */
+/* ─── DIAGRAM: Alpine Market Penetration Heatmap ─── */
 export function CityDiagram() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -122,7 +122,7 @@ export function CityDiagram() {
     { name: 'Hayward', schools: 11, automated: 1, potential: '$99K' },
     { name: 'San Leandro', schools: 10, automated: 0, potential: '$90K' },
     { name: 'Berkeley', schools: 6, automated: 0, potential: '$54K' },
-    { name: 'Downtown Alameda', schools: 4, automated: 1, potential: '$36K' },
+    { name: 'Downtown Alpine', schools: 4, automated: 1, potential: '$36K' },
     { name: 'Fremont', schools: 8, automated: 0, potential: '$72K' },
     { name: 'Union City', schools: 5, automated: 0, potential: '$45K' },
   ];
@@ -134,7 +134,7 @@ export function CityDiagram() {
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-          Diagram — Alameda County Market Opportunity Heatmap
+          Diagram — Alpine County Market Opportunity Heatmap
         </span>
       </div>
       <div className="bg-dojo-dark/80 border border-white/5 rounded-2xl p-6 md:p-8">
