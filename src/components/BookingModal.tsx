@@ -127,7 +127,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               type="text"
               value={form.school_name}
               onChange={(e) => update('school_name', e.target.value)}
-              placeholder="e.g. Alameda Elite BJJ"
+              placeholder="e.g. Alpine Elite BJJ"
               className="w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
                          text-white text-sm placeholder:text-gray-600
                          focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30

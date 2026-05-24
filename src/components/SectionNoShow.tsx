@@ -45,19 +45,19 @@ export default function SectionNoShow() {
             </span>
 
             <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight">
-              Your Alameda Dojo Is Bleeding Students
+              Your Alpine Dojo Is Bleeding Students
               <span className="text-dojo-red"> Before They Even Walk In.</span>
             </h2>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Right now, across Alameda martial arts schools, between 20% and 40% of scheduled
+              Right now, across Alpine martial arts schools, between 20% and 40% of scheduled
               trial classes result in no-shows. That's not a marketing problem. That's not a
               pricing problem. That's an <strong className="text-white">automation problem</strong>.
             </p>
 
             <p className="text-gray-400 leading-relaxed mb-6">
               The lead filled out the form. They were interested. They picked a time. And then —
-              silence. No reminder. No confirmation. No follow-up. Your Alameda BJJ academy
+              silence. No reminder. No confirmation. No follow-up. Your Alpine BJJ academy
               lost a potential lifetime student because nobody sent a text at the right moment.
             </p>
 
@@ -68,7 +68,7 @@ export default function SectionNoShow() {
                 </svg>
               </div>
               <p className="text-sm text-gray-300">
-                <strong className="text-white">92% of trial no-shows</strong> in Alameda never
+                <strong className="text-white">92% of trial no-shows</strong> in Alpine never
                 rebook on their own. That student is gone — unless you have a recovery system.
               </p>
             </div>
@@ -82,7 +82,7 @@ export default function SectionNoShow() {
                 Average No-Show Rate
               </div>
               <div className="text-xs text-gray-600 text-center mt-1">
-                Across Alameda martial arts schools
+                Across Alpine martial arts schools
               </div>
 
               {/* Visual ring */}

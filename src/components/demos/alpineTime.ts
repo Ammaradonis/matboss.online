@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-export const AC_TZ = 'America/Los_Angeles';
+export const ALPINE_TZ = 'America/Los_Angeles';
 
-export interface AlamedaNow {
+export interface AlpineNow {
   iso: string;         // 2026-04-11T14:32:05-07:00
   hhmmss: string;      // 14:32:05
   hhmm: string;        // 14:32
@@ -19,9 +19,9 @@ export interface AlamedaNow {
   isWeekend: boolean;
 }
 
-function parts(date: Date): AlamedaNow {
+function parts(date: Date): AlpineNow {
   const fmt = (opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: AC_TZ, ...opts });
+    new Intl.DateTimeFormat('en-US', { timeZone: ALPINE_TZ, ...opts });
 
   const pieces = fmt({
     year: 'numeric', month: '2-digit', day: '2-digit',
@@ -78,11 +78,11 @@ function parts(date: Date): AlamedaNow {
   const clock12 = `${h12}:${pad(minute)}:${pad(second)} ${period}`;
 
   const shortDate = new Intl.DateTimeFormat('en-US', {
-    timeZone: AC_TZ, month: 'short', day: 'numeric',
+    timeZone: ALPINE_TZ, month: 'short', day: 'numeric',
   }).format(date);
 
   const fullDate = new Intl.DateTimeFormat('en-US', {
-    timeZone: AC_TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+    timeZone: ALPINE_TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
   }).format(date);
 
   const year = Number(get('year'));
@@ -103,16 +103,16 @@ function parts(date: Date): AlamedaNow {
   };
 }
 
-export function alamedaNow(): AlamedaNow {
+export function alpineNow(): AlpineNow {
   return parts(new Date());
 }
 
-export function formatAlamedaTimestamp(d: Date = new Date()): string {
+export function formatAlpineTimestamp(d: Date = new Date()): string {
   const p = parts(d);
   return `${p.hhmmss} ${p.tzLabel}`;
 }
 
-export function formatAlamedaClockDate(d: Date = new Date()): string {
+export function formatAlpineClockDate(d: Date = new Date()): string {
   const p = parts(d);
   return `${p.fullDate} · ${p.clock12} ${p.tzLabel}`;
 }
@@ -129,11 +129,12 @@ export function minutesToHuman(mins: number): string {
 }
 
 /** Reactive clock hook — updates every `tickMs` ms. */
-export function useAlamedaClock(tickMs = 1000): AlamedaNow {
-  const [now, setNow] = useState<AlamedaNow>(() => alamedaNow());
+export function useAlpineClock(tickMs = 1000): AlpineNow {
+  const [now, setNow] = useState<AlpineNow>(() => alpineNow());
   useEffect(() => {
-    const iv = setInterval(() => setNow(alamedaNow()), tickMs);
+    const iv = setInterval(() => setNow(alpineNow()), tickMs);
     return () => clearInterval(iv);
   }, [tickMs]);
   return now;
 }
+

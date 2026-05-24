@@ -1,6 +1,6 @@
 import type { TimeSlot } from '../types';
 
-export const ALAMEDA_TIMEZONE = 'America/Los_Angeles';
+export const ALPINE_TIMEZONE = 'America/Los_Angeles';
 export const MIN_BOOKING_LEAD_HOURS = 12;
 export const MIN_BOOKING_LEAD_MS = MIN_BOOKING_LEAD_HOURS * 60 * 60 * 1000;
 export const SLOT_POLICY_ERROR =
@@ -8,7 +8,7 @@ export const SLOT_POLICY_ERROR =
 
 type SlotLike = Pick<TimeSlot, 'slot_date' | 'start_time' | 'is_booked'>;
 
-interface AlamedaDateTimeParts {
+interface AlpineDateTimeParts {
   year: string;
   month: string;
   day: string;
@@ -17,8 +17,8 @@ interface AlamedaDateTimeParts {
   second: string;
 }
 
-const alamedaDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: ALAMEDA_TIMEZONE,
+const alpineDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ALPINE_TIMEZONE,
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -28,10 +28,10 @@ const alamedaDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
-function getAlamedaDateTimeParts(date = new Date()): AlamedaDateTimeParts {
-  const parts: Partial<AlamedaDateTimeParts> = {};
+function getAlpineDateTimeParts(date = new Date()): AlpineDateTimeParts {
+  const parts: Partial<AlpineDateTimeParts> = {};
 
-  for (const part of alamedaDateTimeFormatter.formatToParts(date)) {
+  for (const part of alpineDateTimeFormatter.formatToParts(date)) {
     if (
       part.type === 'year' ||
       part.type === 'month' ||
@@ -59,18 +59,18 @@ function normalizeTime(time: string): string {
   return [hour, minute, second].map((segment) => segment.padStart(2, '0').slice(-2)).join(':');
 }
 
-export function formatAlamedaLocalDateTime(date = new Date()): string {
-  const parts = getAlamedaDateTimeParts(date);
+export function formatAlpineLocalDateTime(date = new Date()): string {
+  const parts = getAlpineDateTimeParts(date);
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
-export function getAlamedaDateObject(date = new Date()): Date {
-  const parts = getAlamedaDateTimeParts(date);
+export function getAlpineDateObject(date = new Date()): Date {
+  const parts = getAlpineDateTimeParts(date);
   return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
 }
 
 export function getBookingCutoffLocalDateTime(now = new Date()): string {
-  return formatAlamedaLocalDateTime(new Date(now.getTime() + MIN_BOOKING_LEAD_MS));
+  return formatAlpineLocalDateTime(new Date(now.getTime() + MIN_BOOKING_LEAD_MS));
 }
 
 export function getSlotStartLocalDateTime(slot: Pick<TimeSlot, 'slot_date' | 'start_time'>): string {

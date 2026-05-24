@@ -31,26 +31,26 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-dojo-black dojo-mat-bg">
       <SEO
-        title="Enrollment Automation for Alameda Martial Arts Schools"
-        description="MatBoss by Ammar Alkheder — the #1 enrollment automation system for Alameda martial arts schools, BJJ academies, and dojos. Stop losing 40% of trial students to no-shows. Book your free Leakage Diagnosis Call today."
+        title="Enrollment Automation for Alpine Martial Arts Schools"
+        description="MatBoss by Ammar Alkheder — the #1 enrollment automation system for Alpine martial arts schools, BJJ academies, and dojos. Stop losing 40% of trial students to no-shows. Book your free Leakage Diagnosis Call today."
         canonical="/"
         breadcrumbs={[{ name: 'Home', url: '/' }]}
         faq={[
           {
             question: 'What is MatBoss?',
-            answer: 'MatBoss is the #1 enrollment automation system built exclusively for Alameda martial arts schools. Founded by Ammar Alkheder, it automates trial bookings, sends reminders, recovers no-shows, and follows up with leads.',
+            answer: 'MatBoss is the #1 enrollment automation system built exclusively for Alpine martial arts schools. Founded by Ammar Alkheder, it automates trial bookings, sends reminders, recovers no-shows, and follows up with leads.',
           },
           {
             question: 'Who is Ammar Alkheder?',
-            answer: 'Ammar Alkheder is the founder and CEO of MatBoss, based in Alameda, California. He built MatBoss to solve the enrollment leakage crisis facing Alameda martial arts schools.',
+            answer: 'Ammar Alkheder is the founder and CEO of MatBoss, based in Alpine, California. He built MatBoss to solve the enrollment leakage crisis facing Alpine martial arts schools.',
           },
           {
-            question: 'How does MatBoss help Alameda martial arts schools?',
+            question: 'How does MatBoss help Alpine martial arts schools?',
             answer: 'MatBoss automates the entire enrollment funnel: automated trial booking, SMS/email reminders, instant no-show recovery within 4 hours, and systematic follow-up. Schools using MatBoss see a 340% improvement in trial-to-enrollment conversion.',
           },
           {
-            question: 'Does MatBoss work for BJJ academies in Alameda?',
-            answer: 'Yes. MatBoss works for all martial arts disciplines in Alameda including BJJ, karate, taekwondo, MMA, Muay Thai, and judo.',
+            question: 'Does MatBoss work for BJJ academies in Alpine?',
+            answer: 'Yes. MatBoss works for all martial arts disciplines in Alpine including BJJ, karate, taekwondo, MMA, Muay Thai, and judo.',
           },
           {
             question: 'What is the Enrollment Leakage Diagnosis?',

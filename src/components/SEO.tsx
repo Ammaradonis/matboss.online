@@ -21,9 +21,9 @@ interface SEOProps {
 
 const SITE_URL = 'https://matboss.online';
 const SITE_NAME = 'MatBoss Official Website';
-const DEFAULT_TITLE = 'MatBoss Official Website | Enrollment Automation for Alameda Martial Arts Schools';
+const DEFAULT_TITLE = 'MatBoss Official Website | Enrollment Automation for Alpine Martial Arts Schools';
 const DEFAULT_DESC =
-  'MatBoss by Ammar Alkheder — the #1 enrollment automation system built exclusively for Alameda County martial arts schools, BJJ academies, and dojos. Stop losing 40% of trial students to no-shows. Book your free Leakage Diagnosis Call.';
+  'MatBoss by Ammar Alkheder — the #1 enrollment automation system built exclusively for Alpine County martial arts schools, BJJ academies, and dojos. Stop losing 40% of trial students to no-shows. Book your free Leakage Diagnosis Call.';
 const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 const FOUNDER = 'Ammar Alkheder';
 
@@ -31,14 +31,14 @@ const FOUNDER = 'Ammar Alkheder';
    Structured Data: Organization + LocalBusiness
    This "stacks" both types so Google can index
    MatBoss as both a tech company AND a local
-   Alameda business entity.
+   Alpine business entity.
    ────────────────────────────────────────────── */
 const organizationSchema = {
   '@context': 'https://schema.org',
   '@type': ['Organization', 'LocalBusiness'],
   '@id': `${SITE_URL}/#organization`,
   name: 'MatBoss',
-  alternateName: ['MatBoss Online', 'MatBoss Official Website', 'MatBoss Alameda', 'MatBoss Enrollment Automation'],
+  alternateName: ['MatBoss Online', 'MatBoss Official Website', 'MatBoss Alpine', 'MatBoss Enrollment Automation'],
   url: SITE_URL,
   logo: `${SITE_URL}/favicon.svg`,
   image: DEFAULT_IMAGE,
@@ -49,11 +49,11 @@ const organizationSchema = {
     name: FOUNDER,
     jobTitle: 'Founder & CEO',
     url: SITE_URL,
-    description: `${FOUNDER} is the founder of MatBoss, the enrollment automation platform built for Alameda County martial arts schools. Based in Alameda, California.`,
+    description: `${FOUNDER} is the founder of MatBoss, the enrollment automation platform built for Alpine County martial arts schools. Based in Alpine, California.`,
     knowsAbout: [
       'Martial Arts School Management',
       'Enrollment Automation',
-      'Alameda Martial Arts',
+      'Alpine Martial Arts',
       'BJJ Academy Operations',
       'No-Show Recovery Systems',
       'SaaS for Martial Arts',
@@ -63,17 +63,17 @@ const organizationSchema = {
   foundingDate: '2021',
   foundingLocation: {
     '@type': 'Place',
-    name: 'Alameda, California',
-    address: { '@type': 'PostalAddress', addressLocality: 'Alameda', addressRegion: 'CA', addressCountry: 'US' },
+    name: 'Alpine, California',
+    address: { '@type': 'PostalAddress', addressLocality: 'Alpine', addressRegion: 'CA', addressCountry: 'US' },
   },
   areaServed: {
     '@type': 'AdministrativeArea',
-    name: 'Alameda County',
+    name: 'Alpine County',
     containedInPlace: { '@type': 'State', name: 'California' },
   },
   address: {
     '@type': 'PostalAddress',
-    addressLocality: 'Alameda',
+    addressLocality: 'Alpine',
     addressRegion: 'CA',
     postalCode: '94501',
     addressCountry: 'US',
@@ -84,13 +84,13 @@ const organizationSchema = {
     longitude: -122.2416,
   },
   priceRange: '$$',
-  slogan: 'Enrollment Discipline for Alameda Martial Arts Schools',
+  slogan: 'Enrollment Discipline for Alpine Martial Arts Schools',
   knowsAbout: [
     'Martial Arts Enrollment Automation',
     'Dojo Management Software',
     'BJJ Academy Enrollment',
     'No-Show Recovery for Martial Arts',
-    'Alameda Martial Arts Business',
+    'Alpine Martial Arts Business',
     'Trial Student Conversion',
   ],
   makesOffer: [
@@ -99,8 +99,8 @@ const organizationSchema = {
       itemOffered: {
         '@type': 'Service',
         name: 'Enrollment Automation System',
-        description: 'Automated booking, reminders, no-show recovery, and follow-up for Alameda martial arts schools.',
-        areaServed: { '@type': 'AdministrativeArea', name: 'Alameda County' },
+        description: 'Automated booking, reminders, no-show recovery, and follow-up for Alpine martial arts schools.',
+        areaServed: { '@type': 'AdministrativeArea', name: 'Alpine County' },
         serviceType: 'Enrollment Automation',
         provider: { '@type': 'Organization', name: 'MatBoss' },
       },
@@ -111,7 +111,7 @@ const organizationSchema = {
         '@type': 'Service',
         name: 'Free Enrollment Leakage Diagnosis',
         description: 'Complimentary audit of your martial arts school enrollment funnel to identify where trial students are being lost.',
-        areaServed: { '@type': 'AdministrativeArea', name: 'Alameda County' },
+        areaServed: { '@type': 'AdministrativeArea', name: 'Alpine County' },
         serviceType: 'Enrollment Consulting',
         provider: { '@type': 'Organization', name: 'MatBoss' },
       },
@@ -152,15 +152,15 @@ const personSchema = {
   '@type': 'Person',
   '@id': `${SITE_URL}/#founder`,
   name: FOUNDER,
-  alternateName: ['Ammar Alkheder MatBoss', 'Ammar Alkheder Alameda'],
+  alternateName: ['Ammar Alkheder MatBoss', 'Ammar Alkheder Alpine'],
   jobTitle: 'Founder & CEO of MatBoss',
   url: SITE_URL,
   image: DEFAULT_IMAGE,
-  description: `${FOUNDER} is the founder and CEO of MatBoss, the enrollment automation platform revolutionizing how Alameda County martial arts schools convert trial students into paying members.`,
+  description: `${FOUNDER} is the founder and CEO of MatBoss, the enrollment automation platform revolutionizing how Alpine County martial arts schools convert trial students into paying members.`,
   knowsAbout: [
     'Enrollment Automation',
     'Martial Arts Business Systems',
-    'Alameda Martial Arts Industry',
+    'Alpine Martial Arts Industry',
     'SaaS Development',
     'No-Show Recovery',
     'BJJ Academy Management',
@@ -172,7 +172,7 @@ const personSchema = {
   },
   homeLocation: {
     '@type': 'City',
-    name: 'Alameda',
+    name: 'Alpine',
     containedInPlace: { '@type': 'State', name: 'California' },
   },
 };
@@ -255,11 +255,11 @@ export function buildBlogPostSchema(post: {
     inLanguage: 'en-US',
     isPartOf: { '@id': `${SITE_URL}/#website` },
     about: [
-      { '@type': 'Thing', name: 'Alameda Martial Arts' },
+      { '@type': 'Thing', name: 'Alpine Martial Arts' },
       { '@type': 'Thing', name: 'Enrollment Automation' },
       { '@type': 'Thing', name: 'Martial Arts School Management' },
     ],
-    keywords: `MatBoss, ${FOUNDER}, Alameda martial arts, enrollment automation, ${post.category}, dojo management, BJJ Alameda`,
+    keywords: `MatBoss, ${FOUNDER}, Alpine martial arts, enrollment automation, ${post.category}, dojo management, BJJ Alpine`,
   };
 }
 
@@ -273,11 +273,11 @@ export function buildBlogIndexSchema(posts: BlogPost[]) {
       '@type': 'CollectionPage',
       '@id': `${blogUrl}#collection`,
       url: blogUrl,
-      name: 'MatBoss News — Alameda Martial Arts Enrollment Intelligence',
-      description: 'Market intelligence and enrollment automation insights for Alameda County martial arts schools by Ammar Alkheder.',
+      name: 'MatBoss News — Alpine Martial Arts Enrollment Intelligence',
+      description: 'Market intelligence and enrollment automation insights for Alpine County martial arts schools by Ammar Alkheder.',
       isPartOf: { '@id': `${SITE_URL}/#website` },
       about: [
-        { '@type': 'Thing', name: 'Alameda Martial Arts' },
+        { '@type': 'Thing', name: 'Alpine Martial Arts' },
         { '@type': 'Thing', name: 'Enrollment Automation' },
         { '@type': 'Thing', name: 'Martial Arts School Marketing' },
       ],
@@ -288,8 +288,8 @@ export function buildBlogIndexSchema(posts: BlogPost[]) {
       '@type': 'Blog',
       '@id': `${blogUrl}#blog`,
       url: blogUrl,
-      name: 'MatBoss News — Alameda Martial Arts Enrollment Intelligence',
-      description: 'Market intelligence and enrollment automation insights for Alameda County martial arts schools by Ammar Alkheder.',
+      name: 'MatBoss News — Alpine Martial Arts Enrollment Intelligence',
+      description: 'Market intelligence and enrollment automation insights for Alpine County martial arts schools by Ammar Alkheder.',
       inLanguage: 'en-US',
       publisher: { '@id': `${SITE_URL}/#organization` },
       author: { '@id': `${SITE_URL}/#founder` },
@@ -377,16 +377,16 @@ export default function SEO({
       {noindex && <meta name="robots" content="noindex,nofollow" />}
       {!noindex && <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />}
 
-      {/* Geo-targeting — Alameda hyper-local */}
+      {/* Geo-targeting — Alpine hyper-local */}
       <meta name="geo.region" content="US-CA" />
-      <meta name="geo.placename" content="Alameda" />
+      <meta name="geo.placename" content="Alpine" />
       <meta name="geo.position" content="37.7652;-122.2416" />
       <meta name="ICBM" content="37.7652, -122.2416" />
 
       {/* Extended keywords for indexing */}
       <meta
         name="keywords"
-        content={`MatBoss, MatBoss Official Website, ${FOUNDER}, Alameda martial arts, enrollment automation, BJJ academy Alameda, martial arts school management, no-show recovery, Alameda dojo, martial arts enrollment system, dojo automation Alameda, karate school Alameda, MMA gym Alameda, martial arts CRM, trial student conversion, enrollment leakage, Alameda BJJ, East Bay martial arts, martial arts business software, dojo management system, martial arts SaaS Alameda`}
+        content={`MatBoss, MatBoss Official Website, ${FOUNDER}, Alpine martial arts, enrollment automation, BJJ academy Alpine, martial arts school management, no-show recovery, Alpine dojo, martial arts enrollment system, dojo automation Alpine, karate school Alpine, MMA gym Alpine, martial arts CRM, trial student conversion, enrollment leakage, Alpine BJJ, East Bay martial arts, martial arts business software, dojo management system, martial arts SaaS Alpine`}
       />
 
       {/* Author */}
@@ -403,7 +403,7 @@ export default function SEO({
       <meta property="og:image" content={pageImage} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
-      <meta property="og:image:alt" content={`${SITE_NAME} — Enrollment Automation for Alameda Martial Arts Schools`} />
+      <meta property="og:image:alt" content={`${SITE_NAME} — Enrollment Automation for Alpine Martial Arts Schools`} />
       <meta property="og:locale" content="en_US" />
 
       {/* Article-specific OG */}
@@ -416,7 +416,7 @@ export default function SEO({
       <meta name="twitter:title" content={pageTitle} />
       <meta name="twitter:description" content={pageDesc} />
       <meta name="twitter:image" content={pageImage} />
-      <meta name="twitter:image:alt" content={`${SITE_NAME} — Alameda Martial Arts Enrollment Automation`} />
+      <meta name="twitter:image:alt" content={`${SITE_NAME} — Alpine Martial Arts Enrollment Automation`} />
 
       {/* Structured Data — all schemas injected at once */}
       {schemas.map((schema, i) => (
