@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for Alpine schools',
-  '2 Alpine BJJ academies booked this morning',
-  'New: Enrollment leakage report available for Alpine dojos',
+  'Only 3 diagnosis slots left this week for Amador schools',
+  '2 Amador BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Amador dojos',
   'East Bay martial arts schools recovered 47 no-shows last month',
   'A Park Street dojo just locked in their Enrollment Engine',
-  '92% of Alpine trial no-shows never rebook — unless automated',
+  '92% of Amador trial no-shows never rebook — unless automated',
   'A Bay Farm karate school added 6 students last month with MatBoss',
-  'Limited availability — Alpine Leakage Diagnosis filling fast',
+  'Limited availability — Amador Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {
