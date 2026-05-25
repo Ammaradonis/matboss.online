@@ -320,7 +320,7 @@ async function sendOtpEmail(payload: {
     console.error('OTP email webhook failed:', err?.message, err?.stack);
     return {
       ok: false,
-      reason: err?.message || smtpFailure || 'OTP email webhook failed',
+      reason: err?.message || lastFailure || 'OTP email webhook failed',
     };
   }
 }

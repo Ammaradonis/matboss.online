@@ -38,14 +38,14 @@ export default function HeroSection() {
         <div className="text-center mb-5 sm:mb-6">
           <span className="inline-flex items-center justify-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-2 text-center text-[10px] font-mono font-bold leading-relaxed tracking-wider text-dojo-red sm:px-4 sm:py-1.5 sm:text-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-dojo-red animate-pulse" />
-            ENROLLMENT AUTOMATION — AMADOR EXCLUSIVE
+            ENROLLMENT AUTOMATION — BUTTE EXCLUSIVE
           </span>
         </div>
 
         {/* Headline */}
         <div className="text-center mb-5">
           <TypewriterHeadline
-            text="Amador Martial Arts Schools — Stop Losing Students to No-Shows."
+            text="Butte Martial Arts Schools — Stop Losing Students to No-Shows."
             as="h1"
             className="text-[2.85rem] leading-[0.95] text-white sm:text-5xl md:text-6xl lg:text-7xl"
             speed={35}
