@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for Calaveras schools',
-  '2 Calaveras BJJ academies booked this morning',
-  'New: Enrollment leakage report available for Calaveras dojos',
+  'Only 3 diagnosis slots left this week for Colusa schools',
+  '2 Colusa BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Colusa dojos',
   'East Bay martial arts schools recovered 47 no-shows last month',
   'A Park Street dojo just locked in their Enrollment Engine',
-  '92% of Calaveras trial no-shows never rebook — unless automated',
+  '92% of Colusa trial no-shows never rebook — unless automated',
   'A Bay Farm karate school added 6 students last month with MatBoss',
-  'Limited availability — Calaveras Leakage Diagnosis filling fast',
+  'Limited availability — Colusa Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {
