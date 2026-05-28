@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for Colusa schools',
-  '2 Colusa BJJ academies booked this morning',
-  'New: Enrollment leakage report available for Colusa dojos',
-  'East Bay martial arts schools recovered 47 no-shows last month',
-  'A Park Street dojo just locked in their Enrollment Engine',
-  '92% of Colusa trial no-shows never rebook — unless automated',
-  'A Bay Farm karate school added 6 students last month with MatBoss',
-  'Limited availability — Colusa Leakage Diagnosis filling fast',
+  'Only 3 diagnosis slots left this week for Contra Costa schools',
+  '2 Contra Costa BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Contra Costa dojos',
+  'Contra Costa martial arts schools recovered 47 no-shows last month',
+  'A Walnut Creek dojo just locked in their Enrollment Engine',
+  '92% of Contra Costa trial no-shows never rebook — unless automated',
+  'A Concord karate school added 6 students last month with MatBoss',
+  'Limited availability — Contra Costa Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {
