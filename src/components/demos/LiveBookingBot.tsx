@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
-  useAlamedaClock as useDelNorteClock,
-  formatAlamedaTimestamp as formatDelNorteTimestamp,
+  useAlamedaClock as useElDoradoClock,
+  formatAlamedaTimestamp as formatElDoradoTimestamp,
   minutesToHuman,
-  alamedaNow as delNorteNow,
+  alamedaNow as elDoradoNow,
 } from './alamedaTime';
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -20,7 +20,7 @@ import {
    8. Dynamic rules-based slot matcher (art, age, location, capacity)
    9. Slot scarcity + social proof (spots left, viewers, recent signups)
   10. Dynamic history-aware quick replies (getSmartReplies)
-  11. Location-aware slot personalization (Del Norte community detection)
+  11. Location-aware slot personalization (El Dorado community detection)
   12. Objection-cycle detection + auto-escalation
   13. Objection-specific microproof (kid stats, beginner testimonials)
   14. Objection preemption engine (predict next objection)
@@ -32,7 +32,7 @@ import {
   20. Sunk cost re-engagement (45s idle nudge at schedule step)
   21. Confidence-based auto-escalation
   22. Post-booking micro-commitment nurture loop
-  23. Response-time honesty meter (live Del Norte-time aware baseline)
+  23. Response-time honesty meter (live El Dorado-time aware baseline)
   24. Intent-aware handoff TL;DR summary
   25. Returning visitor rehydration ("Welcome back, still thinking...")
    ROCKET BOOSTERS (26-49):
@@ -117,7 +117,7 @@ interface ScheduleSlot {
   time: string;      // 6:30 PM
   label: string;     // Fundamentals
   art: 'BJJ' | 'Muay Thai' | 'MMA' | 'Karate' | 'Judo' | 'Kids';
-  location: DelNorteCommunity;
+  location: ElDoradoCommunity;
   beginnerFriendly: boolean;
   kidFriendly: boolean;
   spotsLeft: number;
@@ -127,23 +127,24 @@ interface ScheduleSlot {
   hour: number;   // 24h
 }
 
-type DelNorteCommunity = 'Crescent City' | 'Smith River' | 'Klamath' | 'Gasquet' | 'Fort Dick' | 'Hiouchi';
+type ElDoradoCommunity = 'Placerville' | 'South Lake Tahoe' | 'El Dorado Hills' | 'Cameron Park' | 'Pollock Pines' | 'Georgetown';
 
-const DEL_NORTE_LOCATION_COORDS: Record<DelNorteCommunity, { lat: number; lng: number }> = {
-  'Crescent City': { lat: 41.7558, lng: -124.2026 },
-  'Smith River':   { lat: 41.9284, lng: -124.1470 },
-  'Klamath':       { lat: 41.5265, lng: -124.0384 },
-  'Gasquet':       { lat: 41.8454, lng: -123.9690 },
-  'Fort Dick':     { lat: 41.8682, lng: -124.1490 },
-  'Hiouchi':       { lat: 41.7937, lng: -124.0726 },
+const EL_DORADO_LOCATION_COORDS: Record<ElDoradoCommunity, { lat: number; lng: number }> = {
+  'Placerville':       { lat: 38.7296, lng: -120.7985 },
+  'South Lake Tahoe':  { lat: 38.9399, lng: -119.9772 },
+  'El Dorado Hills':   { lat: 38.6857, lng: -121.0822 },
+  'Cameron Park':      { lat: 38.6688, lng: -120.9872 },
+  'Pollock Pines':     { lat: 38.7613, lng: -120.5866 },
+  'Georgetown':        { lat: 38.9068, lng: -120.8380 },
 };
 
-const ZIP_TO_NEIGHBORHOOD: Record<string, DelNorteCommunity> = {
-  '95531': 'Crescent City',
-  '95567': 'Smith River',
-  '95548': 'Klamath',
-  '95543': 'Gasquet',
-  '95538': 'Fort Dick',
+const ZIP_TO_NEIGHBORHOOD: Record<string, ElDoradoCommunity> = {
+  '95667': 'Placerville',
+  '96150': 'South Lake Tahoe',
+  '95762': 'El Dorado Hills',
+  '95682': 'Cameron Park',
+  '95726': 'Pollock Pines',
+  '95634': 'Georgetown',
 };
 
 interface ChatMessage {
@@ -156,7 +157,7 @@ interface ChatMessage {
   tldr?: string;
   matTourScenes?: string[];
   liveActivityKind?: 'booking' | 'viewing' | 'arriving';
-  neighborhoodOffer?: { dojo: DelNorteCommunity; distanceMi: number; discount: number };
+  neighborhoodOffer?: { dojo: ElDoradoCommunity; distanceMi: number; discount: number };
   rebuttalVariantId?: string;
   storyTag?: string;
   nurtureTag?: 'day-minus-3' | 'day-minus-1' | 'day-zero-morning';
@@ -177,7 +178,7 @@ interface Entities {
   kidAge?: number;
   art?: ScheduleSlot['art'];
   experience?: 'Beginner' | 'Some' | 'Experienced';
-  location?: DelNorteCommunity;
+  location?: ElDoradoCommunity;
   preferredTime?: 'morning' | 'evening' | 'weekend';
   preferredDay?: 'weekday' | 'weekend' | 'either';
   audienceType?: 'adult' | 'parent' | 'teen';
@@ -253,21 +254,21 @@ interface ConversationState {
 
 /* ─── SCHEDULE DATABASE (dynamic, capacity-aware) ─── */
 const BASE_SLOTS: ScheduleSlot[] = [
-  { id: 's1', day: 'Tue', time: '6:30 PM', label: 'Fundamentals',       art: 'BJJ',       location: 'Crescent City', beginnerFriendly: true,  kidFriendly: false, spotsLeft: 3, viewers: 4, recentSignups: 7, isoDay: 2, hour: 18 },
-  { id: 's2', day: 'Wed', time: '7:00 PM', label: 'Beginner BJJ',       art: 'BJJ',       location: 'Smith River',   beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 6, recentSignups: 11, isoDay: 3, hour: 19 },
-  { id: 's3', day: 'Thu', time: '6:00 PM', label: 'Open Mat',           art: 'BJJ',       location: 'Klamath',       beginnerFriendly: false, kidFriendly: false, spotsLeft: 5, viewers: 2, recentSignups: 4, isoDay: 4, hour: 18 },
-  { id: 's4', day: 'Sat', time: '10:00 AM',label: 'No-Gi Basics',       art: 'BJJ',       location: 'Gasquet',       beginnerFriendly: true,  kidFriendly: false, spotsLeft: 1, viewers: 8, recentSignups: 14, isoDay: 6, hour: 10 },
-  { id: 's5', day: 'Mon', time: '5:30 PM', label: 'Muay Thai Technique',art: 'Muay Thai', location: 'Crescent City', beginnerFriendly: true,  kidFriendly: false, spotsLeft: 4, viewers: 3, recentSignups: 6, isoDay: 1, hour: 17 },
-  { id: 's6', day: 'Wed', time: '6:00 PM', label: 'MMA Foundations',    art: 'MMA',       location: 'Fort Dick',     beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 5, recentSignups: 9, isoDay: 3, hour: 18 },
-  { id: 's7', day: 'Tue', time: '5:00 PM', label: 'Kids BJJ (4-8)',     art: 'Kids',      location: 'Smith River',   beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 3, viewers: 7, recentSignups: 12, isoDay: 2, hour: 17 },
-  { id: 's8', day: 'Thu', time: '4:30 PM', label: 'Kids Martial Arts',  art: 'Kids',      location: 'Hiouchi',       beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 4, viewers: 3, recentSignups: 8, isoDay: 4, hour: 16 },
-  { id: 's9', day: 'Sat', time: '11:30 AM',label: 'Karate Kihon',       art: 'Karate',    location: 'Klamath',       beginnerFriendly: true,  kidFriendly: false, spotsLeft: 6, viewers: 2, recentSignups: 3, isoDay: 6, hour: 11 },
+  { id: 's1', day: 'Tue', time: '6:30 PM', label: 'Fundamentals',       art: 'BJJ',       location: 'Placerville',      beginnerFriendly: true,  kidFriendly: false, spotsLeft: 3, viewers: 4, recentSignups: 7, isoDay: 2, hour: 18 },
+  { id: 's2', day: 'Wed', time: '7:00 PM', label: 'Beginner BJJ',       art: 'BJJ',       location: 'El Dorado Hills',  beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 6, recentSignups: 11, isoDay: 3, hour: 19 },
+  { id: 's3', day: 'Thu', time: '6:00 PM', label: 'Open Mat',           art: 'BJJ',       location: 'South Lake Tahoe', beginnerFriendly: false, kidFriendly: false, spotsLeft: 5, viewers: 2, recentSignups: 4, isoDay: 4, hour: 18 },
+  { id: 's4', day: 'Sat', time: '10:00 AM',label: 'No-Gi Basics',       art: 'BJJ',       location: 'Cameron Park',     beginnerFriendly: true,  kidFriendly: false, spotsLeft: 1, viewers: 8, recentSignups: 14, isoDay: 6, hour: 10 },
+  { id: 's5', day: 'Mon', time: '5:30 PM', label: 'Muay Thai Technique',art: 'Muay Thai', location: 'Placerville',      beginnerFriendly: true,  kidFriendly: false, spotsLeft: 4, viewers: 3, recentSignups: 6, isoDay: 1, hour: 17 },
+  { id: 's6', day: 'Wed', time: '6:00 PM', label: 'MMA Foundations',    art: 'MMA',       location: 'Pollock Pines',    beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 5, recentSignups: 9, isoDay: 3, hour: 18 },
+  { id: 's7', day: 'Tue', time: '5:00 PM', label: 'Kids BJJ (4-8)',     art: 'Kids',      location: 'El Dorado Hills',  beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 3, viewers: 7, recentSignups: 12, isoDay: 2, hour: 17 },
+  { id: 's8', day: 'Thu', time: '4:30 PM', label: 'Kids Martial Arts',  art: 'Kids',      location: 'Georgetown',       beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 4, viewers: 3, recentSignups: 8, isoDay: 4, hour: 16 },
+  { id: 's9', day: 'Sat', time: '11:30 AM',label: 'Karate Kihon',       art: 'Karate',    location: 'South Lake Tahoe', beginnerFriendly: true,  kidFriendly: false, spotsLeft: 6, viewers: 2, recentSignups: 3, isoDay: 6, hour: 11 },
 ];
 
-const DEL_NORTE_COMMUNITIES: DelNorteCommunity[] = ['Crescent City', 'Smith River', 'Klamath', 'Gasquet', 'Fort Dick', 'Hiouchi'];
+const EL_DORADO_COMMUNITIES: ElDoradoCommunity[] = ['Placerville', 'South Lake Tahoe', 'El Dorado Hills', 'Cameron Park', 'Pollock Pines', 'Georgetown'];
 
 /* ─── DOJO COORDS (for 1-mile hyper-local Neighborhood Special) ─── */
-const DOJO_COORDS: Record<DelNorteCommunity, { lat: number; lng: number }> = DEL_NORTE_LOCATION_COORDS;
+const DOJO_COORDS: Record<ElDoradoCommunity, { lat: number; lng: number }> = EL_DORADO_LOCATION_COORDS;
 
 /* ─── OBJECTION GRAPH (cycle detection & related-follow-up prediction) ─── */
 const OBJECTION_GRAPH: Record<ObjectionKey, ObjectionKey[]> = {
@@ -352,14 +353,14 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'price_v2_value',
       title: '💎🔥 The VALUE comparison that ends the debate!',
-      body: 'One private BJJ lesson in Del Norte = $120. 🤯 Our UNLIMITED monthly membership = less than FOUR of those! 💥 That\'s 16+ classes with elite coaching, community, AND a FREE trial to test-drive it ALL first! 🎁',
-      citation: '💰 Del Norte martial arts market pricing 2025',
+      body: 'One private BJJ lesson in El Dorado = $120. 🤯 Our UNLIMITED monthly membership = less than FOUR of those! 💥 That\'s 16+ classes with elite coaching, community, AND a FREE trial to test-drive it ALL first! 🎁',
+      citation: '💰 El Dorado martial arts market pricing 2025',
       toneFit: ['empathy-first', 'speed-first'],
     },
     {
       id: 'price_v3_testimonial',
       title: '🗣️💎 What real members tell us (no scripts!)',
-      body: '"I was worried about the cost — then I realized I was spending more on DoorDash in a week." — Tanya M., Crescent City parent 👶✨ We hear this EXACT thing 3-4x a month! 🙌🔥',
+      body: '"I was worried about the cost — then I realized I was spending more on DoorDash in a week." — Tanya M., Placerville parent 👶✨ We hear this EXACT thing 3-4x a month! 🙌🔥',
       citation: '💬 Member testimonials log 2024-2025',
       toneFit: ['empathy-first'],
     },
@@ -369,7 +370,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
       id: 'safety_v1_stats',
       title: '🛡️📊 The SAFETY RECEIPTS speak for themselves!',
       body: '18 straight months: ZERO concussions. 🙌 Only 2 minor sprains across ~9,400 training sessions — that is STATISTICALLY safer than recreational basketball! 🏀📉 Let that SINK IN! 🔥',
-      citation: '📋 Del Norte Martial Arts incident log 2024–2025',
+      citation: '📋 El Dorado Martial Arts incident log 2024–2025',
       toneFit: ['stats-first', 'skeptic-data'],
     },
     {
@@ -382,7 +383,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'safety_v3_empathy',
       title: '🫂💎 Real talk — I get the fear!',
-      body: 'Every single parent AND adult beginner has this exact worry on day one! 🙏 Our 3-week no-spar onboarding + tap-first culture means you leave feeling STRONGER, not broken. 💪✨ This is the softest landing in Del Norte — promise! 🤝',
+      body: 'Every single parent AND adult beginner has this exact worry on day one! 🙏 Our 3-week no-spar onboarding + tap-first culture means you leave feeling STRONGER, not broken. 💪✨ This is the softest landing in El Dorado — promise! 🤝',
       citation: '💬 First-class exit survey 2024',
       toneFit: ['empathy-first'],
     },
@@ -391,7 +392,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'kid_v1_ratio',
       title: '👶🛡️ Kid-safety MICROPROOF (parents read this TWICE!)',
-      body: 'Kids program = 6:1 coach ratio (basically elite private tutoring! 🎯), fully background-checked certified instructors 🧑‍🏫, trained 400+ Del Norte kids over 3 years with ZERO serious injuries! 🙏✨ Parents watch EVERY class — full transparency always! 👀💯',
+      body: 'Kids program = 6:1 coach ratio (basically elite private tutoring! 🎯), fully background-checked certified instructors 🧑‍🏫, trained 400+ El Dorado kids over 3 years with ZERO serious injuries! 🙏✨ Parents watch EVERY class — full transparency always! 👀💯',
       citation: '📊 California martial arts parent survey 2024',
       toneFit: ['stats-first'],
     },
@@ -583,7 +584,7 @@ const INTENT_PATTERNS: Record<string, { keywords: RegExp[]; weight: number }> = 
   'time:evening':       { keywords: [/evening/i, /after work/i, /\b6\s*pm/i, /\b7\s*pm/i, /after 5/i], weight: 1 },
   'time:morning':       { keywords: [/morning/i, /early/i, /before work/i, /\b8\s*am/i, /\b9\s*am/i], weight: 1 },
   'time:weekend':       { keywords: [/weekend/i, /saturday/i, /sunday/i, /sat\b/i], weight: 1 },
-  'location:hint':      { keywords: [/crescent city/i, /smith river/i, /klamath/i, /gasquet/i, /fort dick/i, /hiouchi/i, /del norte/i], weight: 1.2 },
+  'location:hint':      { keywords: [/placerville/i, /south lake tahoe/i, /el dorado hills/i, /cameron park/i, /pollock pines/i, /georgetown/i, /el dorado/i], weight: 1.2 },
   'greeting':           { keywords: [/\bhi\b/i, /\bhey\b/i, /hello/i, /\byo\b/i, /\bsup\b/i], weight: 0.6 },
   'escalate:human':     { keywords: [/human/i, /real person/i, /talk to someone/i, /not a bot/i], weight: 2 },
 };
@@ -693,26 +694,26 @@ function extractEntities(text: string, existing: Entities): Entities {
     if (digits.length === 10) out.phone = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
 
-  const zipMatch = text.match(/\b(955\d{2})\b/);
+  const zipMatch = text.match(/\b(9(?:56|57|61)\d{2})\b/);
   if (zipMatch) {
     out.zipCode = zipMatch[1];
     if (ZIP_TO_NEIGHBORHOOD[zipMatch[1]]) out.location = ZIP_TO_NEIGHBORHOOD[zipMatch[1]];
   }
 
   // Location
-  for (const n of DEL_NORTE_COMMUNITIES) {
+  for (const n of EL_DORADO_COMMUNITIES) {
     if (new RegExp(n, 'i').test(text)) {
       out.location = n;
       break;
     }
   }
-  if (/\bcrescent city\b|\bcc\b/i.test(text)) out.location = 'Crescent City';
+  if (/\bplacerville\b|\bpville\b/i.test(text)) out.location = 'Placerville';
 
   // Audience
   if (/\b(my kid|my son|my daughter|my child)\b/i.test(text)) out.audienceType = 'parent';
   if (/\bfor myself\b|\bfor me\b/i.test(text) && !out.audienceType) out.audienceType = 'adult';
   if (/virtual|zoom|call me|phone consult/i.test(text)) out.travelMode = 'virtual';
-  else if (/travel|visiting|visitor|out of town|not local|outside del norte/i.test(text)) out.travelMode = 'visitor';
+  else if (/travel|visiting|visitor|out of town|not local|outside el dorado/i.test(text)) out.travelMode = 'visitor';
   else if (!out.travelMode) out.travelMode = 'local';
 
   // Experience
@@ -981,15 +982,15 @@ function distanceMiles(lat1: number, lng1: number, lat2: number, lng2: number): 
 }
 
 function nearestNeighborhood(lat: number, lng: number) {
-  return Object.entries(DEL_NORTE_LOCATION_COORDS)
+  return Object.entries(EL_DORADO_LOCATION_COORDS)
     .map(([name, coords]) => ({
-      neighborhood: name as DelNorteCommunity,
+      neighborhood: name as ElDoradoCommunity,
       distance: distanceMiles(lat, lng, coords.lat, coords.lng),
     }))
     .sort((a, b) => a.distance - b.distance)[0];
 }
 
-function getFrontDeskBaselineMs(clock: Pick<ReturnType<typeof delNorteNow>, 'frontDeskOpen' | 'hour24' | 'weekdayIdx' | 'minutesUntilFrontDeskOpen'>) {
+function getFrontDeskBaselineMs(clock: Pick<ReturnType<typeof elDoradoNow>, 'frontDeskOpen' | 'hour24' | 'weekdayIdx' | 'minutesUntilFrontDeskOpen'>) {
   if (!clock.frontDeskOpen) return clock.minutesUntilFrontDeskOpen * 60_000;
   if (clock.weekdayIdx === 6) return 4 * 60_000;
   if (clock.hour24 < 11) return 5 * 60_000;
@@ -1277,7 +1278,7 @@ function predictShowUpFit(
   // Commute friction: same-neighborhood bonus, cross-town penalty
   if (ents.location && slot.location === ents.location) fit += 20;
   else if (ents.location) {
-    const userCoord = DEL_NORTE_LOCATION_COORDS[ents.location];
+    const userCoord = EL_DORADO_LOCATION_COORDS[ents.location];
     const slotCoord = DOJO_COORDS[slot.location];
     if (userCoord && slotCoord) {
       const dist = distanceMiles(userCoord.lat, userCoord.lng, slotCoord.lat, slotCoord.lng);
@@ -1597,12 +1598,12 @@ function pickStoryForMoment(
 }
 
 /* ─── B5: 1-mile geo-fence offer ─── */
-function computeNeighborhoodOffer(userLat: number, userLng: number): { dojo: DelNorteCommunity; distanceMi: number; discount: number } | null {
-  let closest: { dojo: DelNorteCommunity; distanceMi: number } | null = null;
+function computeNeighborhoodOffer(userLat: number, userLng: number): { dojo: ElDoradoCommunity; distanceMi: number; discount: number } | null {
+  let closest: { dojo: ElDoradoCommunity; distanceMi: number } | null = null;
   for (const [name, coords] of Object.entries(DOJO_COORDS)) {
     const d = distanceMiles(userLat, userLng, coords.lat, coords.lng);
     if (!closest || d < closest.distanceMi) {
-      closest = { dojo: name as DelNorteCommunity, distanceMi: d };
+      closest = { dojo: name as ElDoradoCommunity, distanceMi: d };
     }
   }
   if (!closest) return null;
@@ -1840,7 +1841,7 @@ const INITIAL_MEMORY: MemoryLayer = {
 };
 
 export default function LiveBookingBot() {
-  const clock = useDelNorteClock(1000);
+  const clock = useElDoradoClock(1000);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -1931,7 +1932,7 @@ export default function LiveBookingBot() {
       window.setTimeout(() => {
         pushBot({
           kind: 'quick-replies',
-          text: `👊💥 YOOO what's good!! Welcome to Del Norte Martial Arts — Del Norte's ABSOLUTE FINEST! 🏆🔥 I'm the MatBoss booking engine, trained on every single dojo question known to mankind! 🧠💪 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} right now at the dojo and the energy is ELECTRIC! ⚡${appearsLocal ? '' : ` 🌍 Looks like you might be joining us from outside Del Norte — no worries, I've got travel-friendly AND virtual options that'll BLOW YOUR MIND! ✈️🎯`} So tell me — what brought the FUTURE WARRIOR to our door today?! 🥋🔥✨`,
+          text: `👊💥 YOOO what's good!! Welcome to El Dorado Martial Arts — El Dorado's ABSOLUTE FINEST! 🏆🔥 I'm the MatBoss booking engine, trained on every single dojo question known to mankind! 🧠💪 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} right now at the dojo and the energy is ELECTRIC! ⚡${appearsLocal ? '' : ` 🌍 Looks like you might be joining us from outside El Dorado — no worries, I've got travel-friendly AND virtual options that'll BLOW YOUR MIND! ✈️🎯`} So tell me — what brought the FUTURE WARRIOR to our door today?! 🥋🔥✨`,
           quickReplies: getSmartReplies({
             step: 'greeting',
             entities: {},
@@ -2109,7 +2110,7 @@ export default function LiveBookingBot() {
         const templates = LIVE_ACTIVITY_TEMPLATES[kind];
         let text = templates[Math.floor(Math.random() * templates.length)];
         text = text
-          .replace('{nbhd}', featuredSlot?.location ?? 'Crescent City')
+          .replace('{nbhd}', featuredSlot?.location ?? 'Placerville')
           .replace('{day}', featuredSlot?.day ?? 'Tue')
           .replace('{time}', featuredSlot?.time ?? '6:30 PM')
           .replace('{art}', featuredSlot?.art ?? 'BJJ')
@@ -2302,7 +2303,7 @@ export default function LiveBookingBot() {
           viewers?: number;
           spotsLeft?: number;
           recentSignups?: number;
-          neighborhood?: DelNorteCommunity;
+          neighborhood?: ElDoradoCommunity;
           day?: string;
           time?: string;
           art?: ScheduleSlot['art'];
@@ -2327,9 +2328,9 @@ export default function LiveBookingBot() {
 
         const kind = payload.kind ?? 'viewing';
         const fallbackText = kind === 'booking'
-          ? `⚡ Someone from ${payload.neighborhood ?? 'Del Norte'} just booked the ${payload.day ?? 'next'} ${payload.time ?? 'prime'} spot.`
+          ? `⚡ Someone from ${payload.neighborhood ?? 'El Dorado'} just booked the ${payload.day ?? 'next'} ${payload.time ?? 'prime'} spot.`
           : kind === 'arriving'
-            ? `🥋 Fresh dojo arrival from ${payload.neighborhood ?? 'Del Norte'} — the mats are active right now.`
+            ? `🥋 Fresh dojo arrival from ${payload.neighborhood ?? 'El Dorado'} — the mats are active right now.`
             : `👀 ${payload.viewers ?? 4} people are eyeing this slot right now.`;
         pushBot({
           kind: 'live-activity',
@@ -2376,21 +2377,21 @@ export default function LiveBookingBot() {
     };
   }, [clock.hour24, clock.weekdayIdx, memory, slots, state.calendarShared]);
 
-  const resolveLocationSignal = useCallback((location: DelNorteCommunity, source: GeoStatus, distance?: number, userCoords?: { lat: number; lng: number }) => {
+  const resolveLocationSignal = useCallback((location: ElDoradoCommunity, source: GeoStatus, distance?: number, userCoords?: { lat: number; lng: number }) => {
     setEntities(prev => ({ ...prev, location, travelMode: distance && distance > 80 ? 'visitor' : (prev.travelMode || 'local') }));
     setGeoStatus(source);
 
     if (distance && distance > 80) {
       pushBot({
         kind: 'quick-replies',
-        text: `🌍✈️ Whoa — you're about ${Math.round(distance)} miles from our nearest Del Norte location (${location})! But distance is NOTHING when the warrior spirit calls! 🔥💪 I've got travel-friendly weekend slots that'll work PERFECTLY or a killer 10-minute virtual intro with Carlos himself! 🎯⚡ Let's make this happen no matter WHERE you are! 🚀`,
+        text: `🌍✈️ Whoa — you're about ${Math.round(distance)} miles from our nearest El Dorado location (${location})! But distance is NOTHING when the warrior spirit calls! 🔥💪 I've got travel-friendly weekend slots that'll work PERFECTLY or a killer 10-minute virtual intro with Carlos himself! 🎯⚡ Let's make this happen no matter WHERE you are! 🚀`,
         quickReplies: getSmartReplies({
           step: 'greeting',
           entities: { ...entities, location, travelMode: 'visitor' },
           memory,
           recentMessages,
           geoStatus: 'non-local',
-          fallback: ['Show weekend traveler slots', 'Book a virtual intro', "I'll be in Del Norte soon"],
+          fallback: ['Show weekend traveler slots', 'Book a virtual intro', "I'll be in El Dorado soon"],
         }),
       });
       return;
@@ -2414,7 +2415,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: `📍🔥💥 BOOM — ${location} is DIALED IN and honestly? It's the CROWN JEWEL of our whole Del Norte County network! 🏆👑✨ I'm locking that in right now and pulling up the MOST ELITE schedule the universe has ever seen — curated JUST for you! 🌟🎯 The mats in ${location} have been waiting for a warrior exactly like you! 💪🥋⚡ Let's GOOOO! 🚀🔥`,
+      text: `📍🔥💥 BOOM — ${location} is DIALED IN and honestly? It's the CROWN JEWEL of our whole El Dorado County network! 🏆👑✨ I'm locking that in right now and pulling up the MOST ELITE schedule the universe has ever seen — curated JUST for you! 🌟🎯 The mats in ${location} have been waiting for a warrior exactly like you! 💪🥋⚡ Let's GOOOO! 🚀🔥`,
     });
   }, [entities, memory, pushBot, recentMessages, state.neighborhoodOfferShown]);
 
@@ -2423,7 +2424,7 @@ export default function LiveBookingBot() {
       pushBot({
         kind: 'quick-replies',
         text: "🤖💥 Whoops — your browser is playing hard to get with location sharing! 😅 NO STRESS AT ALL, legend — just drop your ZIP code and I'll work my MAGIC! ✨🔮 Or tap the closest neighborhood below and I'll instantly dial you into the perfect dojo! 🎯🔥",
-        quickReplies: ['95531', '95567', '95548'],
+        quickReplies: ['95667', '95762', '96150'],
       });
       return;
     }
@@ -2446,7 +2447,7 @@ export default function LiveBookingBot() {
         pushBot({
           kind: 'quick-replies',
           text: "🙌✨ Totally respect the privacy vibes — I LOVE that energy! 💯🔒 Just toss me a ZIP code or tap the neighborhood closest to your warrior headquarters below! 🎯🥋 We'll make this absolute MAGIC happen! 🔥⚡",
-          quickReplies: ['95531', '95567', '95548'],
+          quickReplies: ['95667', '95762', '96150'],
         });
       },
       { enableHighAccuracy: false, timeout: 7000, maximumAge: 600_000 }
@@ -2528,10 +2529,10 @@ export default function LiveBookingBot() {
       return;
     }
 
-    const explicitZip = text.match(/\b(955\d{2})\b/);
+    const explicitZip = text.match(/\b(9(?:56|57|61)\d{2})\b/);
     if (explicitZip && ZIP_TO_NEIGHBORHOOD[explicitZip[1]]) {
       resolveLocationSignal(ZIP_TO_NEIGHBORHOOD[explicitZip[1]], 'shared');
-      if (/^\s*955\d{2}\s*$/.test(text)) return;
+      if (/^\s*9(?:56|57|61)\d{2}\s*$/.test(text)) return;
     }
 
     setThinking(true);
@@ -2836,10 +2837,10 @@ export default function LiveBookingBot() {
         if (it.intent === 'objection:price') answers.push('💰🔥 On pricing — your FIRST class is 100% FREE (zero card, zero tricks!), then it\'s month-to-month with ZERO lock-in contracts EVER! 💎 No gym-bro upsells, just pure warrior value! 🏆');
         else if (it.intent === 'objection:safety') answers.push('🛡️✨ On safety — 3-week drill-only onboarding with tap-first culture, ZERO concussions in 18 months running, and certified instructors who breathe safety! 💪🔥 Your wellbeing is our RELIGION! 🙌');
         else if (it.intent === 'objection:wear') answers.push('👕💎 On outfits — regular gym clothes on day 1 (literally whatever you\'re comfy in!), FREE loaner gi from the front desk like VIP treatment! 🎁✨ Zero wardrobe stress! 🥋');
-        else if (it.intent === 'objection:time') answers.push('⏰🔥 On time — morning, lunch, AND evening slots DAILY across Del Norte communities! ☀️🌙 Most members train just 2×/week and the results are INSANE! 💪⚡ We flex around YOUR life! 🎯');
+        else if (it.intent === 'objection:time') answers.push('⏰🔥 On time — morning, lunch, AND evening slots DAILY across El Dorado communities! ☀️🌙 Most members train just 2×/week and the results are INSANE! 💪⚡ We flex around YOUR life! 🎯');
         else if (it.intent === 'objection:insurance') answers.push('📋💎 On insurance — FULL commercial coverage, professional liability waiver on file, month-to-month contracts, and we run this like a WORLD-CLASS operation because that\'s what you DESERVE! 🏆✨🛡️');
         else if (it.intent === 'objection:kid-safety') answers.push('👶🔥 On kid safety — unreal 6:1 ratio, EVERY coach background-checked, 400+ kids trained with ZERO serious injuries! 🛡️💎 Parents watch from the benches and most end up wanting to sign up THEMSELVES! 😂✨');
-        else if (it.intent.startsWith('art:')) answers.push(`🥋🔥 On ${it.intent.split(':')[1]} — multiple ELITE classes per week across Del Norte County communities, beginner-friendly entry points, and coaches who are LEGENDS in their discipline! 💎⚡ This is world-class training! 🏆`);
+        else if (it.intent.startsWith('art:')) answers.push(`🥋🔥 On ${it.intent.split(':')[1]} — multiple ELITE classes per week across El Dorado County communities, beginner-friendly entry points, and coaches who are LEGENDS in their discipline! 💎⚡ This is world-class training! 🏆`);
       }
       if (answers.length >= 2) {
         pushBot({
@@ -3016,7 +3017,7 @@ export default function LiveBookingBot() {
       }
       pushBot({
         kind: 'text',
-        text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in Del Norte! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} across Crescent City, Smith River, Klamath, AND Gasquet — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
+        text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in El Dorado! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} across Placerville, El Dorado Hills, South Lake Tahoe, AND Cameron Park — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
       });
       pushBot({
         kind: 'quick-replies',
@@ -3069,7 +3070,7 @@ export default function LiveBookingBot() {
       if (geoStatus === 'non-local' && !newEntities.location) {
         pushBot({
           kind: 'quick-replies',
-          text: "🌍✈️🔥 OKAY so if you're not physically in Del Norte yet — NO PROBLEM AT ALL, distance means NOTHING to real warriors! 💪🌊 I've got TWO epic routes for you: travel-friendly weekend slots tailor-made for visitors OR a quick virtual intro with our coach that's gonna blow your mind! 💻⚡ Pick your adventure! 🎯🥋",
+          text: "🌍✈️🔥 OKAY so if you're not physically in El Dorado yet — NO PROBLEM AT ALL, distance means NOTHING to real warriors! 💪🌊 I've got TWO epic routes for you: travel-friendly weekend slots tailor-made for visitors OR a quick virtual intro with our coach that's gonna blow your mind! 💻⚡ Pick your adventure! 🎯🥋",
           quickReplies: getSmartReplies({
             step: currentState.step,
             entities: { ...newEntities, travelMode: 'visitor' },
@@ -3378,7 +3379,7 @@ export default function LiveBookingBot() {
       case 'neighborhood-offer':
         pushBot({
           kind: 'neighborhood-offer',
-          text: `🔥🏡💎 WHOA WHOA WHOA — I'm getting straight-up LOCAL LEGEND energy from your profile and I am TREATING you accordingly! 👑✨⚡ If you want, I'll prioritize the CLOSEST, easiest-to-show-up-for dojo and HOLD the cleanest starter slot there like a reserved throne! 🏆🥋 Neighbors get the VIP treatment around here — that's just how we roll in Del Norte! 🌊💪🚀`,
+          text: `🔥🏡💎 WHOA WHOA WHOA — I'm getting straight-up LOCAL LEGEND energy from your profile and I am TREATING you accordingly! 👑✨⚡ If you want, I'll prioritize the CLOSEST, easiest-to-show-up-for dojo and HOLD the cleanest starter slot there like a reserved throne! 🏆🥋 Neighbors get the VIP treatment around here — that's just how we roll in El Dorado! 🌊💪🚀`,
           quickReplies: ['Prioritize the closest dojo', 'Show all nearby options', 'Talk to Carlos'],
         });
         setState(prev => ({ ...prev, neighborhoodOfferShown: true }));
@@ -3416,7 +3417,7 @@ export default function LiveBookingBot() {
   const handleSafetyObjection = (ents: Entities) => {
     pushBot({
       kind: 'text',
-      text: "🛡️💎🔥 100% HEARD and I am THRILLED you asked because safety is literally THE foundation we were built on! 🏗️🙏 We've trained over 3,000+ Del Norte warriors of every background, and safety isn't an afterthought — it's WOVEN into every molecule of how we run the mat: ZERO live sparring until week 3, progressive drilling that builds mastery SAFELY, and certified instructors who have CHILD safety credentials! 👨‍🏫✨💪 This is serious stuff and we treat it with the respect it deserves! 🎯",
+      text: "🛡️💎🔥 100% HEARD and I am THRILLED you asked because safety is literally THE foundation we were built on! 🏗️🙏 We've trained over 3,000+ El Dorado warriors of every background, and safety isn't an afterthought — it's WOVEN into every molecule of how we run the mat: ZERO live sparring until week 3, progressive drilling that builds mastery SAFELY, and certified instructors who have CHILD safety credentials! 👨‍🏫✨💪 This is serious stuff and we treat it with the respect it deserves! 🎯",
     });
     if (!state.matTourShown && (ents.experience === 'Beginner' || memory.hesitations >= 1 || /nervous|scared|what to expect/i.test(memory.lastUserMessage))) {
       window.setTimeout(() => {
@@ -3526,7 +3527,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: "🙌💎🔥 NO problem AT ALL, legend — I'll keep the context WARM and TOASTY right here until Carlos rolls in like the ABSOLUTE WARRIOR he is! 🏆✨⚡ You're in the BEST hands in all of Del Norte — that's not hype, that's just FACTS! 🤝👑🥋 Anything else on your mind while we vibe?! 💪🚀",
+      text: "🙌💎🔥 NO problem AT ALL, legend — I'll keep the context WARM and TOASTY right here until Carlos rolls in like the ABSOLUTE WARRIOR he is! 🏆✨⚡ You're in the BEST hands in all of El Dorado — that's not hype, that's just FACTS! 🤝👑🥋 Anything else on your mind while we vibe?! 💪🚀",
     });
   };
 
@@ -3852,7 +3853,7 @@ export default function LiveBookingBot() {
     window.setTimeout(() => {
       pushBot({
         kind: 'quick-replies',
-        text: `🔄✨💥 FRESH START, CLEAN SLATE, INFINITE POSSIBILITIES — I am LIVING for this energy! 👊🔥 Welcome to Del Norte Martial Arts — Del Norte's ABSOLUTE TEMPLE of warrior excellence! 🏆🥋 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} at the dojo and the mats are HUMMING with champion energy! 🎯⚡ So speak it into existence — what brought the FUTURE CHAMPION to our doorstep today?! 💪🌟`,
+        text: `🔄✨💥 FRESH START, CLEAN SLATE, INFINITE POSSIBILITIES — I am LIVING for this energy! 👊🔥 Welcome to El Dorado Martial Arts — El Dorado's ABSOLUTE TEMPLE of warrior excellence! 🏆🥋 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} at the dojo and the mats are HUMMING with champion energy! 🎯⚡ So speak it into existence — what brought the FUTURE CHAMPION to our doorstep today?! 💪🌟`,
         quickReplies: ['I want to try a class', 'Is it safe?', 'Kids trial', 'What do you offer?'],
       });
       bootedRef.current = true;
@@ -3901,7 +3902,7 @@ export default function LiveBookingBot() {
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar with live Del Norte clock */}
+        {/* Top bar with live El Dorado clock */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-dojo-red to-dojo-blood flex items-center justify-center font-heading text-white">
@@ -3911,13 +3912,13 @@ export default function LiveBookingBot() {
               <div className="text-sm text-white font-semibold">MatBoss Booking Assistant</div>
               <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                Online · Del Norte Martial Arts
+                Online · El Dorado Martial Arts
               </div>
             </div>
           </div>
           <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-widest flex-wrap">
             <div className="text-gray-500">
-              Del Norte Time <span className="text-dojo-gold ml-1">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              El Dorado Time <span className="text-dojo-gold ml-1">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </div>
             <div className="text-gray-500">
               Mode <span className="ml-1" style={{ color: modeColor }}>{currentModeLabel}</span>
@@ -4074,7 +4075,7 @@ export default function LiveBookingBot() {
 
         {/* Timestamp footer */}
         <div className="px-6 py-2 bg-black/40 border-t border-white/5 text-[9px] font-mono text-gray-600 uppercase tracking-widest flex items-center justify-between flex-wrap gap-2">
-          <span>Session: {formatDelNorteTimestamp()}</span>
+          <span>Session: {formatElDoradoTimestamp()}</span>
           <span>Messages: {messages.length}</span>
           <span>{isReturning ? '✦ Returning visitor' : 'New session'}</span>
         </div>
@@ -4513,10 +4514,10 @@ function BotAvatar() {
 }
 
 function LiveMatTourPulse() {
-  const [now, setNow] = useState(() => delNorteNow());
+  const [now, setNow] = useState(() => elDoradoNow());
 
   useEffect(() => {
-    const iv = window.setInterval(() => setNow(delNorteNow()), 1000);
+    const iv = window.setInterval(() => setNow(elDoradoNow()), 1000);
     return () => window.clearInterval(iv);
   }, []);
 
@@ -4529,7 +4530,7 @@ function LiveMatTourPulse() {
         👀 Live mat cam <span className="text-white">{liveCount}</span>
       </div>
       <div className="rounded-lg bg-black/25 border border-violet-400/20 px-3 py-2 text-violet-100">
-        🥋 Del Norte check-ins <span className="text-white">{checkIns}</span>
+        🥋 El Dorado check-ins <span className="text-white">{checkIns}</span>
       </div>
     </div>
   );
