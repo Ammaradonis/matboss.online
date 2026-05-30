@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for El Dorado schools',
-  '2 El Dorado BJJ academies booked this morning',
-  'New: Enrollment leakage report available for El Dorado dojos',
-  'El Dorado martial arts schools recovered 47 no-shows last month',
-  'A Placerville dojo just locked in their Enrollment Engine',
-  '92% of El Dorado trial no-shows never rebook — unless automated',
-  'An El Dorado Hills karate school added 6 students last month with MatBoss',
-  'Limited availability — El Dorado Leakage Diagnosis filling fast',
+  'Only 3 diagnosis slots left this week for Fresno schools',
+  '2 Fresno BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Fresno dojos',
+  'Fresno martial arts schools recovered 47 no-shows last month',
+  'A Clovis dojo just locked in their Enrollment Engine',
+  '92% of Fresno trial no-shows never rebook — unless automated',
+  'A Sanger karate school added 6 students last month with MatBoss',
+  'Limited availability — Fresno Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {
