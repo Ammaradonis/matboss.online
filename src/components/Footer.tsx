@@ -97,6 +97,9 @@ export default function Footer() {
             <Link to="/dmarc" className="text-[10px] text-gray-600 hover:text-white transition-colors">
               DMARC Policy
             </Link>
+            <Link to="/login" className="text-[10px] text-gray-600 hover:text-white transition-colors">
+              Account Login
+            </Link>
           </div>
           <p className="max-w-xs text-[10px] text-gray-700 md:text-right">
             Built for Alpine martial arts school owners who refuse to leave money on the mat.

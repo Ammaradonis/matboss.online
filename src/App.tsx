@@ -11,6 +11,8 @@ import NewsPage from './pages/NewsPage';
 import BlogPostPage from './pages/BlogPostPage';
 import DemoPage from './pages/DemoPage';
 import AdminPage from './pages/AdminPage';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
 
 export default function App() {
   return (
@@ -28,6 +30,8 @@ export default function App() {
       <Route path="/news" element={<NewsPage />} />
       <Route path="/news/:category/:slug" element={<BlogPostPage />} />
       <Route path="/admin" element={<AdminPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/dashboard" element={<DashboardPage />} />
     </Routes>
   );
 }
