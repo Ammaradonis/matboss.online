@@ -38,14 +38,14 @@ export default function HeroSection() {
         <div className="text-center mb-5 sm:mb-6">
           <span className="inline-flex items-center justify-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-2 text-center text-[10px] font-mono font-bold leading-relaxed tracking-wider text-dojo-red sm:px-4 sm:py-1.5 sm:text-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-dojo-red animate-pulse" />
-            ENROLLMENT AUTOMATION — IMPERIAL EXCLUSIVE
+            ENROLLMENT AUTOMATION — INYO EXCLUSIVE
           </span>
         </div>
 
         {/* Headline */}
         <div className="text-center mb-5">
           <TypewriterHeadline
-            text="Imperial Martial Arts Schools — Stop Losing Students to No-Shows."
+            text="Inyo Martial Arts Schools — Stop Losing Students to No-Shows."
             as="h1"
             className="text-[2.85rem] leading-[0.95] text-white sm:text-5xl md:text-6xl lg:text-7xl"
             speed={35}
@@ -55,7 +55,7 @@ export default function HeroSection() {
 
         {/* Subheadline */}
         <p className="text-center text-[15px] text-gray-400 sm:text-base md:text-lg max-w-2xl mx-auto mb-6 leading-relaxed">
-          Your Imperial dojo runs on discipline. Your enrollment system should too.
+          Your Inyo dojo runs on discipline. Your enrollment system should too.
           We automate trial booking, reminders, no-show recovery, and enrollment follow-up
           — so you stop bleeding students and start stacking revenue.
         </p>
@@ -67,7 +67,7 @@ export default function HeroSection() {
             'Automated Reminders',
             'Trial-to-Enrollment Engine',
             'Works With Your Existing Software',
-            'Imperial Dojos Only',
+            'Inyo Dojos Only',
           ].map((chip) => (
             <span
               key={chip}
