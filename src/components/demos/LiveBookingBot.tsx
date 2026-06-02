@@ -1856,6 +1856,7 @@ export default function LiveBookingBot() {
   const [lastOfferedSlots, setLastOfferedSlots] = useState<ScheduleSlot[]>([]);
   const [lastActivityAt, setLastActivityAt] = useState<number>(Date.now());
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
   const idleTimerRef = useRef<number | null>(null);
   const strike2TimerRef = useRef<number | null>(null);
@@ -1949,8 +1950,13 @@ export default function LiveBookingBot() {
   }, []);
 
   /* ─── Auto-scroll ─── */
+  // Scroll only the chat's internal message container — never the page itself,
+  // so landing on /demo keeps the visitor at the top instead of jumping here.
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
   }, [messages, thinking]);
 
   /* ─── B6: Three-Strike Idle Re-Engagement Sequence (45s / 3m / 5m escalation) ─── */
@@ -3948,7 +3954,7 @@ export default function LiveBookingBot() {
         <div className="grid md:grid-cols-3 gap-0">
           {/* Messages */}
           <div className="md:col-span-2 border-r border-white/5 flex flex-col" style={{ minHeight: 560 }}>
-            <div className="flex-1 overflow-y-auto p-6 max-h-[620px]">
+            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-6 max-h-[620px]">
               <div className="space-y-4">
                 {messages.map(m => (
                   <MessageBubble key={m.id} message={m} onQuickReply={send} onSlotPick={s => confirmBooking(s)} />
