@@ -43,8 +43,15 @@ This is the most important step. Stripe needs to know where to send payment even
 | **Events**        | Select these specific events:                               |
 
 4. Under "Select events to listen to", search for and check:
-   - `payment_intent.succeeded`
-   - `payment_intent.payment_failed`
+   - `payment_intent.succeeded` — first payment cleared; webhook creates the recurring subscription
+   - `payment_intent.payment_failed` — first payment declined
+   - `payment_intent.requires_action` — bank transfer instructions issued
+   - `payment_intent.partially_funded` — bank transfer partially received
+   - `payment_intent.processing` — ACH/bank settlement pending
+   - `invoice.paid` — recurring $197 charge succeeded (month 2+)
+   - `invoice.payment_failed` — recurring $197 charge declined
+   - `customer.subscription.deleted` — subscription canceled (manual or dunning)
+   - `customer.subscription.updated` — subscription status change (past_due, paused, resumed)
 
 5. Click **"Add endpoint"**.
 
@@ -129,8 +136,9 @@ Customer fills form  ──>  "Check Out" button
                                 v
               ┌─────────────────────────────────┐
               │  Netlify Function:               │
-              │  create-payment-intent           │
-              │  Creates PaymentIntent ($316)    │
+              │  create-subscription (card/ACH)  │
+              │  create-bank-transfer (ACH push) │
+              │  Creates Customer + PI ($316)    │
               │  Returns clientSecret            │
               └──────────────┬──────────────────┘
                              │
@@ -164,10 +172,22 @@ Customer fills form  ──>  "Check Out" button
               │  Routes by event type:           │
               │                                  │
               │  payment_intent.succeeded ──>     │
+              │    Creates $197/mo Subscription   │
+              │    (trial_end = now + 30 days)    │
               │    PAYMENT_SUCCESSFUL_MAKE_WEBHOOK│
               │                                  │
               │  payment_intent.payment_failed ─> │
               │    PAYMENT_FAILED_MAKE_WEBHOOK    │
+              │                                  │
+              │  invoice.paid (recurring) ──────> │
+              │    PAYMENT_SUCCESSFUL_MAKE_WEBHOOK│
+              │                                  │
+              │  invoice.payment_failed ────────> │
+              │    PAYMENT_FAILED_MAKE_WEBHOOK    │
+              │                                  │
+              │  customer.subscription.deleted ─> │
+              │    PAYMENT_FAILED_MAKE_WEBHOOK    │
+              │    (status="canceled")            │
               └─────────────────────────────────┘
 ```
 
@@ -196,4 +216,4 @@ Both the success and failure Make.com webhooks receive the **same JSON payload s
 | First Month              | $197.00 | 19700                |
 | **Total due today**      | **$316.00** | **31600**        |
 
-> Recurring $197/month billing is not yet automated via Stripe Subscriptions. This initial integration handles the one-time first payment. Subscriptions can be added as a follow-up using Stripe Billing with Products and Prices.
+> Recurring $197/month billing is automated. After `payment_intent.succeeded`, the webhook creates a Stripe Subscription (`STRIPE_MONTHLY_PRICE_ID`) with `trial_end = now + 30 days`, so the first recurring charge lands roughly one month after the initial $316 payment and continues monthly to the saved payment method. Subscription-creation calls use idempotency keys derived from the PaymentIntent ID, so a redelivered webhook will not create duplicate subscriptions.

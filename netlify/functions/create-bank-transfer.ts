@@ -27,7 +27,7 @@ export default async (req: Request, _context: Context) => {
     );
   }
 
-  const stripe = new Stripe(secretKey);
+  const stripe = new Stripe(secretKey, { apiVersion: '2026-03-25.dahlia' });
 
   try {
     const body = await req.json();

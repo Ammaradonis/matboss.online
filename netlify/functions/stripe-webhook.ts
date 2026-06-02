@@ -1,7 +1,7 @@
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-03-25.dahlia' });
 const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET!;
 const SUCCESS_WEBHOOK_URL = process.env.PAYMENT_SUCCESSFUL_MAKE_WEBHOOK;
 const FAILURE_WEBHOOK_URL = process.env.PAYMENT_FAILED_MAKE_WEBHOOK;
@@ -105,6 +105,7 @@ async function forwardToMakeWebhook(
 async function ensurePaymentMethodAttached(
   customerId: string,
   paymentMethodId: string,
+  idempotencyKey: string,
 ): Promise<void> {
   const paymentMethod = await stripe.paymentMethods.retrieve(paymentMethodId);
   const attachedCustomerId = typeof paymentMethod.customer === 'string'
@@ -112,7 +113,11 @@ async function ensurePaymentMethodAttached(
     : paymentMethod.customer?.id;
 
   if (!attachedCustomerId) {
-    await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+    await stripe.paymentMethods.attach(
+      paymentMethodId,
+      { customer: customerId },
+      { idempotencyKey },
+    );
     return;
   }
 
@@ -121,6 +126,27 @@ async function ensurePaymentMethodAttached(
       `Payment method ${paymentMethodId} belongs to customer ${attachedCustomerId}, expected ${customerId}`,
     );
   }
+}
+
+// Subscriptions in any of these statuses block re-onboarding the same customer.
+// Canceled/incomplete_expired subs are ignored so a churned customer can rejoin.
+const ACTIVE_SUB_STATUSES: Stripe.Subscription.Status[] = [
+  'active',
+  'trialing',
+  'past_due',
+  'unpaid',
+  'incomplete',
+  'paused',
+];
+
+async function findBlockingSubscription(customerId: string): Promise<Stripe.Subscription | null> {
+  for (const status of ACTIVE_SUB_STATUSES) {
+    const result = await stripe.subscriptions.list({ customer: customerId, status, limit: 1 });
+    if (result.data.length > 0) {
+      return result.data[0];
+    }
+  }
+  return null;
 }
 
 function getSubscriptionMetadata(meta: Stripe.Metadata): Record<string, string> {
@@ -356,13 +382,13 @@ export default async (req: Request, _context: Context) => {
             ? pi.payment_method
             : pi.payment_method?.id;
 
-          // Guard: skip if customer already has a subscription (webhook retry)
-          const existing = await stripe.subscriptions.list({
-            customer: customerId,
-            limit: 1,
-          });
-          if (existing.data.length > 0) {
-            console.log(`Customer ${customerId} already has subscription ${existing.data[0].id}, skipping`);
+          // Guard: skip if customer already has a billable subscription (webhook retry).
+          // Idempotency keys below provide a second layer: if Stripe redelivers this
+          // event between the list-check and the create, the keyed create returns the
+          // original subscription rather than making a duplicate.
+          const blocking = await findBlockingSubscription(customerId);
+          if (blocking) {
+            console.log(`Customer ${customerId} already has subscription ${blocking.id} (status=${blocking.status}), skipping`);
           } else if (isBankTransferFlow) {
             const trialEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
             const daysUntilDue = getBankTransferDaysUntilDue(meta);
@@ -380,15 +406,19 @@ export default async (req: Request, _context: Context) => {
                 recurring_payment_method: 'customer_balance',
                 initial_payment_method: 'bank_transfer',
               },
+            }, {
+              idempotencyKey: `sub-from-pi-${pi.id}`,
             });
             console.log(
               `Bank transfer subscription created: ${subscription.id} for ${meta.school_name} — monthly invoices start ${new Date(trialEnd * 1000).toISOString()} with ${daysUntilDue} day payment terms`,
             );
           } else if (pmId) {
             // setup_future_usage already saves eligible methods; only attach if Stripe has not done so yet
-            await ensurePaymentMethodAttached(customerId, pmId);
+            await ensurePaymentMethodAttached(customerId, pmId, `pm-attach-${pi.id}`);
             await stripe.customers.update(customerId, {
               invoice_settings: { default_payment_method: pmId },
+            }, {
+              idempotencyKey: `cus-default-pm-${pi.id}`,
             });
 
             // Create subscription starting ~30 days from now (first month already paid)
@@ -399,6 +429,8 @@ export default async (req: Request, _context: Context) => {
               default_payment_method: pmId,
               trial_end: trialEnd,
               metadata: getSubscriptionMetadata(meta),
+            }, {
+              idempotencyKey: `sub-from-pi-${pi.id}`,
             });
             console.log(`Subscription created: ${subscription.id} for ${meta.school_name} — bills $197/mo starting ${new Date(trialEnd * 1000).toISOString()}`);
           } else {
@@ -453,6 +485,54 @@ export default async (req: Request, _context: Context) => {
           status: 'failure',
         });
       }
+      break;
+    }
+
+    // ── Subscription canceled (manual cancel, dunning failure, or end-of-cycle) ──
+    case 'customer.subscription.deleted': {
+      const sub = event.data.object as Stripe.Subscription;
+      const meta = sub.metadata;
+
+      if (!meta.school_name) {
+        console.log(`Subscription ${sub.id} deleted — no metadata, skipping`);
+        break;
+      }
+
+      console.log(
+        `Subscription canceled: ${sub.id} — ${meta.school_name} (${meta.email}) — reason=${sub.cancellation_details?.reason ?? 'unknown'}`,
+      );
+
+      if (FAILURE_WEBHOOK_URL) {
+        await forwardToMakeWebhook(FAILURE_WEBHOOK_URL, {
+          school_name: meta.school_name || '',
+          owner_name: meta.owner_name || '',
+          email: meta.email || '',
+          phone: meta.phone || '',
+          current_students: meta.num_students || '',
+          current_software: meta.current_software || '',
+          payment_method: getPaymentMethodLabelForMetadata(null, meta),
+          status: 'canceled',
+        });
+      }
+      break;
+    }
+
+    // ── Subscription status change (past_due, paused, resumed, etc.) ──
+    // Only forward when the status itself changed; ignore noisy field updates.
+    case 'customer.subscription.updated': {
+      const sub = event.data.object as Stripe.Subscription;
+      const previous = event.data.previous_attributes as Partial<Stripe.Subscription> | undefined;
+
+      if (!previous || previous.status === undefined || previous.status === sub.status) {
+        break;
+      }
+
+      const meta = sub.metadata;
+      if (!meta.school_name) break;
+
+      console.log(
+        `Subscription status: ${sub.id} — ${meta.school_name} — ${previous.status} → ${sub.status}`,
+      );
       break;
     }
 
