@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for Inyo schools',
-  '2 Inyo BJJ academies booked this morning',
-  'New: Enrollment leakage report available for Inyo dojos',
-  'Inyo martial arts schools recovered 47 no-shows last month',
+  'Only 3 diagnosis slots left this week for Kern schools',
+  '2 Kern BJJ academies booked this morning',
+  'New: Enrollment leakage report available for Kern dojos',
+  'Kern martial arts schools recovered 47 no-shows last month',
   'A Willows dojo just locked in their Enrollment Engine',
-  '92% of Inyo trial no-shows never rebook — unless automated',
+  '92% of Kern trial no-shows never rebook — unless automated',
   'An Orland karate school added 6 students last month with MatBoss',
-  'Limited availability — Inyo Leakage Diagnosis filling fast',
+  'Limited availability — Kern Leakage Diagnosis filling fast',
 ];
 
 export default function FOMOTicker() {

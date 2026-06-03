@@ -20,7 +20,7 @@ import {
    8. Dynamic rules-based slot matcher (art, age, location, capacity)
    9. Slot scarcity + social proof (spots left, viewers, recent signups)
   10. Dynamic history-aware quick replies (getSmartReplies)
-  11. Location-aware slot personalization (Inyo community detection)
+  11. Location-aware slot personalization (Kern community detection)
   12. Objection-cycle detection + auto-escalation
   13. Objection-specific microproof (kid stats, beginner testimonials)
   14. Objection preemption engine (predict next objection)
@@ -32,7 +32,7 @@ import {
   20. Sunk cost re-engagement (45s idle nudge at schedule step)
   21. Confidence-based auto-escalation
   22. Post-booking micro-commitment nurture loop
-  23. Response-time honesty meter (live Inyo-time aware baseline)
+  23. Response-time honesty meter (live Kern-time aware baseline)
   24. Intent-aware handoff TL;DR summary
   25. Returning visitor rehydration ("Welcome back, still thinking...")
    ROCKET BOOSTERS (26-49):
@@ -353,8 +353,8 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'price_v2_value',
       title: '💎🔥 The VALUE comparison that ends the debate!',
-      body: 'One private BJJ lesson in Inyo = $120. 🤯 Our UNLIMITED monthly membership = less than FOUR of those! 💥 That\'s 16+ classes with elite coaching, community, AND a FREE trial to test-drive it ALL first! 🎁',
-      citation: '💰 Inyo martial arts market pricing 2025',
+      body: 'One private BJJ lesson in Kern = $120. 🤯 Our UNLIMITED monthly membership = less than FOUR of those! 💥 That\'s 16+ classes with elite coaching, community, AND a FREE trial to test-drive it ALL first! 🎁',
+      citation: '💰 Kern martial arts market pricing 2025',
       toneFit: ['empathy-first', 'speed-first'],
     },
     {
@@ -370,7 +370,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
       id: 'safety_v1_stats',
       title: '🛡️📊 The SAFETY RECEIPTS speak for themselves!',
       body: '18 straight months: ZERO concussions. 🙌 Only 2 minor sprains across ~9,400 training sessions — that is STATISTICALLY safer than recreational basketball! 🏀📉 Let that SINK IN! 🔥',
-      citation: '📋 Inyo Martial Arts incident log 2024–2025',
+      citation: '📋 Kern Martial Arts incident log 2024–2025',
       toneFit: ['stats-first', 'skeptic-data'],
     },
     {
@@ -383,7 +383,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'safety_v3_empathy',
       title: '🫂💎 Real talk — I get the fear!',
-      body: 'Every single parent AND adult beginner has this exact worry on day one! 🙏 Our 3-week no-spar onboarding + tap-first culture means you leave feeling STRONGER, not broken. 💪✨ This is the softest landing in Inyo — promise! 🤝',
+      body: 'Every single parent AND adult beginner has this exact worry on day one! 🙏 Our 3-week no-spar onboarding + tap-first culture means you leave feeling STRONGER, not broken. 💪✨ This is the softest landing in Kern — promise! 🤝',
       citation: '💬 First-class exit survey 2024',
       toneFit: ['empathy-first'],
     },
@@ -392,7 +392,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'kid_v1_ratio',
       title: '👶🛡️ Kid-safety MICROPROOF (parents read this TWICE!)',
-      body: 'Kids program = 6:1 coach ratio (basically elite private tutoring! 🎯), fully background-checked certified instructors 🧑‍🏫, trained 400+ Inyo kids over 3 years with ZERO serious injuries! 🙏✨ Parents watch EVERY class — full transparency always! 👀💯',
+      body: 'Kids program = 6:1 coach ratio (basically elite private tutoring! 🎯), fully background-checked certified instructors 🧑‍🏫, trained 400+ Kern kids over 3 years with ZERO serious injuries! 🙏✨ Parents watch EVERY class — full transparency always! 👀💯',
       citation: '📊 California martial arts parent survey 2024',
       toneFit: ['stats-first'],
     },
@@ -584,7 +584,7 @@ const INTENT_PATTERNS: Record<string, { keywords: RegExp[]; weight: number }> = 
   'time:evening':       { keywords: [/evening/i, /after work/i, /\b6\s*pm/i, /\b7\s*pm/i, /after 5/i], weight: 1 },
   'time:morning':       { keywords: [/morning/i, /early/i, /before work/i, /\b8\s*am/i, /\b9\s*am/i], weight: 1 },
   'time:weekend':       { keywords: [/weekend/i, /saturday/i, /sunday/i, /sat\b/i], weight: 1 },
-  'location:hint':      { keywords: [/willows/i, /orland/i, /hamilton city/i, /artois/i, /elk creek/i, /butte city/i, /inyo/i], weight: 1.2 },
+  'location:hint':      { keywords: [/willows/i, /orland/i, /hamilton city/i, /artois/i, /elk creek/i, /butte city/i, /kern/i], weight: 1.2 },
   'greeting':           { keywords: [/\bhi\b/i, /\bhey\b/i, /hello/i, /\byo\b/i, /\bsup\b/i], weight: 0.6 },
   'escalate:human':     { keywords: [/human/i, /real person/i, /talk to someone/i, /not a bot/i], weight: 2 },
 };
@@ -707,13 +707,13 @@ function extractEntities(text: string, existing: Entities): Entities {
       break;
     }
   }
-  if (/\binyo\b|\bwillows\b/i.test(text)) out.location = 'Willows';
+  if (/\bkern\b|\bwillows\b/i.test(text)) out.location = 'Willows';
 
   // Audience
   if (/\b(my kid|my son|my daughter|my child)\b/i.test(text)) out.audienceType = 'parent';
   if (/\bfor myself\b|\bfor me\b/i.test(text) && !out.audienceType) out.audienceType = 'adult';
   if (/virtual|zoom|call me|phone consult/i.test(text)) out.travelMode = 'virtual';
-  else if (/travel|visiting|visitor|out of town|not local|outside inyo/i.test(text)) out.travelMode = 'visitor';
+  else if (/travel|visiting|visitor|out of town|not local|outside kern/i.test(text)) out.travelMode = 'visitor';
   else if (!out.travelMode) out.travelMode = 'local';
 
   // Experience
@@ -1933,7 +1933,7 @@ export default function LiveBookingBot() {
       window.setTimeout(() => {
         pushBot({
           kind: 'quick-replies',
-          text: `👊💥 YOOO what's good!! Welcome to Inyo Martial Arts — Inyo's ABSOLUTE FINEST! 🏆🔥 I'm the MatBoss booking engine, trained on every single dojo question known to mankind! 🧠💪 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} right now at the dojo and the energy is ELECTRIC! ⚡${appearsLocal ? '' : ` 🌍 Looks like you might be joining us from outside Inyo — no worries, I've got travel-friendly AND virtual options that'll BLOW YOUR MIND! ✈️🎯`} So tell me — what brought the FUTURE WARRIOR to our door today?! 🥋🔥✨`,
+          text: `👊💥 YOOO what's good!! Welcome to Kern Martial Arts — Kern's ABSOLUTE FINEST! 🏆🔥 I'm the MatBoss booking engine, trained on every single dojo question known to mankind! 🧠💪 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} right now at the dojo and the energy is ELECTRIC! ⚡${appearsLocal ? '' : ` 🌍 Looks like you might be joining us from outside Kern — no worries, I've got travel-friendly AND virtual options that'll BLOW YOUR MIND! ✈️🎯`} So tell me — what brought the FUTURE WARRIOR to our door today?! 🥋🔥✨`,
           quickReplies: getSmartReplies({
             step: 'greeting',
             entities: {},
@@ -2390,14 +2390,14 @@ export default function LiveBookingBot() {
     if (distance && distance > 80) {
       pushBot({
         kind: 'quick-replies',
-        text: `🌍✈️ Whoa — you're about ${Math.round(distance)} miles from our nearest Inyo location (${location})! But distance is NOTHING when the warrior spirit calls! 🔥💪 I've got travel-friendly weekend slots that'll work PERFECTLY or a killer 10-minute virtual intro with Carlos himself! 🎯⚡ Let's make this happen no matter WHERE you are! 🚀`,
+        text: `🌍✈️ Whoa — you're about ${Math.round(distance)} miles from our nearest Kern location (${location})! But distance is NOTHING when the warrior spirit calls! 🔥💪 I've got travel-friendly weekend slots that'll work PERFECTLY or a killer 10-minute virtual intro with Carlos himself! 🎯⚡ Let's make this happen no matter WHERE you are! 🚀`,
         quickReplies: getSmartReplies({
           step: 'greeting',
           entities: { ...entities, location, travelMode: 'visitor' },
           memory,
           recentMessages,
           geoStatus: 'non-local',
-          fallback: ['Show weekend traveler slots', 'Book a virtual intro', "I'll be in Inyo soon"],
+          fallback: ['Show weekend traveler slots', 'Book a virtual intro', "I'll be in Kern soon"],
         }),
       });
       return;
@@ -2421,7 +2421,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: `📍🔥💥 BOOM — ${location} is DIALED IN and honestly? It's the CROWN JEWEL of our whole Inyo County network! 🏆👑✨ I'm locking that in right now and pulling up the MOST ELITE schedule the universe has ever seen — curated JUST for you! 🌟🎯 The mats in ${location} have been waiting for a warrior exactly like you! 💪🥋⚡ Let's GOOOO! 🚀🔥`,
+      text: `📍🔥💥 BOOM — ${location} is DIALED IN and honestly? It's the CROWN JEWEL of our whole Kern County network! 🏆👑✨ I'm locking that in right now and pulling up the MOST ELITE schedule the universe has ever seen — curated JUST for you! 🌟🎯 The mats in ${location} have been waiting for a warrior exactly like you! 💪🥋⚡ Let's GOOOO! 🚀🔥`,
     });
   }, [entities, memory, pushBot, recentMessages, state.neighborhoodOfferShown]);
 
@@ -2843,10 +2843,10 @@ export default function LiveBookingBot() {
         if (it.intent === 'objection:price') answers.push('💰🔥 On pricing — your FIRST class is 100% FREE (zero card, zero tricks!), then it\'s month-to-month with ZERO lock-in contracts EVER! 💎 No gym-bro upsells, just pure warrior value! 🏆');
         else if (it.intent === 'objection:safety') answers.push('🛡️✨ On safety — 3-week drill-only onboarding with tap-first culture, ZERO concussions in 18 months running, and certified instructors who breathe safety! 💪🔥 Your wellbeing is our RELIGION! 🙌');
         else if (it.intent === 'objection:wear') answers.push('👕💎 On outfits — regular gym clothes on day 1 (literally whatever you\'re comfy in!), FREE loaner gi from the front desk like VIP treatment! 🎁✨ Zero wardrobe stress! 🥋');
-        else if (it.intent === 'objection:time') answers.push('⏰🔥 On time — morning, lunch, AND evening slots DAILY across Inyo communities! ☀️🌙 Most members train just 2×/week and the results are INSANE! 💪⚡ We flex around YOUR life! 🎯');
+        else if (it.intent === 'objection:time') answers.push('⏰🔥 On time — morning, lunch, AND evening slots DAILY across Kern communities! ☀️🌙 Most members train just 2×/week and the results are INSANE! 💪⚡ We flex around YOUR life! 🎯');
         else if (it.intent === 'objection:insurance') answers.push('📋💎 On insurance — FULL commercial coverage, professional liability waiver on file, month-to-month contracts, and we run this like a WORLD-CLASS operation because that\'s what you DESERVE! 🏆✨🛡️');
         else if (it.intent === 'objection:kid-safety') answers.push('👶🔥 On kid safety — unreal 6:1 ratio, EVERY coach background-checked, 400+ kids trained with ZERO serious injuries! 🛡️💎 Parents watch from the benches and most end up wanting to sign up THEMSELVES! 😂✨');
-        else if (it.intent.startsWith('art:')) answers.push(`🥋🔥 On ${it.intent.split(':')[1]} — multiple ELITE classes per week across Inyo County communities, beginner-friendly entry points, and coaches who are LEGENDS in their discipline! 💎⚡ This is world-class training! 🏆`);
+        else if (it.intent.startsWith('art:')) answers.push(`🥋🔥 On ${it.intent.split(':')[1]} — multiple ELITE classes per week across Kern County communities, beginner-friendly entry points, and coaches who are LEGENDS in their discipline! 💎⚡ This is world-class training! 🏆`);
       }
       if (answers.length >= 2) {
         pushBot({
@@ -3023,7 +3023,7 @@ export default function LiveBookingBot() {
       }
       pushBot({
         kind: 'text',
-        text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in Inyo! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} across Willows, Orland, Hamilton City, AND Artois — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
+        text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in Kern! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} across Willows, Orland, Hamilton City, AND Artois — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
       });
       pushBot({
         kind: 'quick-replies',
@@ -3076,7 +3076,7 @@ export default function LiveBookingBot() {
       if (geoStatus === 'non-local' && !newEntities.location) {
         pushBot({
           kind: 'quick-replies',
-          text: "🌍✈️🔥 OKAY so if you're not physically in Inyo yet — NO PROBLEM AT ALL, distance means NOTHING to real warriors! 💪🌊 I've got TWO epic routes for you: travel-friendly weekend slots tailor-made for visitors OR a quick virtual intro with our coach that's gonna blow your mind! 💻⚡ Pick your adventure! 🎯🥋",
+          text: "🌍✈️🔥 OKAY so if you're not physically in Kern yet — NO PROBLEM AT ALL, distance means NOTHING to real warriors! 💪🌊 I've got TWO epic routes for you: travel-friendly weekend slots tailor-made for visitors OR a quick virtual intro with our coach that's gonna blow your mind! 💻⚡ Pick your adventure! 🎯🥋",
           quickReplies: getSmartReplies({
             step: currentState.step,
             entities: { ...newEntities, travelMode: 'visitor' },
@@ -3385,7 +3385,7 @@ export default function LiveBookingBot() {
       case 'neighborhood-offer':
         pushBot({
           kind: 'neighborhood-offer',
-          text: `🔥🏡💎 WHOA WHOA WHOA — I'm getting straight-up LOCAL LEGEND energy from your profile and I am TREATING you accordingly! 👑✨⚡ If you want, I'll prioritize the CLOSEST, easiest-to-show-up-for dojo and HOLD the cleanest starter slot there like a reserved throne! 🏆🥋 Neighbors get the VIP treatment around here — that's just how we roll in Inyo! 🌊💪🚀`,
+          text: `🔥🏡💎 WHOA WHOA WHOA — I'm getting straight-up LOCAL LEGEND energy from your profile and I am TREATING you accordingly! 👑✨⚡ If you want, I'll prioritize the CLOSEST, easiest-to-show-up-for dojo and HOLD the cleanest starter slot there like a reserved throne! 🏆🥋 Neighbors get the VIP treatment around here — that's just how we roll in Kern! 🌊💪🚀`,
           quickReplies: ['Prioritize the closest dojo', 'Show all nearby options', 'Talk to Carlos'],
         });
         setState(prev => ({ ...prev, neighborhoodOfferShown: true }));
@@ -3423,7 +3423,7 @@ export default function LiveBookingBot() {
   const handleSafetyObjection = (ents: Entities) => {
     pushBot({
       kind: 'text',
-      text: "🛡️💎🔥 100% HEARD and I am THRILLED you asked because safety is literally THE foundation we were built on! 🏗️🙏 We've trained over 3,000+ Inyo warriors of every background, and safety isn't an afterthought — it's WOVEN into every molecule of how we run the mat: ZERO live sparring until week 3, progressive drilling that builds mastery SAFELY, and certified instructors who have CHILD safety credentials! 👨‍🏫✨💪 This is serious stuff and we treat it with the respect it deserves! 🎯",
+      text: "🛡️💎🔥 100% HEARD and I am THRILLED you asked because safety is literally THE foundation we were built on! 🏗️🙏 We've trained over 3,000+ Kern warriors of every background, and safety isn't an afterthought — it's WOVEN into every molecule of how we run the mat: ZERO live sparring until week 3, progressive drilling that builds mastery SAFELY, and certified instructors who have CHILD safety credentials! 👨‍🏫✨💪 This is serious stuff and we treat it with the respect it deserves! 🎯",
     });
     if (!state.matTourShown && (ents.experience === 'Beginner' || memory.hesitations >= 1 || /nervous|scared|what to expect/i.test(memory.lastUserMessage))) {
       window.setTimeout(() => {
@@ -3533,7 +3533,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: "🙌💎🔥 NO problem AT ALL, legend — I'll keep the context WARM and TOASTY right here until Carlos rolls in like the ABSOLUTE WARRIOR he is! 🏆✨⚡ You're in the BEST hands in all of Inyo — that's not hype, that's just FACTS! 🤝👑🥋 Anything else on your mind while we vibe?! 💪🚀",
+      text: "🙌💎🔥 NO problem AT ALL, legend — I'll keep the context WARM and TOASTY right here until Carlos rolls in like the ABSOLUTE WARRIOR he is! 🏆✨⚡ You're in the BEST hands in all of Kern — that's not hype, that's just FACTS! 🤝👑🥋 Anything else on your mind while we vibe?! 💪🚀",
     });
   };
 
@@ -3859,7 +3859,7 @@ export default function LiveBookingBot() {
     window.setTimeout(() => {
       pushBot({
         kind: 'quick-replies',
-        text: `🔄✨💥 FRESH START, CLEAN SLATE, INFINITE POSSIBILITIES — I am LIVING for this energy! 👊🔥 Welcome to Inyo Martial Arts — Inyo's ABSOLUTE TEMPLE of warrior excellence! 🏆🥋 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} at the dojo and the mats are HUMMING with champion energy! 🎯⚡ So speak it into existence — what brought the FUTURE CHAMPION to our doorstep today?! 💪🌟`,
+        text: `🔄✨💥 FRESH START, CLEAN SLATE, INFINITE POSSIBILITIES — I am LIVING for this energy! 👊🔥 Welcome to Kern Martial Arts — Kern's ABSOLUTE TEMPLE of warrior excellence! 🏆🥋 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} at the dojo and the mats are HUMMING with champion energy! 🎯⚡ So speak it into existence — what brought the FUTURE CHAMPION to our doorstep today?! 💪🌟`,
         quickReplies: ['I want to try a class', 'Is it safe?', 'Kids trial', 'What do you offer?'],
       });
       bootedRef.current = true;
@@ -3908,7 +3908,7 @@ export default function LiveBookingBot() {
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar with live Inyo clock */}
+        {/* Top bar with live Kern clock */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-dojo-red to-dojo-blood flex items-center justify-center font-heading text-white">
@@ -3918,13 +3918,13 @@ export default function LiveBookingBot() {
               <div className="text-sm text-white font-semibold">MatBoss Booking Assistant</div>
               <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                Online · Inyo Martial Arts
+                Online · Kern Martial Arts
               </div>
             </div>
           </div>
           <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-widest flex-wrap">
             <div className="text-gray-500">
-              Inyo Time <span className="text-dojo-gold ml-1">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Kern Time <span className="text-dojo-gold ml-1">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
             </div>
             <div className="text-gray-500">
               Mode <span className="ml-1" style={{ color: modeColor }}>{currentModeLabel}</span>
@@ -4536,7 +4536,7 @@ function LiveMatTourPulse() {
         👀 Live mat cam <span className="text-white">{liveCount}</span>
       </div>
       <div className="rounded-lg bg-black/25 border border-violet-400/20 px-3 py-2 text-violet-100">
-        🥋 Inyo check-ins <span className="text-white">{checkIns}</span>
+        🥋 Kern check-ins <span className="text-white">{checkIns}</span>
       </div>
     </div>
   );
