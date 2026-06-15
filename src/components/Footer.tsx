@@ -77,7 +77,8 @@ export default function Footer() {
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-4 text-center md:flex-row md:text-left">
           <div className="text-[10px] text-gray-600">
             <p>&copy; {year} Ammar Alkheder. All rights reserved. Alpine, CA.</p>
-            <p>Austrian Sole Proprietor Operating under MatBoss Brand. Austrian Business Register: Gewerbeinformationssystem Austria - GISA. Registration Number: 39216625</p>
+            <p><strong className="text-gray-400">Official business name:</strong> Ammar Alkheder. Operating under the MatBoss brand.</p>
+            <p>Austrian Sole Proprietor. Austrian Business Register: Gewerbeinformationssystem Austria - GISA. Registration Number: 39216625</p>
             <a
               href="https://www.gisa.gv.at/fshost-gisa-p/user/formular.aspx?pid=3e8b81d122df415db65b1ec312d5a452&pn=Be2102a48c44b427fa29b85296c7f6b3f#scrollid1"
               target="_blank"

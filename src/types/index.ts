@@ -21,6 +21,7 @@ export interface BookingFormData {
   website?: string;
   monthly_trial_volume?: number;
   biggest_challenge?: string;
+  sms_opt_in: boolean;
 }
 
 export interface BookingConfirmation {

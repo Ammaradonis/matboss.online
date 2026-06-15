@@ -22,6 +22,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
     website: '',
     monthly_trial_volume: undefined,
     biggest_challenge: '',
+    sms_opt_in: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +42,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
     };
   }, []);
 
-  function update(field: keyof BookingFormData, value: string | number) {
+  function update(field: keyof BookingFormData, value: string | number | boolean) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
@@ -289,6 +290,25 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
             </div>
           </div>
 
+          <div className="rounded-xl border border-white/10 bg-dojo-carbon/60 p-3">
+            <label className="flex items-start gap-3 text-xs leading-relaxed text-gray-400">
+              <input
+                type="checkbox"
+                checked={form.sms_opt_in}
+                onChange={(e) => update('sms_opt_in', e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-white/20 bg-dojo-dark text-dojo-red focus:ring-dojo-red/40"
+              />
+              <span>
+                <span className="block font-semibold text-gray-300">
+                  I agree to receive text messages from MatBoss for account notifications, customer care, and events.
+                </span>
+                <span className="mt-1 block text-[10px] text-gray-500 sm:text-[11px]">
+                  Optional. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help.
+                </span>
+              </span>
+            </label>
+          </div>
+
           {error && (
             <div className="px-3 py-2 rounded-lg bg-dojo-red/10 border border-dojo-red/30 text-sm text-dojo-red">
               {error}
@@ -297,8 +317,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
 
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-white/5 bg-dojo-dark/95 px-4 pb-4 pt-4 backdrop-blur sm:-mx-5 sm:px-5 sm:pb-5">
             <p className="mb-3 text-center text-[10px] leading-relaxed text-gray-500 sm:text-[11px]">
-              By clicking the button below, you agree to receive SMS marketing messages as reminders for the Zoom meeting.
-              By proceeding, you opt in for SMS confirmation and follow-up.
+              Submitting books the call. Text messages are sent only if you select the optional opt-in above.
             </p>
 
             <button
