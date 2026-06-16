@@ -1,3 +1,4 @@
+import './envLoader';
 import pg from 'pg';
 
 function readEnv(name: string): string | undefined {

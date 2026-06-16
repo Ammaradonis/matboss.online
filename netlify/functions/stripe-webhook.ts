@@ -1,3 +1,4 @@
+import './envLoader';
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
 
