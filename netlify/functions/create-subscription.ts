@@ -83,9 +83,9 @@ export default async (req: Request, _context: Context) => {
   const secretKey = process.env.STRIPE_SECRET_KEY;
 
   if (!secretKey) {
-    console.error('Missing env vars - STRIPE_SECRET_KEY:', !!secretKey);
+    console.error('Missing env vars - STRIPE_SECRET_KEY');
     return new Response(
-      JSON.stringify({ error: 'Payment service is not configured.' }),
+      JSON.stringify({ error: 'Payment service is not configured. (Missing STRIPE_SECRET_KEY)' }),
       { status: 500, headers },
     );
   }
@@ -127,7 +127,7 @@ export default async (req: Request, _context: Context) => {
     if (!priceId) {
       console.error('Missing env vars -', plan.monthlyPriceEnv);
       return new Response(
-        JSON.stringify({ error: 'Payment service is not configured.' }),
+        JSON.stringify({ error: `Payment service is not configured. (Missing ${plan.monthlyPriceEnv})` }),
         { status: 500, headers },
       );
     }

@@ -20,10 +20,18 @@ export default async (req: Request, _context: Context) => {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   const priceId = process.env.STRIPE_MONTHLY_PRICE_ID;
 
-  if (!secretKey || !priceId) {
-    console.error('Missing env vars — STRIPE_SECRET_KEY:', !!secretKey, 'STRIPE_MONTHLY_PRICE_ID:', !!priceId);
+  if (!secretKey) {
+    console.error('Missing env vars — STRIPE_SECRET_KEY');
     return new Response(
-      JSON.stringify({ error: 'Payment service is not configured.' }),
+      JSON.stringify({ error: 'Payment service is not configured. (Missing STRIPE_SECRET_KEY)' }),
+      { status: 500, headers },
+    );
+  }
+
+  if (!priceId) {
+    console.error('Missing env vars — STRIPE_MONTHLY_PRICE_ID');
+    return new Response(
+      JSON.stringify({ error: 'Payment service is not configured. (Missing STRIPE_MONTHLY_PRICE_ID)' }),
       { status: 500, headers },
     );
   }

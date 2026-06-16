@@ -3,22 +3,28 @@ import * as path from 'path';
 
 function loadDotEnv() {
   try {
-    let dir = __dirname;
-    let envPath = path.join(dir, '.env');
+    // 1. Try process.cwd() first (standard for local Netlify CLI dev)
+    let envPath = path.resolve(process.cwd(), '.env');
     
-    // Traverse upwards to find .env file
-    for (let i = 0; i < 5; i++) {
-      if (fs.existsSync(envPath)) {
-        break;
-      }
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
+    // 2. Fallback: Search upwards from __dirname
+    if (!fs.existsSync(envPath)) {
+      let dir = __dirname;
       envPath = path.join(dir, '.env');
+      for (let i = 0; i < 5; i++) {
+        if (fs.existsSync(envPath)) {
+          break;
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+        envPath = path.join(dir, '.env');
+      }
     }
     
     if (fs.existsSync(envPath)) {
+      console.log(`[envLoader] Found local .env file at: ${envPath}`);
       const content = fs.readFileSync(envPath, 'utf-8');
+      let count = 0;
       for (const line of content.split('\n')) {
         const trimmed = line.trim();
         if (trimmed && !trimmed.startsWith('#')) {
@@ -32,15 +38,18 @@ function loadDotEnv() {
             } else if (value.startsWith("'") && value.endsWith("'")) {
               value = value.slice(1, -1);
             }
-            if (!process.env[key]) {
-              process.env[key] = value;
-            }
+            // Overwrite process.env to ensure local environment settings always take precedence
+            process.env[key] = value;
+            count++;
           }
         }
       }
+      console.log(`[envLoader] Successfully loaded ${count} environment variables from local .env`);
+    } else {
+      console.warn(`[envLoader] Local .env file could not be found via process.cwd() or directory traversal.`);
     }
   } catch (err) {
-    console.error('Failed to load local .env file:', err);
+    console.error('[envLoader] Failed to load local .env file:', err);
   }
 }
 
