@@ -76,7 +76,7 @@ interface CheckoutFormData {
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
 type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified' | 'created';
-export type CheckoutPlanKey = 'us' | 'uk';
+export type CheckoutPlanKey = 'us' | 'uk' | 'au';
 
 interface CheckoutPlan {
   key: CheckoutPlanKey;
@@ -157,6 +157,35 @@ const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
     totalDisplay: '£316',
     setupAmountMinor: 11900,
     firstMonthAmountMinor: 19700,
+    deploymentSteps: [
+      'Complete the academy profile once.',
+      'Choose a supported payment method in the secure payment step.',
+      'We start mapping your enrollment leaks within 24 hours of payment clearing.',
+    ],
+  },
+  au: {
+    key: 'au',
+    storageKey: `${PRICING_CHECKOUT_STORAGE_KEY}-au`,
+    returnPath: '/au-pricing',
+    badgeText: 'AU Pricing',
+    headingLead: "Your Australian Academy's Enrollment Engine",
+    headingAccent: ' Is Ready To Deploy.',
+    intro: 'Complete the secure checkout below. The first month is A$278 and setup is a one-time A$268 fee. No long-term contract.',
+    cardSubtitle: 'Australian Rate - AUD Billing',
+    schoolPlaceholder: 'e.g. Sydney BJJ Academy',
+    currentSoftwarePlaceholder: 'e.g. Zen Planner, Mindbody, Martial Arts Software',
+    studentValuePlaceholder: '3500',
+    paymentIntro: 'Enter the academy details first. Once the secure payment step appears, you can finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or another eligible Australian payment method.',
+    paymentMethodIntro: 'Pay with Apple Pay, Google Pay, Amazon Pay, Link, PayPal, card, or another eligible Australian payment method. Select your preferred method below.',
+    processingTitle: 'Payment Authorization Received',
+    processingDelayCopy: 'Stripe is still confirming this payment method.',
+    processingStatus: 'Waiting for payment confirmation',
+    monthlyDisplay: 'A$278',
+    setupDisplay: 'A$268',
+    firstMonthDisplay: 'A$278',
+    totalDisplay: 'A$546',
+    setupAmountMinor: 26800,
+    firstMonthAmountMinor: 27800,
     deploymentSteps: [
       'Complete the academy profile once.',
       'Choose a supported payment method in the secure payment step.',

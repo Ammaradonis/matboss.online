@@ -172,7 +172,9 @@ function formatMinorCurrency(amountMinor: string | undefined, currency: string |
   const parsed = Number.parseInt(amountMinor || '', 10);
   const normalizedCurrency = (currency || 'usd').toUpperCase();
   if (!Number.isFinite(parsed)) {
-    return normalizedCurrency === 'GBP' ? '£197' : '$197';
+    if (normalizedCurrency === 'GBP') return '£197';
+    if (normalizedCurrency === 'AUD') return 'A$278';
+    return '$197';
   }
 
   try {

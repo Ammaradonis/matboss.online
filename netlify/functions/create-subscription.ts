@@ -4,15 +4,15 @@ import Stripe from 'stripe';
 
 const headers = { 'Content-Type': 'application/json' };
 
-type CheckoutPlanKey = 'us' | 'uk';
+type CheckoutPlanKey = 'us' | 'uk' | 'au';
 
 interface CheckoutPlan {
   key: CheckoutPlanKey;
   market: string;
-  currency: 'usd' | 'gbp';
+  currency: 'usd' | 'gbp' | 'aud';
   setupFee: number;
   firstMonth: number;
-  monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID' | 'STRIPE_UK_MONTHLY_PRICE_ID';
+  monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID' | 'STRIPE_UK_MONTHLY_PRICE_ID' | 'STRIPE_AU_MONTHLY_PRICE_ID';
   description: string;
   paymentMethodOptions: Stripe.PaymentIntentCreateParams.PaymentMethodOptions;
 }
@@ -60,6 +60,16 @@ const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
     description: 'MatBoss Enrollment Engine UK - Setup (£119) + First Month (£197)',
     paymentMethodOptions: CARD_REUSABLE_OPTIONS,
   },
+  au: {
+    key: 'au',
+    market: 'au',
+    currency: 'aud',
+    setupFee: 26800,
+    firstMonth: 27800,
+    monthlyPriceEnv: 'STRIPE_AU_MONTHLY_PRICE_ID',
+    description: 'MatBoss Enrollment Engine AU - Setup (A$268) + First Month (A$278)',
+    paymentMethodOptions: CARD_REUSABLE_OPTIONS,
+  },
 };
 
 function resolveCheckoutPlan(value: unknown): CheckoutPlan | null {
@@ -68,6 +78,9 @@ function resolveCheckoutPlan(value: unknown): CheckoutPlan | null {
   }
   if (value === 'uk') {
     return CHECKOUT_PLANS.uk;
+  }
+  if (value === 'au') {
+    return CHECKOUT_PLANS.au;
   }
   return null;
 }
