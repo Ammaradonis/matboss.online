@@ -11,7 +11,6 @@ import {
 } from '../../lib/onboarding';
 
 const stripePromise = loadStripe(import.meta.env.VITE_PUBLISHABLE_KEY);
-const CHECKOUT_STORAGE_KEY = PRICING_CHECKOUT_STORAGE_KEY;
 
 const stripeAppearance: Appearance = {
   theme: 'night',
@@ -77,6 +76,98 @@ interface CheckoutFormData {
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
 type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified' | 'created';
+export type CheckoutPlanKey = 'us' | 'uk';
+
+interface CheckoutPlan {
+  key: CheckoutPlanKey;
+  storageKey: string;
+  returnPath: string;
+  badgeText: string;
+  headingLead: string;
+  headingAccent: string;
+  intro: string;
+  cardSubtitle: string;
+  schoolPlaceholder: string;
+  currentSoftwarePlaceholder: string;
+  studentValuePlaceholder: string;
+  paymentIntro: string;
+  paymentMethodIntro: string;
+  processingTitle: string;
+  processingDelayCopy: string;
+  processingStatus: string;
+  monthlyDisplay: string;
+  setupDisplay: string;
+  firstMonthDisplay: string;
+  totalDisplay: string;
+  setupAmountMinor: number;
+  firstMonthAmountMinor: number;
+  deploymentSteps: string[];
+}
+
+const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
+  us: {
+    key: 'us',
+    storageKey: PRICING_CHECKOUT_STORAGE_KEY,
+    returnPath: '/checkout',
+    badgeText: 'Deploy',
+    headingLead: "Your Alameda Academy's Enrollment Engine",
+    headingAccent: ' Is One Form Away.',
+    intro: 'Fill in your details below. Once confirmed, we begin system mapping within 24 hours. No contracts. No lock-in. Cancel any time.',
+    cardSubtitle: 'Founding Rate - Alameda Exclusive',
+    schoolPlaceholder: 'e.g. Alameda BJJ Academy',
+    currentSoftwarePlaceholder: 'e.g. Zen Planner, MindBody',
+    studentValuePlaceholder: '3321',
+    paymentIntro: 'Enter the academy details first. Once the secure payment step appears, you can finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or ACH bank debit.',
+    paymentMethodIntro: 'Pay instantly with Apple Pay, Google Pay, Amazon Pay, Link, or PayPal - or use a card or ACH bank debit. Select your preferred method below.',
+    processingTitle: 'ACH Authorization Received',
+    processingDelayCopy: 'Stripe can take up to 4 business days to confirm an ACH debit.',
+    processingStatus: 'Waiting for bank settlement',
+    monthlyDisplay: '$197',
+    setupDisplay: '$119',
+    firstMonthDisplay: '$197',
+    totalDisplay: '$316',
+    setupAmountMinor: 11900,
+    firstMonthAmountMinor: 19700,
+    deploymentSteps: [
+      'Complete the academy profile once.',
+      'Choose card, wallet, or ACH in the secure payment step.',
+      'We start mapping your enrollment leaks within 24 hours of payment clearing.',
+    ],
+  },
+  uk: {
+    key: 'uk',
+    storageKey: `${PRICING_CHECKOUT_STORAGE_KEY}-uk`,
+    returnPath: '/uk-pricing',
+    badgeText: 'UK Pricing',
+    headingLead: "Your UK Academy's Enrollment Engine",
+    headingAccent: ' Is Ready To Deploy.',
+    intro: 'Complete the secure checkout below. The first month is £197 and setup is a one-time £119 fee. No long-term contract.',
+    cardSubtitle: 'UK Rate - GBP Billing',
+    schoolPlaceholder: 'e.g. London BJJ Academy',
+    currentSoftwarePlaceholder: 'e.g. ClubRight, TeamUp, Mindbody',
+    studentValuePlaceholder: '2400',
+    paymentIntro: 'Enter the academy details first. Once the secure payment step appears, you can finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or another eligible UK payment method.',
+    paymentMethodIntro: 'Pay with Apple Pay, Google Pay, Amazon Pay, Link, PayPal, card, or another eligible UK payment method. Select your preferred method below.',
+    processingTitle: 'Payment Authorization Received',
+    processingDelayCopy: 'Stripe is still confirming this payment method.',
+    processingStatus: 'Waiting for payment confirmation',
+    monthlyDisplay: '£197',
+    setupDisplay: '£119',
+    firstMonthDisplay: '£197',
+    totalDisplay: '£316',
+    setupAmountMinor: 11900,
+    firstMonthAmountMinor: 19700,
+    deploymentSteps: [
+      'Complete the academy profile once.',
+      'Choose a supported payment method in the secure payment step.',
+      'We start mapping your enrollment leaks within 24 hours of payment clearing.',
+    ],
+  },
+};
+
+interface SectionCheckoutProps {
+  plan?: CheckoutPlanKey;
+}
 
 const EMPTY_FORM_DATA: CheckoutFormData = {
   school_name: '',
@@ -96,13 +187,13 @@ function getReturnClientSecret(): string | null {
   return new URLSearchParams(window.location.search).get('payment_intent_client_secret');
 }
 
-function readStoredFormData(): CheckoutFormData {
+function readStoredFormData(storageKey: string): CheckoutFormData {
   const diagnostic = readLeadDiagnostic();
 
   if (typeof window === 'undefined') return EMPTY_FORM_DATA;
 
   try {
-    const raw = window.sessionStorage.getItem(CHECKOUT_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) {
       return {
         ...EMPTY_FORM_DATA,
@@ -164,12 +255,13 @@ function describeReturnedIntentStatus(status: PaymentIntent.Status): {
   }
 }
 
-export default function SectionCheckout() {
+export default function SectionCheckout({ plan = 'us' }: SectionCheckoutProps) {
+  const checkoutPlan = CHECKOUT_PLANS[plan];
   const navigate = useNavigate();
   const returnClientSecret = getReturnClientSecret();
   const paymentPanelRef = useRef<HTMLDivElement>(null);
   const accountRequestInFlightRef = useRef(false);
-  const [formData, setFormData] = useState<CheckoutFormData>(() => readStoredFormData());
+  const [formData, setFormData] = useState<CheckoutFormData>(() => readStoredFormData(checkoutPlan.storageKey));
   const [errors, setErrors] = useState<Partial<CheckoutFormData>>({});
   const [clientSecret, setClientSecret] = useState<string | null>(returnClientSecret);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -318,8 +410,8 @@ export default function SectionCheckout() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.sessionStorage.setItem(CHECKOUT_STORAGE_KEY, JSON.stringify(formData));
-  }, [formData]);
+    window.sessionStorage.setItem(checkoutPlan.storageKey, JSON.stringify(formData));
+  }, [checkoutPlan.storageKey, formData]);
 
   useEffect(() => {
     if (paymentState !== 'succeeded') return;
@@ -428,6 +520,7 @@ export default function SectionCheckout() {
           no_show_rate: formData.no_show_rate,
           student_value: formData.student_value,
           student_lifetime_months: formData.student_lifetime_months,
+          plan: checkoutPlan.key,
         }),
       });
 
@@ -467,11 +560,7 @@ export default function SectionCheckout() {
   const schoolName = formData.school_name.trim();
   const customerEmail = formData.email.trim();
   const isFormLocked = Boolean(clientSecret);
-  const deploymentSteps = [
-    'Complete the academy profile once.',
-    'Choose card, wallet, or ACH in the secure payment step.',
-    'We start mapping your enrollment leaks within 24 hours of payment clearing.',
-  ];
+  const deploymentSteps = checkoutPlan.deploymentSteps;
   const trustSignals = [
     '256-bit SSL Encrypted',
     'No Long-Term Contracts',
@@ -483,7 +572,7 @@ export default function SectionCheckout() {
     const title = checkingPaymentStatus
       ? 'Checking Payment Status'
       : isProcessing
-        ? 'ACH Authorization Received'
+        ? checkoutPlan.processingTitle
         : 'Payment Confirmed';
 
     return (
@@ -528,11 +617,11 @@ export default function SectionCheckout() {
                 'This only takes a moment.'
               ) : isProcessing ? (
                 <>
-                  Stripe can take up to 4 business days to confirm an ACH debit.
+                  {checkoutPlan.processingDelayCopy}
                   {schoolName
                     ? ` We will start mapping ${schoolName} as soon as the first payment clears.`
                     : ' We will start mapping your academy as soon as the first payment clears.'}{' '}
-                  Your monthly $197 subscription is created automatically after that first payment succeeds.
+                  Your monthly {checkoutPlan.monthlyDisplay} subscription is created automatically after that first payment succeeds.
                   {customerEmail ? ` Check ${customerEmail} for mandate or verification emails.` : ''}
                 </>
               ) : (
@@ -556,7 +645,7 @@ export default function SectionCheckout() {
                   isProcessing ? 'animate-pulse bg-dojo-gold' : 'animate-pulse bg-green-400'
                 }`}
               />
-              {isProcessing ? 'Waiting for bank settlement' : 'Deployment pipeline activated'}
+              {isProcessing ? checkoutPlan.processingStatus : 'Deployment pipeline activated'}
             </div>
           </div>
         </div>
@@ -575,17 +664,16 @@ export default function SectionCheckout() {
           <span
             className="mb-4 inline-block rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-dojo-red"
           >
-            Deploy
+            {checkoutPlan.badgeText}
           </span>
 
           <h2 className="mx-auto mb-4 max-w-3xl font-heading text-3xl leading-tight tracking-wide text-white md:text-5xl">
-            Your Alameda Academy's Enrollment Engine
-            <span className="text-dojo-red"> Is One Form Away.</span>
+            {checkoutPlan.headingLead}
+            <span className="text-dojo-red">{checkoutPlan.headingAccent}</span>
           </h2>
 
           <p className="mx-auto max-w-2xl text-[15px] leading-relaxed text-gray-400 sm:text-base md:text-lg">
-            Fill in your details below. Once confirmed, we begin system mapping within 24 hours.
-            No contracts. No lock-in. Cancel any time.
+            {checkoutPlan.intro}
           </p>
         </div>
 
@@ -603,7 +691,7 @@ export default function SectionCheckout() {
                         MatBoss Enrollment Engine
                       </h3>
                       <p className="text-[10px] text-gray-500">
-                        Founding Rate — Alameda Exclusive
+                        {checkoutPlan.cardSubtitle}
                       </p>
                     </div>
                   </div>
@@ -613,11 +701,11 @@ export default function SectionCheckout() {
                       <div className="text-[10px] font-mono uppercase tracking-widest text-gray-500">
                         Due today
                       </div>
-                      <div className="font-heading text-xl text-dojo-red">$316</div>
+                      <div className="font-heading text-xl text-dojo-red">{checkoutPlan.totalDisplay}</div>
                     </div>
                     <div className="h-10 w-px bg-white/5" />
                     <div>
-                      <div className="font-heading text-lg text-white">$197</div>
+                      <div className="font-heading text-lg text-white">{checkoutPlan.monthlyDisplay}</div>
                       <div className="text-[10px] text-gray-500">monthly after setup</div>
                     </div>
                   </div>
@@ -626,8 +714,7 @@ export default function SectionCheckout() {
 
               <form onSubmit={handleCheckout} className="space-y-4 px-4 py-5 sm:px-6 sm:py-6">
                 <div className="rounded-2xl border border-white/5 bg-dojo-carbon/35 p-4 text-[11px] leading-relaxed text-gray-400 sm:text-xs">
-                  Enter the academy details first. Once the secure payment step appears, you can
-                  finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or ACH bank debit.
+                  {checkoutPlan.paymentIntro}
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -640,7 +727,7 @@ export default function SectionCheckout() {
                       name="school_name"
                       value={formData.school_name}
                       onChange={handleChange}
-                      placeholder="e.g. Alameda BJJ Academy"
+                      placeholder={checkoutPlan.schoolPlaceholder}
                       className={inputClass('school_name')}
                       disabled={isFormLocked}
                     />
@@ -731,7 +818,7 @@ export default function SectionCheckout() {
                       name="current_software"
                       value={formData.current_software}
                       onChange={handleChange}
-                      placeholder="e.g. Zen Planner, MindBody"
+                      placeholder={checkoutPlan.currentSoftwarePlaceholder}
                       className={inputClass('current_software')}
                       disabled={isFormLocked}
                     />
@@ -788,7 +875,7 @@ export default function SectionCheckout() {
                         name="student_value"
                         value={formData.student_value}
                         onChange={handleChange}
-                        placeholder="3321"
+                        placeholder={checkoutPlan.studentValuePlaceholder}
                         className={inputClass('student_value')}
                         disabled={isFormLocked}
                       />
@@ -894,7 +981,7 @@ export default function SectionCheckout() {
                     </button>
 
                     <p className="text-[11px] leading-relaxed text-gray-500">
-                      All supported payment methods save automatically for the recurring $197 monthly subscription.
+                      All supported payment methods save automatically for the recurring {checkoutPlan.monthlyDisplay} monthly subscription.
                     </p>
                   </div>
                 )}
@@ -908,8 +995,7 @@ export default function SectionCheckout() {
                         Choose Your Payment Method
                       </p>
                       <p className="text-sm leading-relaxed text-gray-400">
-                        Pay instantly with Apple Pay, Google Pay, Amazon Pay, Link, or PayPal —
-                        or use a card or ACH bank debit. Select your preferred method below.
+                        {checkoutPlan.paymentMethodIntro}
                       </p>
                     </div>
 
@@ -937,24 +1023,31 @@ export default function SectionCheckout() {
                       <StripePaymentForm
                         onPaymentStateChange={handlePaymentStateChange}
                         formData={formData}
+                        pricing={{
+                          firstMonthAmountMinor: checkoutPlan.firstMonthAmountMinor,
+                          setupAmountMinor: checkoutPlan.setupAmountMinor,
+                          monthlyDisplay: checkoutPlan.monthlyDisplay,
+                          totalDisplay: checkoutPlan.totalDisplay,
+                          returnPath: checkoutPlan.returnPath,
+                        }}
                       />
                     </Elements>
 
                     <div className="mt-4 rounded-xl border border-white/5 bg-dojo-carbon/50 p-4 lg:hidden">
                       <div className="mb-2 flex items-center justify-between text-sm">
                         <span className="text-gray-400">MatBoss Enrollment Engine</span>
-                        <span className="font-mono text-white">$197/mo</span>
+                        <span className="font-mono text-white">{checkoutPlan.monthlyDisplay}/mo</span>
                       </div>
                       <div className="mb-2 flex items-center justify-between text-sm">
                         <span className="text-gray-400">Setup &amp; Implementation</span>
-                        <span className="font-mono text-white">$119</span>
+                        <span className="font-mono text-white">{checkoutPlan.setupDisplay}</span>
                       </div>
                       <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2">
                         <span className="text-sm font-semibold text-white">Due today</span>
-                        <span className="font-heading text-lg text-dojo-red">$316</span>
+                        <span className="font-heading text-lg text-dojo-red">{checkoutPlan.totalDisplay}</span>
                       </div>
                       <p className="mt-2 text-[10px] text-gray-600">
-                        Then $197/month to the saved payment method until canceled.
+                        Then {checkoutPlan.monthlyDisplay}/month to the saved payment method until canceled.
                       </p>
                     </div>
                   </div>
@@ -986,19 +1079,19 @@ export default function SectionCheckout() {
               </div>
               <div className="mb-2 flex items-center justify-between text-sm">
                 <span className="text-gray-400">First month</span>
-                <span className="font-mono text-white">$197</span>
+                <span className="font-mono text-white">{checkoutPlan.firstMonthDisplay}</span>
               </div>
               <div className="mb-2 flex items-center justify-between text-sm">
                 <span className="text-gray-400">Setup</span>
-                <span className="font-mono text-white">$119</span>
+                <span className="font-mono text-white">{checkoutPlan.setupDisplay}</span>
               </div>
               <div className="mt-3 border-t border-white/5 pt-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-white">Due today</span>
-                  <span className="font-heading text-xl text-dojo-red">$316</span>
+                  <span className="font-heading text-xl text-dojo-red">{checkoutPlan.totalDisplay}</span>
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-                  After checkout, billing continues at $197/month until canceled.
+                  After checkout, billing continues at {checkoutPlan.monthlyDisplay}/month until canceled.
                 </p>
               </div>
             </div>

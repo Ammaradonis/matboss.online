@@ -221,7 +221,7 @@ function sendToWebhook(
       monthly_trial_volume: formData.monthly_trial_volume || 0,
       biggest_challenge: formData.biggest_challenge || '',
       sms_opt_in: formData.sms_opt_in,
-      sms_opt_in_use_cases: ['account notifications', 'customer care', 'events'],
+      sms_opt_in_use_cases: formData.sms_opt_in ? ['account notifications', 'customer care', 'events'] : [],
       slot_date: toAlpineTimestamp(slot.slot_date, '00:00'),
       start_time: toAlpineTimestamp(slot.slot_date, slot.start_time),
       end_time: toAlpineTimestamp(slot.slot_date, slot.end_time),

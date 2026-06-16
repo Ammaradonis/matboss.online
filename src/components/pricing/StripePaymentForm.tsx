@@ -13,9 +13,16 @@ interface Props {
     owner_name: string;
     email: string;
   };
+  pricing: {
+    firstMonthAmountMinor: number;
+    setupAmountMinor: number;
+    monthlyDisplay: string;
+    totalDisplay: string;
+    returnPath: string;
+  };
 }
 
-export default function StripePaymentForm({ onPaymentStateChange, formData }: Props) {
+export default function StripePaymentForm({ onPaymentStateChange, formData, pricing }: Props) {
   const stripe = useStripe();
   const elements = useElements();
   const [processing, setProcessing] = useState(false);
@@ -38,8 +45,8 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
     event.resolve({
       business: { name: 'MatBoss' },
       lineItems: [
-        { name: 'MatBoss Enrollment Engine — First Month', amount: 19700 },
-        { name: 'Setup & Implementation', amount: 11900 },
+        { name: 'MatBoss Enrollment Engine - First Month', amount: pricing.firstMonthAmountMinor },
+        { name: 'Setup & Implementation', amount: pricing.setupAmountMinor },
       ],
     });
   };
@@ -55,7 +62,7 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
     const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/checkout?payment_return=1`,
+        return_url: `${window.location.origin}${pricing.returnPath}?payment_return=1`,
       },
       redirect: 'if_required',
     });
@@ -102,7 +109,7 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
     const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/checkout?payment_return=1`,
+        return_url: `${window.location.origin}${pricing.returnPath}?payment_return=1`,
         receipt_email: formData.email,
         payment_method_data: {
           billing_details: {
@@ -230,13 +237,14 @@ export default function StripePaymentForm({ onPaymentStateChange, formData }: Pr
             Processing...
           </span>
         ) : (
-          'Authorize & Pay $316'
+          `Authorize & Pay ${pricing.totalDisplay}`
         )}
       </button>
 
       <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-        By clicking Authorize &amp; Pay $316, you authorize MatBoss to charge $316 today and save this
-        payment method for recurring $197 monthly billing until canceled.
+        By clicking Authorize &amp; Pay {pricing.totalDisplay}, you authorize MatBoss to charge{' '}
+        {pricing.totalDisplay} today and save this payment method for recurring {pricing.monthlyDisplay}{' '}
+        monthly billing until canceled.
       </p>
     </form>
   );

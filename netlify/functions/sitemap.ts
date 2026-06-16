@@ -52,6 +52,7 @@ export default async (_req: Request, _context: Context) => {
   const staticEntries = [
     buildStaticUrlEntry('/', '2026-04-07', 'weekly', '1.0'),
     buildStaticUrlEntry('/pricing', '2026-04-07', 'monthly', '0.9'),
+    buildStaticUrlEntry('/uk-pricing', '2026-06-16', 'monthly', '0.8'),
     buildStaticUrlEntry('/news', latestNewsUpdate, 'daily', '0.95'),
     buildStaticUrlEntry('/terms', '2026-04-01', 'yearly', '0.3'),
     buildStaticUrlEntry('/privacy', '2026-04-01', 'yearly', '0.3'),

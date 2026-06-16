@@ -1,11 +1,75 @@
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
 
-const SETUP_FEE = 11900;   // $119.00
-const FIRST_MONTH = 19700;  // $197.00
-const TOTAL = SETUP_FEE + FIRST_MONTH; // $316.00
-
 const headers = { 'Content-Type': 'application/json' };
+
+type CheckoutPlanKey = 'us' | 'uk';
+
+interface CheckoutPlan {
+  key: CheckoutPlanKey;
+  market: string;
+  currency: 'usd' | 'gbp';
+  setupFee: number;
+  firstMonth: number;
+  monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID' | 'STRIPE_UK_MONTHLY_PRICE_ID';
+  description: string;
+  paymentMethodOptions: Stripe.PaymentIntentCreateParams.PaymentMethodOptions;
+}
+
+const CARD_REUSABLE_OPTIONS = {
+  card: {
+    setup_future_usage: 'off_session',
+  },
+  paypal: {
+    setup_future_usage: 'off_session',
+  },
+  link: {
+    setup_future_usage: 'off_session',
+  },
+  amazon_pay: {
+    setup_future_usage: 'off_session',
+  },
+} satisfies Stripe.PaymentIntentCreateParams.PaymentMethodOptions;
+
+const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
+  us: {
+    key: 'us',
+    market: 'us',
+    currency: 'usd',
+    setupFee: 11900,
+    firstMonth: 19700,
+    monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID',
+    description: 'MatBoss Enrollment Engine - Setup ($119) + First Month ($197)',
+    paymentMethodOptions: {
+      ...CARD_REUSABLE_OPTIONS,
+      us_bank_account: {
+        setup_future_usage: 'off_session',
+        transaction_purpose: 'services',
+        verification_method: 'automatic',
+      },
+    },
+  },
+  uk: {
+    key: 'uk',
+    market: 'uk',
+    currency: 'gbp',
+    setupFee: 11900,
+    firstMonth: 19700,
+    monthlyPriceEnv: 'STRIPE_UK_MONTHLY_PRICE_ID',
+    description: 'MatBoss Enrollment Engine UK - Setup (£119) + First Month (£197)',
+    paymentMethodOptions: CARD_REUSABLE_OPTIONS,
+  },
+};
+
+function resolveCheckoutPlan(value: unknown): CheckoutPlan | null {
+  if (value === undefined || value === null || value === '' || value === 'us') {
+    return CHECKOUT_PLANS.us;
+  }
+  if (value === 'uk') {
+    return CHECKOUT_PLANS.uk;
+  }
+  return null;
+}
 
 export default async (req: Request, _context: Context) => {
   if (req.method !== 'POST') {
@@ -16,10 +80,9 @@ export default async (req: Request, _context: Context) => {
   }
 
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  const priceId = process.env.STRIPE_MONTHLY_PRICE_ID;
 
-  if (!secretKey || !priceId) {
-    console.error('Missing env vars — STRIPE_SECRET_KEY:', !!secretKey, 'STRIPE_MONTHLY_PRICE_ID:', !!priceId);
+  if (!secretKey) {
+    console.error('Missing env vars - STRIPE_SECRET_KEY:', !!secretKey);
     return new Response(
       JSON.stringify({ error: 'Payment service is not configured.' }),
       { status: 500, headers },
@@ -41,6 +104,7 @@ export default async (req: Request, _context: Context) => {
       no_show_rate,
       student_value,
       student_lifetime_months,
+      plan: requestedPlan,
     } = body;
 
     if (!school_name || !owner_name || !email || !phone || !num_students || !current_software) {
@@ -49,6 +113,25 @@ export default async (req: Request, _context: Context) => {
         { status: 400, headers },
       );
     }
+
+    const plan = resolveCheckoutPlan(requestedPlan);
+    if (!plan) {
+      return new Response(
+        JSON.stringify({ error: 'Unsupported checkout plan.' }),
+        { status: 400, headers },
+      );
+    }
+
+    const priceId = process.env[plan.monthlyPriceEnv];
+    if (!priceId) {
+      console.error('Missing env vars -', plan.monthlyPriceEnv);
+      return new Response(
+        JSON.stringify({ error: 'Payment service is not configured.' }),
+        { status: 500, headers },
+      );
+    }
+
+    const total = plan.setupFee + plan.firstMonth;
 
     // 1. Create a Stripe Customer (needed later for the subscription)
     const customer = await stripe.customers.create({
@@ -63,6 +146,8 @@ export default async (req: Request, _context: Context) => {
         no_show_rate: String(no_show_rate || ''),
         student_value: String(student_value || ''),
         student_lifetime_months: String(student_lifetime_months || ''),
+        checkout_plan: plan.key,
+        market: plan.market,
       },
     });
 
@@ -75,29 +160,11 @@ export default async (req: Request, _context: Context) => {
     //    Google Pay, Link, PayPal, ACH Direct Debit. Apple Pay and Google
     //    Pay tokenize as card payment methods and inherit card.setup_future_usage.
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: TOTAL,
-      currency: 'usd',
+      amount: total,
+      currency: plan.currency,
       customer: customer.id,
       automatic_payment_methods: { enabled: true },
-      payment_method_options: {
-        card: {
-          setup_future_usage: 'off_session',
-        },
-        us_bank_account: {
-          setup_future_usage: 'off_session',
-          transaction_purpose: 'services',
-          verification_method: 'automatic',
-        },
-        paypal: {
-          setup_future_usage: 'off_session',
-        },
-        link: {
-          setup_future_usage: 'off_session',
-        },
-        amazon_pay: {
-          setup_future_usage: 'off_session',
-        },
-      },
+      payment_method_options: plan.paymentMethodOptions,
       metadata: {
         school_name,
         owner_name,
@@ -110,11 +177,14 @@ export default async (req: Request, _context: Context) => {
         student_value: String(student_value || ''),
         student_lifetime_months: String(student_lifetime_months || ''),
         price_id: priceId,           // webhook reads this to create the subscription
-        setup_fee: String(SETUP_FEE),
-        first_month: String(FIRST_MONTH),
+        setup_fee: String(plan.setupFee),
+        first_month: String(plan.firstMonth),
+        currency: plan.currency,
+        checkout_plan: plan.key,
+        market: plan.market,
       },
       receipt_email: email,
-      description: 'MatBoss Enrollment Engine — Setup ($119) + First Month ($197)',
+      description: plan.description,
     });
 
     return new Response(

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
 import { bookSlot, formatTimeForDisplay } from '../lib/api';
 
@@ -300,10 +301,10 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               />
               <span>
                 <span className="block font-semibold text-gray-300">
-                  I agree to receive text messages from MatBoss for account notifications, customer care, and events.
+                  I agree to receive text messages from MatBoss for account notifications, customer care, and events (optional).
                 </span>
                 <span className="mt-1 block text-[10px] text-gray-500 sm:text-[11px]">
-                  Optional. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help.
+                  Consent is optional and not a condition of booking. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. View our <Link to="/privacy" target="_blank" className="text-dojo-red hover:underline">Privacy Policy</Link> and <Link to="/terms" target="_blank" className="text-dojo-red hover:underline">Terms of Service</Link>.
                 </span>
               </span>
             </label>
@@ -317,7 +318,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
 
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-white/5 bg-dojo-dark/95 px-4 pb-4 pt-4 backdrop-blur sm:-mx-5 sm:px-5 sm:pb-5">
             <p className="mb-3 text-center text-[10px] leading-relaxed text-gray-500 sm:text-[11px]">
-              Submitting books the call. Text messages are sent only if you select the optional opt-in above.
+              Submitting books the call. Text messages are sent only if you select the optional opt-in above. Consent is optional and not required to complete booking.
             </p>
 
             <button

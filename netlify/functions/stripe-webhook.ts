@@ -161,7 +161,28 @@ function getSubscriptionMetadata(meta: Stripe.Metadata): Record<string, string> 
     no_show_rate: meta.no_show_rate || '',
     student_value: meta.student_value || '',
     student_lifetime_months: meta.student_lifetime_months || '',
+    currency: meta.currency || '',
+    checkout_plan: meta.checkout_plan || '',
+    market: meta.market || '',
   };
+}
+
+function formatMinorCurrency(amountMinor: string | undefined, currency: string | undefined): string {
+  const parsed = Number.parseInt(amountMinor || '', 10);
+  const normalizedCurrency = (currency || 'usd').toUpperCase();
+  if (!Number.isFinite(parsed)) {
+    return normalizedCurrency === 'GBP' ? '£197' : '$197';
+  }
+
+  try {
+    return new Intl.NumberFormat(normalizedCurrency === 'GBP' ? 'en-GB' : 'en-US', {
+      style: 'currency',
+      currency: normalizedCurrency,
+      maximumFractionDigits: 0,
+    }).format(parsed / 100);
+  } catch {
+    return `${normalizedCurrency} ${(parsed / 100).toFixed(0)}`;
+  }
 }
 
 function getBankTransferDaysUntilDue(meta: Stripe.Metadata): number {
@@ -432,7 +453,7 @@ export default async (req: Request, _context: Context) => {
             }, {
               idempotencyKey: `sub-from-pi-${pi.id}`,
             });
-            console.log(`Subscription created: ${subscription.id} for ${meta.school_name} — bills $197/mo starting ${new Date(trialEnd * 1000).toISOString()}`);
+            console.log(`Subscription created: ${subscription.id} for ${meta.school_name} — bills ${formatMinorCurrency(meta.first_month, meta.currency)}/mo starting ${new Date(trialEnd * 1000).toISOString()}`);
           } else {
             console.log(`PI ${pi.id} succeeded but no reusable payment method was available for recurring billing`);
           }
@@ -450,6 +471,10 @@ export default async (req: Request, _context: Context) => {
           phone: meta.phone || '',
           current_students: meta.num_students || '',
           current_software: meta.current_software || '',
+          currency: meta.currency || '',
+          checkout_plan: meta.checkout_plan || '',
+          market: meta.market || '',
+          monthly_amount: formatMinorCurrency(meta.first_month, meta.currency),
           payment_method: getPaymentMethodLabelForMetadata(pm, meta),
           status: 'success',
         });
@@ -481,6 +506,10 @@ export default async (req: Request, _context: Context) => {
           phone: meta.phone || '',
           current_students: meta.num_students || '',
           current_software: meta.current_software || '',
+          currency: meta.currency || '',
+          checkout_plan: meta.checkout_plan || '',
+          market: meta.market || '',
+          monthly_amount: formatMinorCurrency(meta.first_month, meta.currency),
           payment_method: getPaymentMethodLabelForMetadata(pm, meta),
           status: 'failure',
         });
