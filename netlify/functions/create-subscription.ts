@@ -4,15 +4,15 @@ import Stripe from 'stripe';
 
 const headers = { 'Content-Type': 'application/json' };
 
-type CheckoutPlanKey = 'us' | 'uk' | 'au';
+type CheckoutPlanKey = 'us' | 'uk' | 'au' | 'ca';
 
 interface CheckoutPlan {
   key: CheckoutPlanKey;
   market: string;
-  currency: 'usd' | 'gbp' | 'aud';
+  currency: 'usd' | 'gbp' | 'aud' | 'cad';
   setupFee: number;
   firstMonth: number;
-  monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID' | 'STRIPE_UK_MONTHLY_PRICE_ID' | 'STRIPE_AU_MONTHLY_PRICE_ID';
+  monthlyPriceEnv: 'STRIPE_MONTHLY_PRICE_ID' | 'STRIPE_UK_MONTHLY_PRICE_ID' | 'STRIPE_AU_MONTHLY_PRICE_ID' | 'STRIPE_CA_MONTHLY_PRICE_ID';
   description: string;
   paymentMethodOptions: Stripe.PaymentIntentCreateParams.PaymentMethodOptions;
 }
@@ -70,6 +70,16 @@ const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
     description: 'MatBoss Enrollment Engine AU - Setup (A$268) + First Month (A$278)',
     paymentMethodOptions: CARD_REUSABLE_OPTIONS,
   },
+  ca: {
+    key: 'ca',
+    market: 'ca',
+    currency: 'cad',
+    setupFee: 16600,
+    firstMonth: 27500,
+    monthlyPriceEnv: 'STRIPE_CA_MONTHLY_PRICE_ID',
+    description: 'MatBoss Enrollment Engine CA - Setup (C$166) + First Month (C$275)',
+    paymentMethodOptions: CARD_REUSABLE_OPTIONS,
+  },
 };
 
 function resolveCheckoutPlan(value: unknown): CheckoutPlan | null {
@@ -81,6 +91,9 @@ function resolveCheckoutPlan(value: unknown): CheckoutPlan | null {
   }
   if (value === 'au') {
     return CHECKOUT_PLANS.au;
+  }
+  if (value === 'ca') {
+    return CHECKOUT_PLANS.ca;
   }
   return null;
 }

@@ -3,6 +3,7 @@ import HomePage from './pages/HomePage';
 import PricingPage from './pages/PricingPage';
 import UkPricingPage from './pages/UkPricingPage';
 import AuPricingPage from './pages/AuPricingPage';
+import CaPricingPage from './pages/CaPricingPage';
 import CheckoutPage from './pages/CheckoutPage';
 import BankTransferPage from './pages/BankTransferPage';
 import OnboardingPage from './pages/OnboardingPage';
@@ -25,6 +26,7 @@ export default function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/uk-pricing" element={<UkPricingPage />} />
       <Route path="/au-pricing" element={<AuPricingPage />} />
+      <Route path="/ca-pricing" element={<CaPricingPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/bank-transfer" element={<BankTransferPage />} />

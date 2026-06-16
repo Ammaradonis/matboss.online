@@ -174,6 +174,7 @@ function formatMinorCurrency(amountMinor: string | undefined, currency: string |
   if (!Number.isFinite(parsed)) {
     if (normalizedCurrency === 'GBP') return '£197';
     if (normalizedCurrency === 'AUD') return 'A$278';
+    if (normalizedCurrency === 'CAD') return 'C$275';
     return '$197';
   }
 

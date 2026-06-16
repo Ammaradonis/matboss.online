@@ -76,7 +76,7 @@ interface CheckoutFormData {
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
 type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified' | 'created';
-export type CheckoutPlanKey = 'us' | 'uk' | 'au';
+export type CheckoutPlanKey = 'us' | 'uk' | 'au' | 'ca';
 
 interface CheckoutPlan {
   key: CheckoutPlanKey;
@@ -186,6 +186,35 @@ const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
     totalDisplay: 'A$546',
     setupAmountMinor: 26800,
     firstMonthAmountMinor: 27800,
+    deploymentSteps: [
+      'Complete the academy profile once.',
+      'Choose a supported payment method in the secure payment step.',
+      'We start mapping your enrollment leaks within 24 hours of payment clearing.',
+    ],
+  },
+  ca: {
+    key: 'ca',
+    storageKey: `${PRICING_CHECKOUT_STORAGE_KEY}-ca`,
+    returnPath: '/ca-pricing',
+    badgeText: 'CA Pricing',
+    headingLead: "Your Canadian Academy's Enrollment Engine",
+    headingAccent: ' Is Ready To Deploy.',
+    intro: 'Complete the secure checkout below. The first month is C$275 and setup is a one-time C$166 fee. No long-term contract.',
+    cardSubtitle: 'Canadian Rate - CAD Billing',
+    schoolPlaceholder: 'e.g. Toronto BJJ Academy',
+    currentSoftwarePlaceholder: 'e.g. Zen Planner, Mindbody, Martial Arts Software',
+    studentValuePlaceholder: '3000',
+    paymentIntro: 'Enter the academy details first. Once the secure payment step appears, you can finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or another eligible Canadian payment method.',
+    paymentMethodIntro: 'Pay with Apple Pay, Google Pay, Amazon Pay, Link, PayPal, card, or another eligible Canadian payment method. Select your preferred method below.',
+    processingTitle: 'Payment Authorization Received',
+    processingDelayCopy: 'Stripe is still confirming this payment method.',
+    processingStatus: 'Waiting for payment confirmation',
+    monthlyDisplay: 'C$275',
+    setupDisplay: 'C$166',
+    firstMonthDisplay: 'C$275',
+    totalDisplay: 'C$441',
+    setupAmountMinor: 16600,
+    firstMonthAmountMinor: 27500,
     deploymentSteps: [
       'Complete the academy profile once.',
       'Choose a supported payment method in the secure payment step.',
