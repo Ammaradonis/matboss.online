@@ -175,11 +175,13 @@ function formatMinorCurrency(amountMinor: string | undefined, currency: string |
     if (normalizedCurrency === 'GBP') return '£197';
     if (normalizedCurrency === 'AUD') return 'A$278';
     if (normalizedCurrency === 'CAD') return 'C$275';
+    if (normalizedCurrency === 'EUR') return '€197';
     return '$197';
   }
 
   try {
-    return new Intl.NumberFormat(normalizedCurrency === 'GBP' ? 'en-GB' : 'en-US', {
+    const locale = normalizedCurrency === 'EUR' ? 'fr-FR' : (normalizedCurrency === 'GBP' ? 'en-GB' : 'en-US');
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: normalizedCurrency,
       maximumFractionDigits: 0,

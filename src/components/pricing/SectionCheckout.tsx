@@ -76,7 +76,7 @@ interface CheckoutFormData {
 
 type CheckoutCompletionState = 'processing' | 'succeeded' | null;
 type AccountState = 'idle' | 'sending-otp' | 'otp-sent' | 'verifying' | 'verified' | 'created';
-export type CheckoutPlanKey = 'us' | 'uk' | 'au' | 'ca';
+export type CheckoutPlanKey = 'us' | 'uk' | 'au' | 'ca' | 'eu';
 
 interface CheckoutPlan {
   key: CheckoutPlanKey;
@@ -215,6 +215,35 @@ const CHECKOUT_PLANS: Record<CheckoutPlanKey, CheckoutPlan> = {
     totalDisplay: 'C$441',
     setupAmountMinor: 16600,
     firstMonthAmountMinor: 27500,
+    deploymentSteps: [
+      'Complete the academy profile once.',
+      'Choose a supported payment method in the secure payment step.',
+      'We start mapping your enrollment leaks within 24 hours of payment clearing.',
+    ],
+  },
+  eu: {
+    key: 'eu',
+    storageKey: `${PRICING_CHECKOUT_STORAGE_KEY}-eu`,
+    returnPath: '/eu-pricing',
+    badgeText: 'EU Pricing',
+    headingLead: "Your European Academy's Enrollment Engine",
+    headingAccent: ' Is Ready To Deploy.',
+    intro: 'Complete the secure checkout below. The first month is €197 and setup is a one-time €119 fee. No long-term contract.',
+    cardSubtitle: 'Euro Rate - EUR Billing',
+    schoolPlaceholder: 'e.g. Paris BJJ Academy',
+    currentSoftwarePlaceholder: 'e.g. Eversports, Fitogram, Mindbody',
+    studentValuePlaceholder: '2400',
+    paymentIntro: 'Enter the academy details first. Once the secure payment step appears, you can finish with card, Apple Pay, Google Pay, Amazon Pay, Link, PayPal, or another eligible European payment method.',
+    paymentMethodIntro: 'Pay with Apple Pay, Google Pay, Amazon Pay, Link, PayPal, card, or another eligible European payment method. Select your preferred method below.',
+    processingTitle: 'Payment Authorization Received',
+    processingDelayCopy: 'Stripe is still confirming this payment method.',
+    processingStatus: 'Waiting for payment confirmation',
+    monthlyDisplay: '€197',
+    setupDisplay: '€119',
+    firstMonthDisplay: '€197',
+    totalDisplay: '€316',
+    setupAmountMinor: 11900,
+    firstMonthAmountMinor: 19700,
     deploymentSteps: [
       'Complete the academy profile once.',
       'Choose a supported payment method in the secure payment step.',
