@@ -137,7 +137,7 @@ export function getDefaultConfig(): DemoBookingConfig {
     weeklyRules[wd] = { enabled: seed.enabled, slots: seed.slots.map(slotFromSeed) };
   }
   return {
-    schoolName: 'Alameda Combat Academy',
+    schoolName: 'Your Academy',
     timeZone: 'America/Los_Angeles',
     weeklyRules,
   };
@@ -152,7 +152,8 @@ function normalizeConfig(input: DemoBookingConfig | null | undefined): DemoBooki
     if (!weeklyRules[wd]) weeklyRules[wd] = { enabled: false, slots: [] };
   }
   return {
-    schoolName: input.schoolName ?? '',
+    // Older builds saved a city-specific default name; swap it for the neutral one.
+    schoolName: input.schoolName === 'Alameda Combat Academy' ? 'Your Academy' : input.schoolName ?? '',
     timeZone: input.timeZone || 'America/Los_Angeles',
     weeklyRules,
   };

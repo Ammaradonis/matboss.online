@@ -1,356 +1,258 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAlamedaClock } from './alamedaTime';
+import { useEffect, useRef, useState } from 'react';
 
-const ALAMEDA_DEFAULTS = {
-  monthlyTrials: 22,
-  noShowPct: 37,
-  membershipPrice: 175,
-  lifetimeMonths: 14,
+// Example inputs: 15 missed calls a week, 10% would have enrolled, $2,000 per student.
+const EXAMPLE = {
+  missedPerWeek: 15,
+  enrollPct: 10,
+  studentValue: 2000,
 };
 
-type Mode = 'manual' | 'matboss';
+const WEEKS_PER_MONTH = 52 / 12;
+
+type Mode = 'voicemail' | 'answered';
+
+function useAnimatedNumber(target: number, duration = 600): number {
+  const [value, setValue] = useState(target);
+  const fromRef = useRef(target);
+
+  useEffect(() => {
+    const from = fromRef.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const next = from + (target - from) * eased;
+      fromRef.current = next;
+      setValue(next);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+
+  return value;
+}
+
+const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
 export default function EnrollmentLeakCalculator() {
-  const clock = useAlamedaClock(30000);
-  const [monthlyTrials, setMonthlyTrials] = useState(ALAMEDA_DEFAULTS.monthlyTrials);
-  const [noShowPct, setNoShowPct] = useState(ALAMEDA_DEFAULTS.noShowPct);
-  const [membershipPrice, setMembershipPrice] = useState(ALAMEDA_DEFAULTS.membershipPrice);
-  const [lifetimeMonths, setLifetimeMonths] = useState(ALAMEDA_DEFAULTS.lifetimeMonths);
-  const [mode, setMode] = useState<Mode>('manual');
-  const [revealed, setRevealed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [missedPerWeek, setMissedPerWeek] = useState(EXAMPLE.missedPerWeek);
+  const [enrollPct, setEnrollPct] = useState(EXAMPLE.enrollPct);
+  const [studentValue, setStudentValue] = useState(EXAMPLE.studentValue);
+  const [mode, setMode] = useState<Mode>('voicemail');
 
-  // Animated counters
-  const [displayMonthly, setDisplayMonthly] = useState(0);
-  const [displayAnnual, setDisplayAnnual] = useState(0);
-  const [displayLTV, setDisplayLTV] = useState(0);
+  const studentsPerWeek = missedPerWeek * (enrollPct / 100);
+  const weekly = studentsPerWeek * studentValue;
+  const monthly = weekly * WEEKS_PER_MONTH;
+  const yearly = weekly * 52;
+  const oneFamilyAMonth = studentValue * 12;
 
-  // Intersection observer to trigger animation once
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && !revealed) setRevealed(true);
-      },
-      { threshold: 0.2 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [revealed]);
+  const animatedWeekly = useAnimatedNumber(weekly);
+  const animatedMonthly = useAnimatedNumber(monthly);
+  const animatedYearly = useAnimatedNumber(yearly, 800);
 
-  const calc = useMemo(() => {
-    const noShows = Math.round(monthlyTrials * (noShowPct / 100));
-    const lostForever = Math.round(noShows * 0.92); // 92% never rebook
-    const monthlyLost = lostForever * membershipPrice;
-    const annualLost = monthlyLost * 12;
-    const ltvLost = lostForever * membershipPrice * lifetimeMonths;
-    const ltvPerMissed = membershipPrice * lifetimeMonths;
-
-    // With MatBoss: recover 65% of no-shows, reduce future no-shows to ~8%
-    const mbNoShows = Math.round(monthlyTrials * 0.08);
-    const mbLostForever = Math.round(mbNoShows * 0.5);
-    const mbMonthlyLost = mbLostForever * membershipPrice;
-    const mbAnnualLost = mbMonthlyLost * 12;
-    const mbLtvLost = mbLostForever * membershipPrice * lifetimeMonths;
-
-    const savedAnnual = annualLost - mbAnnualLost;
-    const savedLTV = ltvLost - mbLtvLost;
-    const savedMonthly = monthlyLost - mbMonthlyLost;
-
-    return {
-      noShows, lostForever, monthlyLost, annualLost, ltvLost, ltvPerMissed,
-      mbNoShows, mbLostForever, mbMonthlyLost, mbAnnualLost, mbLtvLost,
-      savedAnnual, savedLTV, savedMonthly,
-    };
-  }, [monthlyTrials, noShowPct, membershipPrice, lifetimeMonths]);
-
-  // Animate numbers when they change
-  useEffect(() => {
-    if (!revealed) return;
-    const target = mode === 'manual' ? calc.monthlyLost : calc.mbMonthlyLost;
-    const start = displayMonthly;
-    const delta = target - start;
-    const duration = 600;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplayMonthly(Math.round(start + delta * eased));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calc.monthlyLost, calc.mbMonthlyLost, mode, revealed]);
-
-  useEffect(() => {
-    if (!revealed) return;
-    const target = mode === 'manual' ? calc.annualLost : calc.mbAnnualLost;
-    const start = displayAnnual;
-    const delta = target - start;
-    const duration = 700;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplayAnnual(Math.round(start + delta * eased));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calc.annualLost, calc.mbAnnualLost, mode, revealed]);
-
-  useEffect(() => {
-    if (!revealed) return;
-    const target = mode === 'manual' ? calc.ltvLost : calc.mbLtvLost;
-    const start = displayLTV;
-    const delta = target - start;
-    const duration = 800;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplayLTV(Math.round(start + delta * eased));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calc.ltvLost, calc.mbLtvLost, mode, revealed]);
-
-  const maxBar = Math.max(calc.annualLost, 1);
-  const mbBarPct = (calc.mbAnnualLost / maxBar) * 100;
+  const highlighted = Math.round(studentsPerWeek);
+  const tone = mode === 'voicemail' ? 'red' : 'green';
 
   return (
-    <section ref={ref} className="my-24 scroll-mt-32" id="demo-leak-calculator">
-      {/* Section header */}
+    <section className="my-24 scroll-mt-32" id="demo-missed-call-math">
       <div className="mb-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-dojo-gold/40 to-dojo-gold/60" />
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest whitespace-nowrap">
-          Interactive Tool · 02 / 06
+          The Math · 02 / 06
         </span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-dojo-gold/40 to-dojo-gold/60" />
       </div>
 
       <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide leading-tight">
-        THE ENROLLMENT LEAK CALCULATOR
+        WHAT A MISSED CALL IS WORTH
       </h2>
       <p className="mt-3 text-dojo-gold font-mono text-xs uppercase tracking-[0.25em]">
-        Punch in your numbers. Watch the bleed in real time.
+        Most owners calculate the cost of software. Few calculate the cost of missed calls.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        Most Alameda dojo owners have <em className="text-white not-italic">never</em> run this math. Once you see the number, you can't un-see it. Defaults are loaded with the Alameda County average — tap the sliders to make it yours.
+        A missed call never shows up on a report. It just walks to the next school. Three numbers put a price on it: the calls you miss in a week, how many of those callers would have joined if someone answered, and what one student is worth to you. The defaults are an example. Swap in your own.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-dojo-gold animate-pulse" />
             <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-              Leak Calculator · Alameda Benchmarks Loaded
+              Missed-call math · editable example
             </span>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
-            </span>
-            <button
-              onClick={() => {
-                setMonthlyTrials(ALAMEDA_DEFAULTS.monthlyTrials);
-                setNoShowPct(ALAMEDA_DEFAULTS.noShowPct);
-                setMembershipPrice(ALAMEDA_DEFAULTS.membershipPrice);
-                setLifetimeMonths(ALAMEDA_DEFAULTS.lifetimeMonths);
-              }}
-              className="text-[9px] font-mono text-gray-500 uppercase tracking-widest hover:text-dojo-gold transition-colors"
-            >
-              ↻ Reset to Alameda Averages
-            </button>
-          </div>
-        </div>
-
-        {/* Mode toggle */}
-        <div className="flex border-b border-white/5">
           <button
-            onClick={() => setMode('manual')}
-            className={`flex-1 py-4 px-6 text-[11px] font-mono uppercase tracking-widest transition-all ${
-              mode === 'manual'
-                ? 'bg-dojo-red/10 text-dojo-red border-b-2 border-dojo-red'
-                : 'text-gray-600 hover:text-gray-400 border-b-2 border-transparent'
-            }`}
+            onClick={() => {
+              setMissedPerWeek(EXAMPLE.missedPerWeek);
+              setEnrollPct(EXAMPLE.enrollPct);
+              setStudentValue(EXAMPLE.studentValue);
+            }}
+            className="text-[9px] font-mono text-gray-500 uppercase tracking-widest hover:text-dojo-gold transition-colors"
           >
-            ✕ Manual Follow-Up (How You Work Now)
-          </button>
-          <button
-            onClick={() => setMode('matboss')}
-            className={`flex-1 py-4 px-6 text-[11px] font-mono uppercase tracking-widest transition-all ${
-              mode === 'matboss'
-                ? 'bg-green-500/10 text-green-400 border-b-2 border-green-400'
-                : 'text-gray-600 hover:text-gray-400 border-b-2 border-transparent'
-            }`}
-          >
-            ✓ With MatBoss Automation
+            ↻ Reset example
           </button>
         </div>
 
         {/* Inputs */}
-        <div className="p-6 grid md:grid-cols-2 gap-6 border-b border-white/5">
+        <div className="p-6 grid md:grid-cols-3 gap-6 border-b border-white/5">
           <SliderInput
-            label="Monthly Trial Bookings"
-            suffix=""
-            value={monthlyTrials}
-            min={5}
-            max={100}
-            step={1}
-            onChange={setMonthlyTrials}
-            color="#dc2626"
-          />
-          <SliderInput
-            label="No-Show Rate"
-            suffix="%"
-            value={noShowPct}
-            min={10}
+            label="Calls you miss per week"
+            hint="During class, at lunch, after close"
+            value={missedPerWeek}
+            min={1}
             max={60}
             step={1}
-            onChange={setNoShowPct}
+            onChange={setMissedPerWeek}
             color="#dc2626"
           />
           <SliderInput
-            label="Avg Monthly Membership"
-            prefix="$"
-            value={membershipPrice}
-            min={80}
-            max={300}
-            step={5}
-            onChange={setMembershipPrice}
-            color="#d4a017"
+            label="Would have enrolled"
+            hint="If someone had answered"
+            suffix="%"
+            value={enrollPct}
+            min={2}
+            max={30}
+            step={1}
+            onChange={setEnrollPct}
+            color="#dc2626"
           />
           <SliderInput
-            label="Avg Student Lifetime (months)"
-            suffix=" mo"
-            value={lifetimeMonths}
-            min={4}
-            max={36}
-            step={1}
-            onChange={setLifetimeMonths}
+            label="Value of one student"
+            hint="What a student pays you over their time with you"
+            prefix="$"
+            value={studentValue}
+            min={500}
+            max={6000}
+            step={100}
+            onChange={setStudentValue}
             color="#d4a017"
           />
         </div>
 
-        {/* Main results */}
+        {/* Formula strip */}
+        <div className="px-6 py-6 border-b border-white/5 bg-black/30">
+          <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-4">◈ The formula, one week at a time</div>
+          <div className="flex flex-wrap items-center justify-center gap-3 md:gap-4 font-heading text-2xl md:text-4xl">
+            <FormulaTerm value={`${missedPerWeek}`} label="missed calls" />
+            <span className="text-gray-600">×</span>
+            <FormulaTerm value={`${enrollPct}%`} label="would enroll" />
+            <span className="text-gray-600">×</span>
+            <FormulaTerm value={money(studentValue)} label="per student" />
+            <span className="text-gray-600">=</span>
+            <FormulaTerm
+              value={money(animatedWeekly)}
+              label={mode === 'voicemail' ? 'walks out every week' : 'answered every week'}
+              emphasis={tone}
+            />
+          </div>
+        </div>
+
+        {/* Voicemail pile */}
+        <div className="p-6 border-b border-white/5">
+          <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
+              One week of missed calls · {highlighted} would-be {highlighted === 1 ? 'student' : 'students'} among them
+            </div>
+            <div className="grid grid-cols-2 rounded border border-white/10 overflow-hidden">
+              <button
+                onClick={() => setMode('voicemail')}
+                className={`px-3 py-1.5 text-[10px] font-mono uppercase tracking-widest transition-colors ${mode === 'voicemail' ? 'bg-dojo-red/15 text-dojo-red' : 'text-gray-600 hover:text-gray-400'}`}
+              >
+                ✕ Voicemail
+              </button>
+              <button
+                onClick={() => setMode('answered')}
+                className={`px-3 py-1.5 text-[10px] font-mono uppercase tracking-widest transition-colors ${mode === 'answered' ? 'bg-green-500/15 text-green-400' : 'text-gray-600 hover:text-gray-400'}`}
+              >
+                ✓ Every call answered
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-[1fr_auto] gap-4 items-center">
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from({ length: missedPerWeek }).map((_, i) => {
+                const student = i < highlighted;
+                const cls = mode === 'voicemail'
+                  ? student
+                    ? 'border-dojo-red bg-dojo-red/20 text-dojo-red translate-x-1'
+                    : 'border-white/10 bg-white/5 text-gray-600'
+                  : student
+                    ? 'border-dojo-gold bg-dojo-gold/20 text-dojo-gold'
+                    : 'border-green-500/30 bg-green-500/10 text-green-400';
+                return (
+                  <div
+                    key={i}
+                    className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs transition-all duration-500 ${cls}`}
+                    style={{ transitionDelay: `${Math.min(i, 20) * 20}ms` }}
+                    title={student ? 'Would-be student' : 'Missed call'}
+                  >
+                    {mode === 'voicemail' ? (student ? '→' : '☎') : student ? '🥋' : '✓'}
+                  </div>
+                );
+              })}
+            </div>
+            <div className={`w-32 md:w-40 rounded-xl border p-3 text-center transition-colors duration-500 ${mode === 'voicemail' ? 'border-dojo-red/30 bg-dojo-red/5' : 'border-dojo-gold/30 bg-dojo-gold/5'}`}>
+              <div className="text-2xl mb-1">{mode === 'voicemail' ? '🏫' : '🥋'}</div>
+              <div className={`text-[9px] font-mono uppercase tracking-widest ${mode === 'voicemail' ? 'text-dojo-red' : 'text-dojo-gold'}`}>
+                {mode === 'voicemail' ? 'The next school on Google' : 'Your mat'}
+              </div>
+            </div>
+          </div>
+          <p className="mt-4 text-xs text-gray-500 max-w-2xl">
+            {mode === 'voicemail'
+              ? 'Parents rarely leave a voicemail. They call the next school, and whoever answers first usually books the trial.'
+              : "Answering doesn't enroll anyone by itself. Your coaching does that. Answering just gets them onto your mat instead of somebody else's."}
+          </p>
+        </div>
+
+        {/* Results */}
         <div className="p-6 md:p-8">
-          <div className="grid md:grid-cols-3 gap-4 mb-8">
+          <div className="grid md:grid-cols-3 gap-4">
             <ResultCard
-              label={mode === 'manual' ? 'Monthly Revenue Lost' : 'Monthly Still Lost'}
-              value={`$${displayMonthly.toLocaleString()}`}
-              sub={`${mode === 'manual' ? calc.lostForever : calc.mbLostForever} leads vaporized`}
-              tone={mode === 'manual' ? 'red' : 'green'}
+              label={mode === 'voicemail' ? 'Walking out each week' : 'Back in play each week'}
+              value={money(animatedWeekly)}
+              sub={`${studentsPerWeek.toFixed(1)} would-be students`}
+              tone={tone}
             />
             <ResultCard
-              label={mode === 'manual' ? 'Annual Revenue Lost' : 'Annual Still Lost'}
-              value={`$${displayAnnual.toLocaleString()}`}
-              sub="Every single year"
-              tone={mode === 'manual' ? 'red' : 'green'}
+              label={mode === 'voicemail' ? 'Walking out each month' : 'Back in play each month'}
+              value={money(animatedMonthly)}
+              sub="4.3 weeks of missed calls"
+              tone={tone}
+            />
+            <ResultCard
+              label={mode === 'voicemail' ? 'Walking out each year' : 'Back in play each year'}
+              value={money(animatedYearly)}
+              sub="52 weeks. It adds up quietly."
+              tone={tone}
               big
             />
-            <ResultCard
-              label={mode === 'manual' ? 'Lifetime Value Destroyed' : 'LTV Preserved'}
-              value={`$${displayLTV.toLocaleString()}`}
-              sub={`${lifetimeMonths} months × $${membershipPrice}`}
-              tone={mode === 'manual' ? 'red' : 'green'}
-            />
           </div>
 
-          {/* Bar chart comparison */}
-          <div className="mt-6 rounded-xl bg-black/40 border border-white/5 p-6">
-            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-5">
-              ◈ Manual Follow-Up vs. MatBoss — Annual Revenue Destroyed
+          <div className="mt-6 grid md:grid-cols-2 gap-4">
+            <div className="rounded-xl bg-black/40 border border-white/5 p-5">
+              <div className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-2">The floor</div>
+              <div className="text-white text-sm leading-relaxed">
+                Forget the slider math. If answering the phone books just <strong>one extra family a month</strong>, that's{' '}
+                <span className="font-heading text-2xl text-dojo-gold align-middle">{money(oneFamilyAMonth)}</span> a year.
+              </div>
             </div>
-            <div className="space-y-5">
-              {/* Manual bar */}
-              <div>
-                <div className="flex justify-between items-baseline mb-2">
-                  <span className="text-xs font-mono text-gray-400 uppercase tracking-widest">Manual</span>
-                  <span className="font-heading text-xl text-dojo-red"
-                        style={{ textShadow: '0 0 12px rgba(220,38,38,0.5)' }}>
-                    ${calc.annualLost.toLocaleString()}
-                  </span>
-                </div>
-                <div className="h-5 rounded-full bg-dojo-carbon overflow-hidden relative">
-                  <div
-                    className="h-full bg-gradient-to-r from-dojo-blood via-dojo-red to-dojo-crimson rounded-full transition-all duration-1000"
-                    style={{
-                      width: revealed ? '100%' : '0%',
-                      boxShadow: '0 0 15px rgba(220,38,38,0.5)',
-                    }}
-                  >
-                    <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.2)_50%,rgba(255,255,255,0)_100%)] bg-[length:200%_100%] animate-[shimmer_2s_linear_infinite]" />
-                  </div>
-                </div>
-              </div>
-
-              {/* MatBoss bar */}
-              <div>
-                <div className="flex justify-between items-baseline mb-2">
-                  <span className="text-xs font-mono text-gray-400 uppercase tracking-widest">With MatBoss</span>
-                  <span className="font-heading text-xl text-green-400"
-                        style={{ textShadow: '0 0 12px rgba(34,197,94,0.5)' }}>
-                    ${calc.mbAnnualLost.toLocaleString()}
-                  </span>
-                </div>
-                <div className="h-5 rounded-full bg-dojo-carbon overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-green-900 via-green-700 to-green-500 rounded-full transition-all duration-1000"
-                    style={{
-                      width: revealed ? `${Math.max(mbBarPct, 2)}%` : '0%',
-                      boxShadow: '0 0 10px rgba(34,197,94,0.4)',
-                      transitionDelay: '300ms',
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Gap highlight */}
-              <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-1">
-                    The Gap You're Leaving on the Mat
-                  </div>
-                  <div className="font-heading text-3xl md:text-4xl text-dojo-gold"
-                       style={{ textShadow: '0 0 20px rgba(212,160,23,0.5)' }}>
-                    ${calc.savedAnnual.toLocaleString()}/year
-                  </div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    +${calc.savedLTV.toLocaleString()} in preserved lifetime value
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-heading text-5xl md:text-6xl text-white">
-                    {Math.round(((calc.savedAnnual) / Math.max(calc.annualLost, 1)) * 100)}%
-                  </div>
-                  <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-                    Recovery
-                  </div>
-                </div>
+            <div className="rounded-xl bg-black/40 border border-white/5 p-5">
+              <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-2">The hard truth</div>
+              <div className="text-white text-sm leading-relaxed">
+                You're already paying for this problem. You paid for the ads, the website, and the reviews that made the phone ring. The only question is whether you can see it.
               </div>
             </div>
           </div>
 
-          {/* CTA */}
           <div className="mt-6 rounded-xl border border-dojo-red/20 bg-gradient-to-br from-dojo-red/5 via-transparent to-dojo-gold/5 p-6 text-center">
-            <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-2">
-              Ready to See Your Real Numbers?
-            </div>
-            <div className="text-white font-heading text-xl md:text-2xl mb-3">
-              Want us to map your specific leaks?
-            </div>
-            <div className="text-gray-400 text-sm">
-              DM <span className="font-mono text-dojo-gold">ENROLL</span> on Instagram or use the form above. We'll mystery-shop your school and run this calculation against your actual funnel — free.
+            <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-2">Run it on your real numbers</div>
+            <div className="text-white font-heading text-xl md:text-2xl mb-3">How many calls did you miss last week?</div>
+            <div className="text-gray-400 text-sm max-w-xl mx-auto">
+              Pull your missed-call report, or just give us your best guess, and use the form at the top of this page. We'll show you exactly where students are leaking.
             </div>
           </div>
         </div>
@@ -359,22 +261,30 @@ export default function EnrollmentLeakCalculator() {
   );
 }
 
+function FormulaTerm({ value, label, emphasis }: { value: string; label: string; emphasis?: 'red' | 'green' }) {
+  const color = emphasis === 'red' ? '#dc2626' : emphasis === 'green' ? '#22c55e' : '#ffffff';
+  return (
+    <div className="text-center">
+      <div style={{ color, textShadow: emphasis ? `0 0 18px ${color}60` : undefined }}>{value}</div>
+      <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mt-1">{label}</div>
+    </div>
+  );
+}
+
 function SliderInput({
-  label, value, min, max, step, onChange, color, prefix = '', suffix = '',
+  label, hint, value, min, max, step, onChange, color, prefix = '', suffix = '',
 }: {
-  label: string; value: number; min: number; max: number; step: number;
+  label: string; hint: string; value: number; min: number; max: number; step: number;
   onChange: (v: number) => void; color: string; prefix?: string; suffix?: string;
 }) {
+  const pct = ((value - min) / (max - min)) * 100;
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-2">
-        <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-          {label}
-        </label>
-        <span className="font-heading text-2xl text-white">
-          {prefix}{value.toLocaleString()}{suffix}
-        </span>
+      <div className="flex items-baseline justify-between mb-1">
+        <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{label}</label>
+        <span className="font-heading text-2xl text-white">{prefix}{value.toLocaleString()}{suffix}</span>
       </div>
+      <div className="text-[10px] text-gray-600 mb-2">{hint}</div>
       <input
         type="range"
         min={min}
@@ -382,6 +292,7 @@ function SliderInput({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
+        aria-label={label}
         className="w-full h-2 rounded-full appearance-none cursor-pointer bg-dojo-carbon
                    [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5
                    [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full
@@ -390,9 +301,7 @@ function SliderInput({
                    [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full
                    [&::-moz-range-thumb]:border-0"
         style={{
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ['--thumb' as any]: color,
-          background: `linear-gradient(to right, ${color}80 0%, ${color} ${((value - min) / (max - min)) * 100}%, #1a1a1a ${((value - min) / (max - min)) * 100}%, #1a1a1a 100%)`,
+          background: `linear-gradient(to right, ${color}80 0%, ${color} ${pct}%, #1a1a1a ${pct}%, #1a1a1a 100%)`,
         }}
       />
       <style>{`input[type=range]::-webkit-slider-thumb { background: ${color}; box-shadow: 0 0 12px ${color}90; }
@@ -407,24 +316,17 @@ function ResultCard({
   label: string; value: string; sub: string; tone: 'red' | 'green'; big?: boolean;
 }) {
   const color = tone === 'red' ? '#dc2626' : '#22c55e';
-  const bgColor = tone === 'red' ? 'rgba(220,38,38,0.05)' : 'rgba(34,197,94,0.05)';
-  const borderColor = tone === 'red' ? 'rgba(220,38,38,0.2)' : 'rgba(34,197,94,0.2)';
   return (
     <div
       className="rounded-xl p-5 border transition-all duration-500"
       style={{
-        background: bgColor,
-        borderColor,
+        background: tone === 'red' ? 'rgba(220,38,38,0.05)' : 'rgba(34,197,94,0.05)',
+        borderColor: tone === 'red' ? 'rgba(220,38,38,0.2)' : 'rgba(34,197,94,0.2)',
         transform: big ? 'scale(1.02)' : 'scale(1)',
       }}
     >
-      <div className="text-[9px] font-mono uppercase tracking-widest mb-2" style={{ color }}>
-        {label}
-      </div>
-      <div
-        className={`font-heading ${big ? 'text-4xl md:text-5xl' : 'text-3xl'}`}
-        style={{ color, textShadow: `0 0 20px ${color}50` }}
-      >
+      <div className="text-[9px] font-mono uppercase tracking-widest mb-2" style={{ color }}>{label}</div>
+      <div className={`font-heading ${big ? 'text-4xl md:text-5xl' : 'text-3xl'}`} style={{ color, textShadow: `0 0 20px ${color}50` }}>
         {value}
       </div>
       <div className="text-[10px] text-gray-500 mt-2">{sub}</div>

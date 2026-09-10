@@ -1,326 +1,381 @@
-import { useMemo, useState } from 'react';
-import { useAlamedaClock, minutesToHuman } from './alamedaTime';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { academyNow, useAcademyClock } from './academyClock';
 
-interface School {
+type Scenario = 'midday' | 'class' | 'late' | 'weekend';
+type YourMode = 'voicemail' | 'matboss';
+
+interface RaceSchool {
   id: string;
-  anonymizedName: string;
-  neighborhood: string;
-  lat: number; // percent on map
-  lng: number;
-  responseHours: number;
-  followUpsCount: number;
-  reminderSent: boolean;
-  enrollmentAskTiming: 'same-day' | 'next-day' | '3-day' | 'never';
-  overallScore: number; // 0-100
+  name: string;
+  x: number; // percent on the map
+  y: number;
+  minutes: Record<Scenario, number | null>; // time to first response; null = never
+  how: Record<Scenario, string>;
 }
 
-// Anonymized field data (simulated)
-const SCHOOLS: School[] = [
-  { id: 'A', anonymizedName: 'School A — BJJ Academy',    neighborhood: 'Bay Farm',        lat: 20, lng: 18, responseHours: 0.3,  followUpsCount: 4, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 92 },
-  { id: 'B', anonymizedName: 'School B — MMA Gym',        neighborhood: 'Crown Beach',     lat: 28, lng: 14, responseHours: 2.1,  followUpsCount: 2, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 74 },
-  { id: 'C', anonymizedName: 'School C — Muay Thai',      neighborhood: 'Park Street',     lat: 48, lng: 46, responseHours: 4.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 42 },
-  { id: 'D', anonymizedName: 'School D — Karate Dojo',    neighborhood: 'Webster Street',  lat: 42, lng: 38, responseHours: 8.2,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 18 },
-  { id: 'E', anonymizedName: 'School E — Kids Program',   neighborhood: 'Oakland',         lat: 72, lng: 72, responseHours: 24,   followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 8  },
-  { id: 'F', anonymizedName: 'School F — MMA Fight Team', neighborhood: 'Fruitvale',       lat: 40, lng: 36, responseHours: 1.2,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'same-day',  overallScore: 86 },
-  { id: 'G', anonymizedName: 'School G — Judo Club',      neighborhood: 'Albany',          lat: 32, lng: 26, responseHours: 11.5, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 14 },
-  { id: 'H', anonymizedName: 'School H — Jiu-Jitsu',      neighborhood: 'Crab Cove',       lat: 35, lng: 10, responseHours: 6.5,  followUpsCount: 1, reminderSent: false, enrollmentAskTiming: '3-day',     overallScore: 32 },
-  { id: 'I', anonymizedName: 'School I — Kickboxing',     neighborhood: 'Berkeley',        lat: 8,  lng: 18, responseHours: 0.8,  followUpsCount: 3, reminderSent: true,  enrollmentAskTiming: 'next-day',  overallScore: 81 },
-  { id: 'J', anonymizedName: 'School J — Kids Karate',    neighborhood: 'San Leandro',     lat: 4,  lng: 25, responseHours: 13.2, followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 12 },
-  { id: 'K', anonymizedName: 'School K — Combat Sports',  neighborhood: 'Harbor Bay',      lat: 50, lng: 12, responseHours: 5.5,  followUpsCount: 1, reminderSent: true,  enrollmentAskTiming: '3-day',     overallScore: 48 },
-  { id: 'L', anonymizedName: 'School L — Grappling',      neighborhood: 'Downtown Alameda',lat: 55, lng: 42, responseHours: 9.4,  followUpsCount: 0, reminderSent: false, enrollmentAskTiming: 'never',     overallScore: 22 },
+const SCENARIOS: { id: Scenario; label: string; detail: string }[] = [
+  { id: 'midday', label: 'Tue 2:15 PM', detail: 'Front desks are staffed' },
+  { id: 'class', label: 'Tue 6:40 PM', detail: 'Everyone is on the mat' },
+  { id: 'late', label: 'Tue 8:47 PM', detail: 'Every desk is closed' },
+  { id: 'weekend', label: 'Sun 10:30 AM', detail: 'Parents plan the week' },
 ];
 
-type SortKey = 'rank' | 'response' | 'followups' | 'score';
+// Simulated competitors. Illustrative behavior, not real schools.
+const COMPETITORS: RaceSchool[] = [
+  {
+    id: 'A', name: 'School A · BJJ', x: 20, y: 22,
+    minutes: { midday: 2, class: 95, late: 750, weekend: 1370 },
+    how: { midday: 'Desk answered live', class: 'Called back between classes', late: 'Called back next morning', weekend: 'Called back Monday' },
+  },
+  {
+    id: 'B', name: 'School B · MMA', x: 80, y: 20,
+    minutes: { midday: 1, class: 180, late: 780, weekend: 1440 },
+    how: { midday: 'Desk answered live', class: 'Called back after class', late: 'Called back next morning', weekend: 'Called back Monday' },
+  },
+  {
+    id: 'C', name: 'School C · Karate', x: 12, y: 70,
+    minutes: { midday: 45, class: null, late: null, weekend: null },
+    how: { midday: 'Returned the voicemail', class: 'Never called back', late: 'Never called back', weekend: 'Never called back' },
+  },
+  {
+    id: 'D', name: 'School D · Kids program', x: 86, y: 68,
+    minutes: { midday: 3, class: 50, late: 720, weekend: 1330 },
+    how: { midday: 'Desk answered live', class: 'Texted back after warm-ups', late: 'Called back next morning', weekend: 'Called back Monday' },
+  },
+  {
+    id: 'E', name: 'School E · Muay Thai', x: 50, y: 12,
+    minutes: { midday: 240, class: 300, late: 900, weekend: 2880 },
+    how: { midday: 'Owner called back that evening', class: 'Called back late', late: 'Called back at lunch', weekend: 'Called back two days later' },
+  },
+];
+
+const YOUR_VOICEMAIL: RaceSchool = {
+  id: 'YOU', name: 'Your academy', x: 50, y: 88,
+  minutes: { midday: 1, class: 900, late: 750, weekend: 1370 },
+  how: { midday: 'Desk answered live', class: 'Voicemail. Called back next morning', late: 'Voicemail. Called back next morning', weekend: 'Voicemail. Called back Monday' },
+};
+
+const YOUR_MATBOSS: RaceSchool = {
+  id: 'YOU', name: 'Your academy', x: 50, y: 88,
+  minutes: { midday: 0.1, class: 0.1, late: 0.1, weekend: 0.1 },
+  how: { midday: 'MatBoss answered, trial booked', class: 'MatBoss answered, trial booked', late: 'MatBoss answered, trial booked', weekend: 'MatBoss answered, trial booked' },
+};
+
+const PARENT = { x: 50, y: 50 };
+const RACE_MS = 4200;
+const MAX_SECONDS = 48 * 3600;
+
+// Log scale so "6 seconds" and "next morning" fit on one track.
+function animDelay(minutes: number | null): number {
+  if (minutes === null) return Infinity;
+  const seconds = Math.max(2, minutes * 60);
+  return (Math.log10(seconds) / Math.log10(MAX_SECONDS)) * RACE_MS;
+}
+
+function formatWait(minutes: number | null): string {
+  if (minutes === null) return 'Never';
+  if (minutes < 1) return `${Math.round(minutes * 60)} sec`;
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function scenarioForNow(): Scenario {
+  const now = academyNow();
+  if (now.onTheMat) return 'class';
+  if (now.frontDeskOpen) return 'midday';
+  return now.isWeekend ? 'weekend' : 'late';
+}
 
 export default function CompetitiveGapAudit() {
-  const clock = useAlamedaClock(30000);
-  const [selected, setSelected] = useState<School | null>(null);
-  const [sortKey, setSortKey] = useState<SortKey>('rank');
-  const [revealed, setRevealed] = useState(true);
+  const clock = useAcademyClock(30000);
+  const [scenario, setScenario] = useState<Scenario>(() => scenarioForNow());
+  const [yourMode, setYourMode] = useState<YourMode>('voicemail');
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const rafRef = useRef<number | null>(null);
 
-  const sorted = useMemo(() => {
-    const arr = [...SCHOOLS];
-    switch (sortKey) {
-      case 'response': arr.sort((a, b) => a.responseHours - b.responseHours); break;
-      case 'followups': arr.sort((a, b) => b.followUpsCount - a.followUpsCount); break;
-      case 'score': arr.sort((a, b) => b.overallScore - a.overallScore); break;
-      default: arr.sort((a, b) => b.overallScore - a.overallScore);
-    }
-    return arr;
-  }, [sortKey]);
+  const schools = useMemo(
+    () => [...COMPETITORS, yourMode === 'matboss' ? YOUR_MATBOSS : YOUR_VOICEMAIL],
+    [yourMode]
+  );
 
-  const stats = useMemo(() => {
-    const avgResp = SCHOOLS.reduce((s, x) => s + x.responseHours, 0) / SCHOOLS.length;
-    const noFollowUp = SCHOOLS.filter((s) => s.followUpsCount === 0).length;
-    const noReminder = SCHOOLS.filter((s) => !s.reminderSent).length;
-    const neverAsk = SCHOOLS.filter((s) => s.enrollmentAskTiming === 'never').length;
-    return { avgResp, noFollowUp, noReminder, neverAsk };
-  }, []);
+  const ranked = useMemo(
+    () => [...schools].sort((a, b) => (a.minutes[scenario] ?? Infinity) - (b.minutes[scenario] ?? Infinity)),
+    [schools, scenario]
+  );
+
+  const stop = () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+  };
+
+  useEffect(() => stop, []);
+
+  const fire = () => {
+    stop();
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const e = t - t0;
+      setElapsed(e);
+      if (e < RACE_MS + 200) rafRef.current = requestAnimationFrame(tick);
+    };
+    setElapsed(0);
+    rafRef.current = requestAnimationFrame(tick);
+  };
+
+  const resetRace = () => {
+    stop();
+    setElapsed(null);
+  };
+
+  const done = elapsed !== null && elapsed >= RACE_MS;
+  const responded = (s: RaceSchool) => elapsed !== null && elapsed >= animDelay(s.minutes[scenario]);
+  const winner = ranked[0];
+  const you = ranked.find((s) => s.id === 'YOU')!;
+  const yourRank = ranked.findIndex((s) => s.id === 'YOU') + 1;
+  const liveAnswers = schools.filter((s) => (s.minutes[scenario] ?? Infinity) <= 5).length;
+  const neverCalled = schools.filter((s) => s.minutes[scenario] === null).length;
+  const competitorTimes = COMPETITORS.map((s) => s.minutes[scenario]).filter((m): m is number => m !== null);
+  const avgCompetitor = competitorTimes.reduce((a, b) => a + b, 0) / Math.max(1, competitorTimes.length);
+  const activeScenario = SCENARIOS.find((s) => s.id === scenario)!;
 
   return (
-    <section className="my-24 scroll-mt-32" id="demo-gap-audit">
+    <section className="my-24 scroll-mt-32" id="demo-response-race">
       <div className="mb-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-dojo-gold/40 to-dojo-gold/60" />
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest whitespace-nowrap">
-          Fieldwork Audit · 06 / 06
+          Leak #2 · Slow Follow-Up · 03 / 06
         </span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-dojo-gold/40 to-dojo-gold/60" />
       </div>
 
       <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide leading-tight">
-        THE COMPETITIVE GAP AUDIT
+        THE RESPONSE RACE
       </h2>
       <p className="mt-3 text-dojo-gold font-mono text-xs uppercase tracking-[0.25em]">
-        We mystery-shopped 12 Alameda County dojos. The data is brutal.
+        Schools used to compete on location. Now they compete on speed.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        This isn't theory. We sent trial inquiries to <strong className="text-white">12 Alameda County martial arts schools</strong> — real schools, real names, anonymized here — and logged every touchpoint. This is the map of who's winning and who's asleep. Your competitors are one tap away from finding out where they rank.
+        A parent looking for classes rarely calls just one school. They call three, sometimes five, and whoever answers first usually books the trial. Pick when the parent calls, choose how your academy answers, then place the call. The schools here are simulated. The pattern isn't.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-dojo-gold animate-pulse" />
             <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-              Field Audit · 12 Schools · 9 Neighborhoods
+              One parent · six schools · {activeScenario.label}
             </span>
           </div>
-          <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest flex items-center gap-3 flex-wrap">
-            <span>Data collected Q1 2026</span>
-            <span className="text-gray-700">·</span>
-            <span>
-              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
-            </span>
-            {!clock.frontDeskOpen && (
-              <span className="text-dojo-red">· 11 of 12 competitors CLOSED · reopen {minutesToHuman(clock.minutesUntilFrontDeskOpen)}</span>
-            )}
-          </div>
+          <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
+            Your academy now <span className="text-dojo-gold">{clock.clockShort}</span>
+            {!clock.frontDeskOpen && <span className="text-dojo-red"> · desk closed</span>}
+          </span>
         </div>
 
-        {/* Aggregate shock stats */}
-        <div className="grid md:grid-cols-4 gap-0 border-b border-white/5">
-          <ShockStat value={`${stats.noFollowUp}/12`} label="never followed up" color="#dc2626" />
-          <ShockStat value={`${stats.avgResp.toFixed(1)}h`} label="avg response time" color="#dc2626" />
-          <ShockStat value={`${stats.noReminder}/12`} label="sent no pre-class reminder" color="#dc2626" />
-          <ShockStat value={`${stats.neverAsk}/12`} label="never asked for enrollment" color="#7f1d1d" />
-        </div>
-
-        {/* Main: Map + Leaderboard */}
-        <div className="grid lg:grid-cols-5 gap-0">
-          {/* Alameda County Map */}
-          <div className="lg:col-span-2 p-6 border-r border-white/5">
-            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-4">
-              Alameda County Coverage Map
+        {/* Controls */}
+        <div className="p-6 border-b border-white/5 grid lg:grid-cols-[1fr_auto] gap-5 items-end">
+          <div>
+            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">When the parent calls</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {SCENARIOS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => { setScenario(s.id); resetRace(); }}
+                  className={`text-left p-3 rounded-lg border transition-all ${scenario === s.id ? 'border-dojo-gold bg-dojo-gold/10' : 'border-white/5 hover:border-white/15'}`}
+                >
+                  <div className={`text-xs font-mono ${scenario === s.id ? 'text-dojo-gold' : 'text-white'}`}>{s.label}</div>
+                  <div className="text-[10px] text-gray-500 mt-0.5">{s.detail}</div>
+                </button>
+              ))}
             </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Your academy answers with</div>
+            <div className="grid grid-cols-2 rounded border border-white/10 overflow-hidden">
+              <button
+                onClick={() => { setYourMode('voicemail'); resetRace(); }}
+                className={`px-3 py-2.5 text-[10px] font-mono uppercase tracking-widest transition-colors ${yourMode === 'voicemail' ? 'bg-dojo-red/15 text-dojo-red' : 'text-gray-600 hover:text-gray-400'}`}
+              >
+                ✕ Voicemail
+              </button>
+              <button
+                onClick={() => { setYourMode('matboss'); resetRace(); }}
+                className={`px-3 py-2.5 text-[10px] font-mono uppercase tracking-widest transition-colors ${yourMode === 'matboss' ? 'bg-green-500/15 text-green-400' : 'text-gray-600 hover:text-gray-400'}`}
+              >
+                ✓ MatBoss
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Scoreboard */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-b border-white/5">
+          <ShockStat value={`${liveAnswers}/6`} label="answered within 5 min" color={liveAnswers <= 2 ? '#dc2626' : '#d4a017'} />
+          <ShockStat value={formatWait(avgCompetitor)} label="avg competitor response" color="#dc2626" />
+          <ShockStat value={`${neverCalled}/6`} label="never called back" color="#7f1d1d" />
+          <ShockStat value={`#${yourRank}`} label="your place in the race" color={yourRank === 1 ? '#22c55e' : '#dc2626'} />
+        </div>
+
+        <div className="grid lg:grid-cols-5 gap-0">
+          {/* Race map */}
+          <div className="lg:col-span-2 p-6 border-r border-white/5">
+            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-4">Race map · one call, six schools</div>
             <div className="relative aspect-[4/5] rounded-xl bg-black/40 border border-white/5 overflow-hidden">
-              {/* Bay + land stylized East Bay shape */}
-              <svg viewBox="0 0 100 125" className="absolute inset-0 w-full h-full">
-                <defs>
-                  <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0a1220" />
-                    <stop offset="100%" stopColor="#0a0a0a" />
-                  </linearGradient>
-                  <linearGradient id="landGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#1a1a1a" />
-                    <stop offset="100%" stopColor="#111" />
-                  </linearGradient>
-                </defs>
-                <rect width="100" height="125" fill="url(#oceanGrad)" />
-                {/* Stylized Alameda County outline */}
-                <path
-                  d="M 8 20 Q 15 18, 20 22 L 25 15 Q 32 12, 38 18 L 45 12 Q 55 10, 62 18 L 70 22 Q 78 25, 82 35 L 85 50 Q 88 65, 82 78 L 78 92 Q 72 105, 62 112 L 48 118 Q 35 120, 25 115 L 18 108 Q 12 95, 15 80 L 10 60 Q 6 40, 8 20 Z"
-                  fill="url(#landGrad)"
-                  stroke="rgba(220,38,38,0.2)"
-                  strokeWidth="0.5"
-                />
-                {/* Grid */}
+              <svg viewBox="0 0 100 125" className="absolute inset-0 w-full h-full" aria-hidden>
                 {[25, 50, 75, 100].map((y) => (
                   <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="rgba(255,255,255,0.03)" strokeWidth="0.3" />
                 ))}
                 {[25, 50, 75].map((x) => (
                   <line key={x} x1={x} y1="0" x2={x} y2="125" stroke="rgba(255,255,255,0.03)" strokeWidth="0.3" />
                 ))}
+                {schools.map((s) => {
+                  const hit = responded(s);
+                  const isWinner = done && s === winner;
+                  return (
+                    <line
+                      key={`${s.id}-line`}
+                      x1={PARENT.x}
+                      y1={PARENT.y * 1.25}
+                      x2={s.x}
+                      y2={s.y * 1.25}
+                      stroke={isWinner ? '#22c55e' : hit ? 'rgba(212,160,23,0.55)' : elapsed !== null ? 'rgba(220,38,38,0.35)' : 'rgba(255,255,255,0.06)'}
+                      strokeWidth={isWinner ? 1 : 0.5}
+                      strokeDasharray={hit ? undefined : '1.5 1.5'}
+                    />
+                  );
+                })}
               </svg>
 
-              {/* School pins */}
-              {SCHOOLS.map((s) => {
-                const color = s.overallScore >= 75 ? '#22c55e' : s.overallScore >= 50 ? '#d4a017' : s.overallScore >= 30 ? '#dc2626' : '#7f1d1d';
-                const isSelected = selected?.id === s.id;
+              <div
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                style={{ left: `${PARENT.x}%`, top: `${PARENT.y}%` }}
+              >
+                <div className={`w-9 h-9 rounded-full bg-dojo-carbon border border-white/20 flex items-center justify-center text-base ${elapsed !== null && !done ? 'animate-pulse' : ''}`}>📱</div>
+                <div className="mt-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono uppercase tracking-widest text-gray-300 whitespace-nowrap">Parent</div>
+              </div>
+
+              {schools.map((s) => {
+                const hit = responded(s);
+                const isYou = s.id === 'YOU';
+                const isWinner = done && s === winner;
+                const color = isWinner ? '#22c55e' : hit ? '#d4a017' : elapsed !== null ? '#dc2626' : '#6b7280';
                 return (
-                  <button
+                  <div
                     key={s.id}
-                    onClick={() => setSelected(s)}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 group"
-                    style={{ left: `${s.lng + 10}%`, top: `${s.lat}%` }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                    style={{ left: `${s.x}%`, top: `${s.y}%` }}
                   >
-                    <div className="relative">
-                      {/* Pulse ring */}
+                    <div
+                      className={`rounded-full transition-all ${isYou ? 'w-5 h-5 border-2 border-white' : 'w-3.5 h-3.5'}`}
+                      style={{ background: color, boxShadow: `0 0 ${isWinner ? 18 : 8}px ${color}90` }}
+                    />
+                    <div className="mt-1 px-1.5 py-0.5 rounded bg-black/80 text-[7px] font-mono uppercase whitespace-nowrap" style={{ color }}>
+                      {isWinner ? '👑 ' : ''}{isYou ? 'You' : s.id}{elapsed !== null ? ` · ${hit ? formatWait(s.minutes[scenario]) : '…'}` : ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              onClick={fire}
+              disabled={elapsed !== null && !done}
+              className="mt-4 w-full px-5 py-3 rounded bg-dojo-gold text-dojo-black text-xs font-semibold uppercase tracking-widest hover:opacity-90 disabled:opacity-40 transition-opacity"
+              style={{ boxShadow: '0 0 15px rgba(212,160,23,0.4)' }}
+            >
+              {elapsed === null ? '☎ Place the call' : done ? '↻ Call again' : '● Ringing six schools…'}
+            </button>
+          </div>
+
+          {/* Response lanes */}
+          <div className="lg:col-span-3 p-6">
+            <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-4">
+              Time to first response · log scale, seconds → two days
+            </div>
+            <div className="space-y-2">
+              {ranked.map((s, idx) => {
+                const minutes = s.minutes[scenario];
+                const hit = responded(s);
+                const isYou = s.id === 'YOU';
+                const pct = minutes === null ? 100 : Math.max(3, (animDelay(minutes) / RACE_MS) * 100);
+                const barColor = done && idx === 0 ? '#22c55e' : minutes === null ? '#7f1d1d' : isYou ? '#d4a017' : '#dc2626';
+                return (
+                  <div
+                    key={s.id}
+                    className={`rounded-lg border p-3 ${isYou ? 'border-dojo-gold/40 bg-dojo-gold/5' : 'border-white/5 bg-black/20'}`}
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-heading text-sm text-gray-500 w-6">{done && idx === 0 ? '👑' : `#${idx + 1}`}</span>
+                        <span className={`text-sm font-semibold truncate ${isYou ? 'text-dojo-gold' : 'text-white'}`}>{s.name}</span>
+                      </div>
+                      <span className="text-[10px] font-mono text-gray-400 whitespace-nowrap">
+                        {elapsed === null || hit || minutes === null ? formatWait(minutes) : '…'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-dojo-carbon rounded-full overflow-hidden">
                       <div
-                        className="absolute inset-0 rounded-full animate-ping"
-                        style={{ background: color, opacity: 0.4 }}
-                      />
-                      <div
-                        className={`relative rounded-full transition-all ${isSelected ? 'w-5 h-5' : 'w-3 h-3'}`}
+                        className="h-full rounded-full"
                         style={{
-                          background: color,
-                          boxShadow: `0 0 ${isSelected ? 18 : 10}px ${color}90`,
-                          border: isSelected ? '2px solid white' : 'none',
+                          width: elapsed === null ? '0%' : `${Math.min(pct, ((elapsed ?? 0) / RACE_MS) * 100)}%`,
+                          background: barColor,
+                          boxShadow: `0 0 8px ${barColor}80`,
                         }}
                       />
                     </div>
-                    <div className={`absolute left-1/2 -translate-x-1/2 mt-1 whitespace-nowrap px-1.5 py-0.5 rounded text-[7px] font-mono uppercase bg-black/80 transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                         style={{ color }}>
-                      {s.id}
-                    </div>
-                  </button>
+                    <div className="mt-1.5 text-[10px] text-gray-500">{s.how[scenario]}</div>
+                  </div>
                 );
               })}
+            </div>
 
-              {/* Legend */}
-              <div className="absolute bottom-2 left-2 right-2 flex justify-between text-[7px] font-mono uppercase tracking-widest">
-                <span className="text-gray-600">◉ SF Bay</span>
-                <span className="text-dojo-red/70">Alameda Co.</span>
-                <span className="text-gray-600">East Bay →</span>
+            {done && (
+              <div className={`mt-4 rounded-xl border p-4 ${winner.id === 'YOU' ? 'border-green-500/30 bg-green-500/5' : 'border-dojo-red/30 bg-dojo-red/5'}`}>
+                <div className={`text-[10px] font-mono uppercase tracking-widest mb-1 ${winner.id === 'YOU' ? 'text-green-400' : 'text-dojo-red'}`}>
+                  {winner.id === 'YOU' ? '✓ You answered first' : `✕ ${winner.name} answered first`}
+                </div>
+                <div className="text-white text-sm leading-relaxed">
+                  {winner.id === 'YOU'
+                    ? `The parent had an answer in ${formatWait(you.minutes[scenario])} and a trial on the calendar before anyone else picked up.`
+                    : `They booked the trial. Your callback came ${formatWait(you.minutes[scenario])} after the call, and by then the parent had already said yes to someone else.`}
+                </div>
               </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[9px] font-mono">
-              <LegendDot color="#22c55e" label="Ready (75+)" />
-              <LegendDot color="#d4a017" label="Warm (50-74)" />
-              <LegendDot color="#dc2626" label="Leaking (30-49)" />
-              <LegendDot color="#7f1d1d" label="Asleep (0-29)" />
-            </div>
-          </div>
-
-          {/* Leaderboard */}
-          <div className="lg:col-span-3 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-                Trial Conversion Readiness — Anonymized Leaderboard
-              </div>
-              <select
-                value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as SortKey)}
-                className="text-[9px] font-mono text-gray-400 bg-dojo-carbon border border-white/10 rounded px-2 py-1 uppercase tracking-widest"
-              >
-                <option value="rank">By score</option>
-                <option value="response">By response time</option>
-                <option value="followups">By follow-ups</option>
-                <option value="score">By overall score</option>
-              </select>
-            </div>
-            <div className="space-y-1 max-h-[520px] overflow-y-auto pr-1">
-              {sorted.map((s, idx) => (
-                <LeaderRow
-                  key={s.id}
-                  school={s}
-                  rank={idx + 1}
-                  selected={selected?.id === s.id}
-                  onClick={() => setSelected(s)}
-                />
-              ))}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Detail panel */}
-        {selected && (
-          <div className="p-6 border-t border-white/5 bg-gradient-to-br from-dojo-red/5 via-transparent to-dojo-gold/5">
-            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-              <div>
-                <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-1">
-                  ◉ {selected.neighborhood}, Alameda County
-                </div>
-                <div className="font-heading text-2xl text-white">{selected.anonymizedName}</div>
-              </div>
-              <div className="text-right">
-                <div
-                  className="font-heading text-4xl"
-                  style={{
-                    color: selected.overallScore >= 75 ? '#22c55e' : selected.overallScore >= 50 ? '#d4a017' : '#dc2626',
-                    textShadow: `0 0 18px ${selected.overallScore >= 75 ? '#22c55e80' : selected.overallScore >= 50 ? '#d4a01780' : '#dc262680'}`,
-                  }}
-                >
-                  {selected.overallScore}
-                </div>
-                <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest">Score</div>
-              </div>
+        {/* What changes */}
+        <div className="p-6 border-t border-white/5 bg-gradient-to-br from-dojo-red/5 via-transparent to-dojo-gold/5">
+          <div className="grid md:grid-cols-2 gap-6">
+            <div>
+              <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest mb-3">✓ What changes with MatBoss answering</div>
+              <FixRow text="Answers on the first ring: during class, after close, and on Sunday morning" />
+              <FixRow text="Books the trial on the same call instead of taking a message" />
+              <FixRow text="Texts the confirmation before the parent hangs up" />
+              <FixRow text="Hands your coach a full summary when a human should call back" />
             </div>
-
-            <div className="grid md:grid-cols-2 gap-4">
-              {/* What happened */}
+            <div className="flex flex-col justify-between gap-4">
               <div>
-                <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-3">
-                  ✕ What happened
-                </div>
-                <GapRow
-                  label="Response time"
-                  value={`${selected.responseHours}h`}
-                  fail={selected.responseHours > 1}
-                  ideal="< 1 hour"
-                />
-                <GapRow
-                  label="Follow-ups sent"
-                  value={`${selected.followUpsCount}`}
-                  fail={selected.followUpsCount < 2}
-                  ideal="≥ 2"
-                />
-                <GapRow
-                  label="Pre-class reminder"
-                  value={selected.reminderSent ? 'Sent ✓' : 'None ✕'}
-                  fail={!selected.reminderSent}
-                  ideal="Sent 24h + 1h before"
-                />
-                <GapRow
-                  label="Enrollment ask"
-                  value={
-                    selected.enrollmentAskTiming === 'never' ? 'NEVER' :
-                    selected.enrollmentAskTiming === 'same-day' ? 'Same day ✓' :
-                    selected.enrollmentAskTiming === 'next-day' ? 'Next day ✓' : '3+ days'
-                  }
-                  fail={selected.enrollmentAskTiming === 'never' || selected.enrollmentAskTiming === '3-day'}
-                  ideal="Same / next day"
-                />
+                <div className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-2">Your competitor closes at 8 PM. You don't.</div>
+                <p className="text-sm text-gray-400 leading-relaxed">
+                  If a parent calls three schools tonight, the one that answers has the advantage. Not the one with the best coaching. The one that picked up.
+                </p>
               </div>
-
-              {/* What MatBoss would have done */}
-              <div>
-                <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest mb-3">
-                  ✓ What MatBoss would have done
-                </div>
-                <FixRow text="Auto-reply in <5 seconds — before the lead leaves your IG profile" />
-                <FixRow text="3-touch follow-up sequence fires without front desk intervention" />
-                <FixRow text="24h + 1h reminder SMS with parking map for their neighborhood" />
-                <FixRow text="Same-day post-class enrollment ask with tier options + 1-tap signup" />
-                <FixRow text="No-show branch fires recovery link if they ghost" />
-              </div>
-            </div>
-
-            {/* Upsell CTA */}
-            <div className="mt-6 pt-6 border-t border-white/5">
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-1">
-                    Want the same audit on YOUR school?
-                  </div>
-                  <div className="text-white text-sm">
-                    We'll mystery-shop your dojo, send the full report, and map every leak — free.
-                  </div>
+              <div className="flex items-center justify-between flex-wrap gap-4 rounded-xl border border-white/5 bg-black/30 p-4">
+                <div className="text-white text-sm max-w-xs">
+                  Want to know what a parent hears when they call you after hours? We'll mystery-shop your academy and send you the full report.
                 </div>
                 <button
-                  onClick={() => {
-                    const form = document.querySelector('form');
-                    form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
+                  onClick={() => document.querySelector('form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                   className="px-5 py-3 rounded bg-dojo-gold text-dojo-black text-xs font-semibold uppercase tracking-widest hover:opacity-90 transition-opacity"
-                  style={{ boxShadow: '0 0 15px rgba(212,160,23,0.4)' }}
                 >
-                  → Request My Audit
+                  → Audit my response
                 </button>
               </div>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
@@ -328,63 +383,9 @@ export default function CompetitiveGapAudit() {
 
 function ShockStat({ value, label, color }: { value: string; label: string; color: string }) {
   return (
-    <div className="p-5 text-center border-r border-white/5 last:border-r-0">
-      <div className="font-heading text-3xl md:text-4xl" style={{ color, textShadow: `0 0 15px ${color}50` }}>
-        {value}
-      </div>
+    <div className="p-5 text-center border-r border-b md:border-b-0 border-white/5 last:border-r-0">
+      <div className="font-heading text-3xl md:text-4xl" style={{ color, textShadow: `0 0 15px ${color}50` }}>{value}</div>
       <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mt-1">{label}</div>
-    </div>
-  );
-}
-
-function LeaderRow({ school, rank, selected, onClick }: {
-  school: School; rank: number; selected: boolean; onClick: () => void;
-}) {
-  const color = school.overallScore >= 75 ? '#22c55e' : school.overallScore >= 50 ? '#d4a017' : school.overallScore >= 30 ? '#dc2626' : '#7f1d1d';
-  const rankMedal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
-
-  return (
-    <button
-      onClick={onClick}
-      className={`w-full text-left flex items-center gap-3 p-3 rounded-lg border transition-all ${
-        selected ? 'border-white/20 bg-white/5' : 'border-transparent hover:bg-white/5 hover:border-white/10'
-      }`}
-    >
-      <div className="font-heading text-sm text-gray-500 w-8 text-center">{rankMedal}</div>
-      <div
-        className="w-2 h-8 rounded-full flex-shrink-0"
-        style={{ background: color, boxShadow: `0 0 8px ${color}80` }}
-      />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm text-white font-semibold truncate">{school.anonymizedName}</div>
-        <div className="text-[10px] text-gray-500">{school.neighborhood}</div>
-      </div>
-      <div className="flex items-center gap-4 text-[10px] font-mono">
-        <div className="text-right">
-          <div className="text-gray-500">Reply</div>
-          <div className="text-white">{school.responseHours}h</div>
-        </div>
-        <div className="text-right">
-          <div className="text-gray-500">F/U</div>
-          <div className="text-white">{school.followUpsCount}</div>
-        </div>
-        <div className="text-right w-12">
-          <div className="text-gray-500">Score</div>
-          <div className="font-heading text-lg" style={{ color }}>{school.overallScore}</div>
-        </div>
-      </div>
-    </button>
-  );
-}
-
-function GapRow({ label, value, fail, ideal }: { label: string; value: string; fail: boolean; ideal: string }) {
-  return (
-    <div className="mb-2 p-3 rounded-lg bg-black/30 border border-white/5">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{label}</span>
-        <span className={`text-xs font-semibold ${fail ? 'text-dojo-red' : 'text-green-400'}`}>{value}</span>
-      </div>
-      <div className="text-[9px] text-gray-600">Benchmark: {ideal}</div>
     </div>
   );
 }
@@ -394,15 +395,6 @@ function FixRow({ text }: { text: string }) {
     <div className="mb-2 p-3 rounded-lg bg-green-500/5 border border-green-500/15 flex items-start gap-2">
       <span className="text-green-400 text-xs mt-0.5">✓</span>
       <span className="text-[11px] text-gray-300 leading-relaxed">{text}</span>
-    </div>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <div className="w-1.5 h-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 6px ${color}80` }} />
-      <span className="text-gray-500 uppercase">{label}</span>
     </div>
   );
 }

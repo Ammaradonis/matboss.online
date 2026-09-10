@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useAlamedaClock } from './alamedaTime';
+import { useAcademyClock } from './academyClock';
 
 type MartialArt = 'BJJ' | 'Muay Thai' | 'Karate' | 'MMA' | 'Judo' | 'Kids';
 type Branch = 'showed-up' | 'no-show' | 'positive' | 'silent';
@@ -31,9 +31,9 @@ const STEPS: Step[] = [
     time: 'T + 0 min',
     channel: 'SMS',
     title: 'Instant booking confirmation',
-    preview: 'Welcome to the mat. Your trial is locked in.',
+    preview: 'Sent before the parent even hangs up.',
     fullBody: (name, school, art) =>
-      `Hey ${name} — welcome to ${school}. Your ${art.label} trial is confirmed. Instructor: Sensei Carlos Mendez. Address: 1428 Park St, Alameda. What to wear: ${art.wear}. What to bring: water bottle, a clean towel. Reply STOP to opt out.`,
+      `Hey ${name} — welcome to ${school}. Your ${art.label} trial is confirmed. Your instructor and arrival details are included below. What to wear: ${art.wear}. What to bring: water bottle, a clean towel. Reply STOP to opt out.`,
     branches: {
       'showed-up': { nextId: 2, note: 'Main sequence → continues to 24h reminder' },
       'no-show': { nextId: 2, note: 'Main sequence → continues to 24h reminder' },
@@ -65,7 +65,7 @@ const STEPS: Step[] = [
     title: 'Day-of reminder with map pin',
     preview: 'Parking + address + last-mile nudge.',
     fullBody: (name, school, _art) =>
-      `${name}, we're expecting you in 60 min at ${school}. Google Maps link: maps.google.com/?q=1428+Park+St+Alameda. Parking note: FREE lot behind the building, entry on Central Ave. Your first class is on the house — just show up. — Coach Carlos`,
+      `${name}, we're expecting you in 60 min at ${school}. Your arrival and parking details are in the confirmation link. Your first class is on the house — just show up. — Your coaching team`,
     branches: {
       'showed-up': { nextId: 4, note: 'Student checked in → continues to post-class' },
       'no-show': { nextId: 7, note: '⚠️ BRANCH → No-show recovery sequence fires' },
@@ -148,9 +148,9 @@ const BRANCH_META: { id: Branch; label: string; color: string; description: stri
 ];
 
 export default function TrialConversionSequence() {
-  const clock = useAlamedaClock(30000);
+  const clock = useAcademyClock(30000);
   const [studentName, setStudentName] = useState('Alex Rivera');
-  const [schoolName, setSchoolName] = useState('Alameda BJJ');
+  const [schoolName, setSchoolName] = useState('Your Academy');
   const [artId, setArtId] = useState<MartialArt>('BJJ');
   const [branch, setBranch] = useState<Branch>('showed-up');
   const [activeId, setActiveId] = useState(1);
@@ -176,19 +176,19 @@ export default function TrialConversionSequence() {
       <div className="mb-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-dojo-red/40 to-dojo-red/60" />
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest whitespace-nowrap">
-          Clickable Walkthrough · 03 / 06
+          Leak #4 · Trials That Don't Show · 06 / 06
         </span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-dojo-red/40 to-dojo-red/60" />
       </div>
 
       <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide leading-tight">
-        THE 72-HOUR CONVERSION SEQUENCE
+        BOOKED ISN'T ENROLLED
       </h2>
       <p className="mt-3 text-dojo-red font-mono text-xs uppercase tracking-[0.25em]">
-        Every touchpoint. Every branch. Zero left to chance.
+        Every hour of silence lowers the chance they show up.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        Click any step to see the full message. Switch branches to watch the logic adapt. This is the full 72-hour journey <em className="text-white not-italic">every prospective student</em> currently leaves to luck — or to a front desk that forgets.
+        The call got answered and the trial got booked. The last leak is the gap between saying yes on the phone and walking onto the mat. A family excited today isn't necessarily excited tomorrow. Click any step to read the actual message, then switch branches to see what happens when a student shows up, goes quiet, or doesn't come at all. This is the follow-up <em className="text-white not-italic">most front desks mean to send</em> and never get to.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-red/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
@@ -204,7 +204,7 @@ export default function TrialConversionSequence() {
             <span>{visibleSteps.length} steps · branching logic active</span>
             <span className="text-gray-700">·</span>
             <span>
-              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Your academy <span className="text-dojo-gold">{clock.clockShort}</span>
             </span>
           </div>
         </div>

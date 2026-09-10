@@ -1,106 +1,104 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatAlamedaTimestamp, useAlamedaClock, minutesToHuman } from './alamedaTime';
+import { formatAcademyTimestamp, useAcademyClock, minutesToHuman } from './academyClock';
 
 type Operator = 'owner' | 'front-desk' | 'matboss';
 
-interface AdminTask {
+interface PhoneTask {
   id: string;
   name: string;
   description: string;
-  // minutes per day for each operator scenario
-  manualMinutes: { owner: number; frontDesk: number; matboss: number };
+  // minutes per day under each scenario
+  minutes: { owner: number; frontDesk: number; matboss: number };
   icon: string;
 }
 
-const TASKS: AdminTask[] = [
-  { id: 'dms',         name: 'Responding to DMs & messages',     description: 'Instagram, Facebook, website chat',     manualMinutes: { owner: 45, frontDesk: 55, matboss: 3 },  icon: '💬' },
-  { id: 'reminders',   name: 'Sending class reminders',          description: 'Copy-paste SMS from a spreadsheet',     manualMinutes: { owner: 20, frontDesk: 25, matboss: 0 },  icon: '📣' },
-  { id: 'noshows',     name: 'Following up on no-shows',         description: 'Digging through rosters, ad-hoc texts', manualMinutes: { owner: 30, frontDesk: 20, matboss: 0 },  icon: '🚨' },
-  { id: 'enroll',      name: 'Enrollment follow-up calls',       description: 'Chasing trial students to sign up',     manualMinutes: { owner: 25, frontDesk: 18, matboss: 1 },  icon: '📞' },
-  { id: 'schedule',    name: 'Class scheduling & reschedules',   description: 'Editing calendar, notifying students',  manualMinutes: { owner: 15, frontDesk: 20, matboss: 0 },  icon: '📅' },
-  { id: 'intake',      name: 'New student intake forms',         description: 'Paper waivers, data entry',             manualMinutes: { owner: 20, frontDesk: 30, matboss: 2 },  icon: '📝' },
-  { id: 'reviews',     name: 'Asking for Google reviews',        description: 'Texting parents, awkward timing',       manualMinutes: { owner: 10, frontDesk: 12, matboss: 0 },  icon: '⭐' },
-  { id: 'retention',   name: 'Lapsed student recovery',          description: 'Winback texts to dropped members',      manualMinutes: { owner: 18, frontDesk: 15, matboss: 0 },  icon: '🔁' },
+const TASKS: PhoneTask[] = [
+  { id: 'schedule',  name: '“What’s your schedule?” calls',      description: 'Times, age groups, where to park',          minutes: { owner: 35, frontDesk: 45, matboss: 2 }, icon: '📞' },
+  { id: 'callbacks', name: 'Returning yesterday’s voicemails',   description: 'Phone tag with parents who already moved on', minutes: { owner: 30, frontDesk: 25, matboss: 0 }, icon: '🔁' },
+  { id: 'pricing',   name: 'Explaining programs and pricing',    description: 'The same answers on every call',             minutes: { owner: 25, frontDesk: 30, matboss: 2 }, icon: '💬' },
+  { id: 'booking',   name: 'Booking trials by phone',            description: 'Checking the calendar mid-call',             minutes: { owner: 20, frontDesk: 25, matboss: 1 }, icon: '🗓️' },
+  { id: 'mat',       name: 'Stepping off the mat to answer',     description: 'Class stops. Focus breaks.',                 minutes: { owner: 20, frontDesk: 0,  matboss: 0 }, icon: '🥋' },
+  { id: 'reminders', name: 'Reminder and confirmation calls',    description: 'Day-before calls to trial families',         minutes: { owner: 15, frontDesk: 20, matboss: 0 }, icon: '⏰' },
+  { id: 'noshows',   name: 'Chasing no-shows',                   description: '“Are you still coming tonight?”',            minutes: { owner: 15, frontDesk: 15, matboss: 1 }, icon: '👻' },
+  { id: 'notes',     name: 'Passing call notes to coaches',      description: 'Who called, what they wanted, call back when', minutes: { owner: 10, frontDesk: 15, matboss: 0 }, icon: '📝' },
+];
+
+const RELIEF = [
+  { title: 'From chaos', text: 'Stop running off the mat to answer the phone.' },
+  { title: 'From lost revenue', text: 'Capture every inquiry you already pay to generate.' },
+  { title: 'From staffing gaps', text: 'No sick days. No call-outs. No turnover.' },
+  { title: 'From bottlenecks', text: 'Handle a busy enrollment month without hiring.' },
+  { title: 'From stress', text: 'Know every caller got an answer, even while you teach.' },
 ];
 
 const LIVE_FEED_EVENTS = [
-  { channel: 'SMS', text: 'Reminder sent → Marcus C. (6:30 PM BJJ class)', color: '#60a5fa' },
-  { channel: 'SMS', text: 'Reminder sent → Sofia R. (Kids Karate 5:00 PM)', color: '#60a5fa' },
-  { channel: 'EMAIL', text: 'Welcome email → Jordan T. (Muay Thai trial)', color: '#c084fc' },
-  { channel: 'AUTO', text: 'No-show detected → DM Thompson (recovery fired)', color: '#dc2626' },
-  { channel: 'SMS', text: 'Follow-up → Alex R. (post-class check-in)', color: '#60a5fa' },
-  { channel: 'EMAIL', text: 'Enrollment nudge → Taylor M. (tier 2 membership)', color: '#c084fc' },
-  { channel: 'AUTO', text: 'Google review request → Sofia R. (5★)', color: '#facc15' },
-  { channel: 'SMS', text: 'Reschedule confirmed → Marcus C. → Saturday 11AM', color: '#22c55e' },
-  { channel: 'AUTO', text: 'Lapsed student winback → Priya N. (30-day)', color: '#f97316' },
-  { channel: 'SMS', text: 'Day-of nudge → Kai W. (Bay Farm 7PM)', color: '#60a5fa' },
-  { channel: 'EMAIL', text: 'Instructor intro → new parent (Kids program)', color: '#c084fc' },
-  { channel: 'AUTO', text: 'Birthday wish → Carlos M. (member for 18 mo)', color: '#d4a017' },
+  { channel: 'CALL', text: 'Answered → “Classes for a 5-year-old?” → kids trial booked, Thu 5 PM', color: '#22c55e' },
+  { channel: 'CALL', text: 'Answered → schedule question → handled from the class calendar', color: '#60a5fa' },
+  { channel: 'CALL', text: 'After-hours call → adult BJJ trial booked, Tue 6:30 PM', color: '#22c55e' },
+  { channel: 'CALL', text: 'Pricing question → answered exactly as configured', color: '#60a5fa' },
+  { channel: 'HANDOFF', text: 'Parent asked for a coach → summary sent to Coach Carlos', color: '#d4a017' },
+  { channel: 'SMS', text: 'Confirmation sent → trial family, Saturday 10 AM', color: '#c084fc' },
+  { channel: 'SMS', text: 'Reminder sent → tonight’s 6:30 PM Fundamentals trial', color: '#c084fc' },
+  { channel: 'CALL', text: 'Member asked about open mat → answered, no voicemail', color: '#60a5fa' },
+  { channel: 'SMS', text: 'No-show follow-up → rebooked for Thursday', color: '#f97316' },
+  { channel: 'CALL', text: 'Answered during class → Muay Thai trial booked', color: '#22c55e' },
 ];
 
 export default function AdminHoursSavedDashboard() {
-  const clock = useAlamedaClock(30000);
+  const clock = useAcademyClock(30000);
   const [operator, setOperator] = useState<Operator>('owner');
-  const [hourlyRate, setHourlyRate] = useState(75);
+  const [ownerRate, setOwnerRate] = useState(75);
+  const [deskRate, setDeskRate] = useState(25);
   const [feedItems, setFeedItems] = useState<{ id: number; channel: string; text: string; color: string; time: string }[]>([]);
   const feedIdRef = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
   const [animatedHours, setAnimatedHours] = useState(0);
 
-  // Reveal animation
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting && !revealed) setRevealed(true); },
+      ([e]) => { if (e.isIntersecting) setRevealed(true); },
       { threshold: 0.2 }
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [revealed]);
+  }, []);
 
-  // Live feed ticker
   useEffect(() => {
     if (!revealed) return;
     const addEvent = () => {
       const ev = LIVE_FEED_EVENTS[Math.floor(Math.random() * LIVE_FEED_EVENTS.length)];
-      const now = formatAlamedaTimestamp();
-      setFeedItems((prev) => [
-        { id: feedIdRef.current++, ...ev, time: now },
-        ...prev,
-      ].slice(0, 10));
+      setFeedItems((prev) => [{ id: feedIdRef.current++, ...ev, time: formatAcademyTimestamp() }, ...prev].slice(0, 10));
     };
     addEvent();
     const iv = setInterval(addEvent, 1800);
     return () => clearInterval(iv);
   }, [revealed]);
 
-  const totalManualDay = useMemo(() => {
-    const key = operator === 'owner' ? 'owner' : 'frontDesk';
-    return TASKS.reduce((sum, t) => sum + t.manualMinutes[key as 'owner' | 'frontDesk'], 0);
-  }, [operator]);
+  // "MatBoss covers what they miss" is compared against the owner doing it all.
+  const baseline: 'owner' | 'frontDesk' = operator === 'front-desk' ? 'frontDesk' : 'owner';
+  const hourlyRate = baseline === 'owner' ? ownerRate : deskRate;
+  const setHourlyRate = baseline === 'owner' ? setOwnerRate : setDeskRate;
 
-  const totalMbDay = useMemo(() => TASKS.reduce((sum, t) => sum + t.manualMinutes.matboss, 0), []);
-  const savedMinutesDay = totalManualDay - totalMbDay;
-  const savedHoursDay = savedMinutesDay / 60;
-  const savedHoursWeek = savedHoursDay * 6; // 6 operating days
-  const savedHoursMonth = savedHoursWeek * 4.3;
+  const totalManualDay = useMemo(() => TASKS.reduce((sum, t) => sum + t.minutes[baseline], 0), [baseline]);
+  const totalMbDay = TASKS.reduce((sum, t) => sum + t.minutes.matboss, 0);
+  const savedHoursDay = (totalManualDay - totalMbDay) / 60;
+  const savedHoursWeek = savedHoursDay * 6;
   const savedHoursYear = savedHoursWeek * 52;
   const savedDollarsYear = Math.round(savedHoursYear * hourlyRate);
+  const classesPerMonth = Math.round((savedHoursWeek * 52) / 12);
 
-  // Animate weekly hours when operator changes
   useEffect(() => {
     if (!revealed) return;
     const start = animatedHours;
     const delta = savedHoursWeek - start;
-    const duration = 700;
     const t0 = performance.now();
     let raf = 0;
     const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setAnimatedHours(start + delta * eased);
+      const p = Math.min(1, (t - t0) / 700);
+      setAnimatedHours(start + delta * (1 - Math.pow(1 - p, 3)));
       if (p < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -109,59 +107,55 @@ export default function AdminHoursSavedDashboard() {
   }, [savedHoursWeek, revealed]);
 
   return (
-    <section ref={ref} className="my-24 scroll-mt-32" id="demo-admin-hours">
+    <section ref={ref} className="my-24 scroll-mt-32" id="demo-front-desk">
       <div className="mb-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-dojo-red/40 to-dojo-red/60" />
         <span className="text-[10px] font-mono text-dojo-red uppercase tracking-widest whitespace-nowrap">
-          Before / After Dashboard · 05 / 06
+          Leak #3 · Front-Desk Overload · 05 / 06
         </span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-dojo-red/40 to-dojo-red/60" />
       </div>
 
       <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide leading-tight">
-        THE ADMIN HOURS SAVED DASHBOARD
+        THE PHONE KEEPS PULLING YOU OFF THE MAT
       </h2>
       <p className="mt-3 text-dojo-red font-mono text-xs uppercase tracking-[0.25em]">
-        Your week back. Quantified. Priced in dollars.
+        Your instructors are doing receptionist work right now.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        Martial arts school owners are hands-on operators. You feel the weight of admin in your bones. Here's exactly how many hours you bleed every week doing work a machine does better — and what your time is worth.
+        Someone at your academy answers the same “what's your schedule?” question forty times a week. Maybe it's your front desk. Maybe it's you, between rounds. Here's where those hours go, what they're worth, and what's left once the repetitive calls are handled for you. <em className="text-white not-italic">Keep your front desk. Let MatBoss handle the calls they miss.</em>
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-red/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-dojo-red animate-pulse" />
             <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-              Time Audit · Typical Alameda Dojo
+              Phone-time audit · typical academy week
             </span>
           </div>
           <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest flex items-center gap-3 flex-wrap">
             <span>6-day week · 52 weeks/year</span>
             <span className="text-gray-700">·</span>
-            <span>
-              Alameda <span className="text-dojo-gold">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
-            </span>
+            <span>Your academy <span className="text-dojo-gold">{clock.clockShort}</span></span>
           </div>
         </div>
 
-        {/* Operator toggle */}
         <div className="flex flex-wrap border-b border-white/5">
-          <OperatorButton active={operator === 'owner'} onClick={() => setOperator('owner')} label="👤 Owner does everything" />
-          <OperatorButton active={operator === 'front-desk'} onClick={() => setOperator('front-desk')} label="🏢 Front desk handles it" />
-          <OperatorButton active={operator === 'matboss'} onClick={() => setOperator('matboss')} label="⚡ MatBoss handles it" highlight />
+          <OperatorButton active={operator === 'owner'} onClick={() => setOperator('owner')} label="👤 I answer the phone" />
+          <OperatorButton active={operator === 'front-desk'} onClick={() => setOperator('front-desk')} label="🏢 My front desk answers" />
+          <OperatorButton active={operator === 'matboss'} onClick={() => setOperator('matboss')} label="⚡ MatBoss covers the rest" highlight />
         </div>
 
-        {/* Hourly rate input */}
         <div className="px-6 py-4 border-b border-white/5 bg-black/20 flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-3">
-            <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-              Your hourly value
+            <label htmlFor="phone-hour-value" className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
+              {baseline === 'owner' ? 'An hour of your time is worth' : 'Front desk cost per hour'}
             </label>
             <div className="flex items-center gap-2">
               <span className="font-heading text-xl text-dojo-gold">$</span>
               <input
+                id="phone-hour-value"
                 type="number"
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(Math.max(0, Number(e.target.value)))}
@@ -171,118 +165,98 @@ export default function AdminHoursSavedDashboard() {
             </div>
           </div>
           <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-            Current scenario: <span className="text-white">
-              {operator === 'owner' ? 'You handle admin' :
-               operator === 'front-desk' ? 'Front desk paid $22/h' :
-               'MatBoss runs on autopilot'}
+            Now: <span className="text-white">
+              {operator === 'owner' ? 'You answer between classes' : operator === 'front-desk' ? 'Your desk answers, and still misses calls' : 'MatBoss answers what nobody can grab'}
             </span>
           </div>
         </div>
 
-        {/* Two-column compare */}
         <div className="grid md:grid-cols-2 gap-0">
-          {/* LEFT: Manual column */}
           <div className="p-6 border-r border-white/5">
             <div className="flex items-center justify-between mb-4">
-              <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">
-                ✕ Manual Process
-              </div>
-              <div className="text-[10px] font-mono text-gray-500">
-                {operator === 'owner' ? 'Owner time' : operator === 'front-desk' ? 'Front desk time' : 'Still required'}
-              </div>
+              <div className="text-[10px] font-mono text-dojo-red uppercase tracking-widest">✕ The phone today</div>
+              <div className="text-[10px] font-mono text-gray-500">{baseline === 'owner' ? 'Your time' : 'Front desk time'}</div>
             </div>
             <div className="space-y-2">
-              {TASKS.map((task) => {
-                const minutes = operator === 'matboss' ? task.manualMinutes.owner : task.manualMinutes[operator === 'owner' ? 'owner' : 'frontDesk'];
-                return (
-                  <TaskRow key={task.id} task={task} minutes={minutes} isManual />
-                );
-              })}
+              {TASKS.map((task) => (
+                <TaskRow key={task.id} task={task} minutes={task.minutes[baseline]} isManual />
+              ))}
             </div>
             <div className="mt-4 pt-4 border-t border-dojo-red/20 flex items-center justify-between">
-              <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-                Total per day
-              </span>
-              <span className="font-heading text-2xl text-dojo-red"
-                    style={{ textShadow: '0 0 15px rgba(220,38,38,0.5)' }}>
+              <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">Per day</span>
+              <span className="font-heading text-2xl text-dojo-red" style={{ textShadow: '0 0 15px rgba(220,38,38,0.5)' }}>
                 {Math.floor(totalManualDay / 60)}h {totalManualDay % 60}m
               </span>
             </div>
           </div>
 
-          {/* RIGHT: With MatBoss */}
           <div className="p-6 bg-gradient-to-br from-green-500/5 via-transparent to-dojo-gold/5">
             <div className="flex items-center justify-between mb-4">
-              <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest">
-                ✓ With MatBoss
-              </div>
-              <div className="text-[10px] font-mono text-gray-500">Automated</div>
+              <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest">✓ With MatBoss answering</div>
+              <div className="text-[10px] font-mono text-gray-500">What's left for people</div>
             </div>
             <div className="space-y-2">
               {TASKS.map((task) => (
-                <TaskRow key={task.id} task={task} minutes={task.manualMinutes.matboss} isManual={false} />
+                <TaskRow key={task.id} task={task} minutes={task.minutes.matboss} isManual={false} />
               ))}
             </div>
             <div className="mt-4 pt-4 border-t border-green-500/20 flex items-center justify-between">
-              <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">
-                Total per day
-              </span>
-              <span className="font-heading text-2xl text-green-400"
-                    style={{ textShadow: '0 0 15px rgba(34,197,94,0.5)' }}>
+              <span className="text-[11px] font-mono text-gray-400 uppercase tracking-widest">Per day</span>
+              <span className="font-heading text-2xl text-green-400" style={{ textShadow: '0 0 15px rgba(34,197,94,0.5)' }}>
                 {Math.floor(totalMbDay / 60)}h {totalMbDay % 60}m
               </span>
             </div>
           </div>
         </div>
 
-        {/* Big savings banner */}
         <div className="px-6 py-8 bg-gradient-to-r from-dojo-red/5 via-dojo-gold/5 to-dojo-red/5 border-t border-white/5">
-          <div className="grid md:grid-cols-4 gap-6">
-            <BigStat label="Hours/day saved" value={savedHoursDay.toFixed(1)} suffix="h" color="#d4a017" />
-            <BigStat label="Hours/week saved" value={animatedHours.toFixed(1)} suffix="h" color="#d4a017" big />
-            <BigStat label="Hours/year saved" value={Math.round(savedHoursYear).toLocaleString()} suffix="h" color="#d4a017" />
-            <BigStat label="Dollar value/year" value={`$${savedDollarsYear.toLocaleString()}`} suffix="" color="#22c55e" big />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <BigStat label="Hours back per day" value={savedHoursDay.toFixed(1)} suffix="h" color="#d4a017" />
+            <BigStat label="Hours back per week" value={animatedHours.toFixed(1)} suffix="h" color="#d4a017" big />
+            <BigStat label="Hours back per year" value={Math.round(savedHoursYear).toLocaleString()} suffix="h" color="#d4a017" />
+            <BigStat label="Worth per year" value={`$${savedDollarsYear.toLocaleString()}`} suffix="" color="#22c55e" big />
           </div>
           <div className="mt-6 text-center">
             <div className="inline-block px-4 py-2 rounded-full bg-black/40 border border-dojo-gold/20">
               <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">
-                That's{' '}
-                <span className="text-dojo-gold">
-                  {Math.round(savedHoursMonth / 4.3 / 5)} full working days/month
-                </span>
-                {' '}handed back to you.
+                That's roughly <span className="text-dojo-gold">{classesPerMonth} hours a month</span> back on the mat, teaching instead of answering.
               </span>
             </div>
           </div>
         </div>
 
-        {/* Live task feed */}
+        <div className="px-6 py-6 border-t border-white/5">
+          <div className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-3">What owners describe after the phone stops running their day</div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {RELIEF.map((r) => (
+              <div key={r.title} className="rounded-lg border border-white/5 bg-black/30 p-3">
+                <div className="text-[9px] font-mono text-dojo-gold uppercase tracking-widest mb-1">Relief {r.title.toLowerCase()}</div>
+                <div className="text-xs text-gray-300 leading-relaxed">{r.text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="border-t border-white/5 bg-black/40">
-          <div className="px-6 py-3 border-b border-white/5 flex items-center justify-between">
+          <div className="px-6 py-3 border-b border-white/5 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
               <span className="text-[10px] font-mono text-green-400 uppercase tracking-widest">
-                Live Automation Feed — Happening Right Now
+                Calls handled while you coach · simulated feed
               </span>
             </div>
             <span className="text-[9px] font-mono text-gray-600">
-              {feedItems.length} events · {clock.frontDeskOpen ? 'front desk open' : `front desk CLOSED · ${minutesToHuman(clock.minutesUntilFrontDeskOpen)} until reopen`}
+              {feedItems.length} events · {clock.frontDeskOpen ? 'front desk open' : `front desk closed · ${minutesToHuman(clock.minutesUntilFrontDeskOpen)} until reopen`}
             </span>
           </div>
           <div className="p-4 font-mono text-[11px] space-y-1 max-h-48 overflow-y-auto">
             {feedItems.length === 0 ? (
-              <div className="text-gray-700">$ waiting for automation events...</div>
+              <div className="text-gray-700">$ waiting for the phone to ring...</div>
             ) : (
               feedItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 py-1 animate-[slideUp_0.5s_ease-out]"
-                >
-                  <span className="text-gray-600">[{item.time}]</span>
-                  <span
-                    className="px-1.5 py-0.5 rounded text-[8px] uppercase tracking-widest border"
-                    style={{ color: item.color, borderColor: `${item.color}40` }}
-                  >
+                <div key={item.id} className="flex items-center gap-3 py-1 animate-[slideUp_0.5s_ease-out]">
+                  <span className="text-gray-600 whitespace-nowrap">[{item.time}]</span>
+                  <span className="px-1.5 py-0.5 rounded text-[8px] uppercase tracking-widest border" style={{ color: item.color, borderColor: `${item.color}40` }}>
                     {item.channel}
                   </span>
                   <span className="text-gray-300">{item.text}</span>
@@ -312,13 +286,11 @@ function OperatorButton({ active, onClick, label, highlight = false }: {
   );
 }
 
-function TaskRow({ task, minutes, isManual }: { task: AdminTask; minutes: number; isManual: boolean }) {
+function TaskRow({ task, minutes, isManual }: { task: PhoneTask; minutes: number; isManual: boolean }) {
   const color = isManual ? '#dc2626' : '#22c55e';
-  const maxWidth = 60;
-  const pct = Math.min(100, (minutes / maxWidth) * 100);
-
+  const pct = Math.min(100, (minutes / 45) * 100);
   return (
-    <div className="rounded-lg bg-black/30 border border-white/5 p-3 group hover:border-white/10 transition-all">
+    <div className="rounded-lg bg-black/30 border border-white/5 p-3 hover:border-white/10 transition-all">
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <span className="text-base">{task.icon}</span>
@@ -332,10 +304,7 @@ function TaskRow({ task, minutes, isManual }: { task: AdminTask; minutes: number
         </div>
       </div>
       <div className="h-0.5 bg-dojo-carbon rounded-full overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${Math.max(pct, minutes > 0 ? 4 : 0)}%`, background: color }}
-        />
+        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(pct, minutes > 0 ? 4 : 0)}%`, background: color }} />
       </div>
     </div>
   );
@@ -347,10 +316,7 @@ function BigStat({ label, value, suffix, color, big = false }: {
   return (
     <div className="text-center">
       <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2">{label}</div>
-      <div
-        className={`font-heading ${big ? 'text-4xl md:text-5xl' : 'text-3xl'}`}
-        style={{ color, textShadow: `0 0 18px ${color}50` }}
-      >
+      <div className={`font-heading ${big ? 'text-4xl md:text-5xl' : 'text-3xl'}`} style={{ color, textShadow: `0 0 18px ${color}50` }}>
         {value}{suffix && <span className="text-2xl ml-1">{suffix}</span>}
       </div>
     </div>

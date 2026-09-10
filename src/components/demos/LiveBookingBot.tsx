@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
-  useAlamedaClock as useGlennClock,
-  formatAlamedaTimestamp as formatGlennTimestamp,
+  useAcademyClock,
+  formatAcademyTimestamp,
   minutesToHuman,
-  alamedaNow as glennNow,
-} from './alamedaTime';
+  academyNow,
+} from './academyClock';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    THE MATBOSS LIVE BOOKING BOT — Behavioral Conversion System v2.0 🔥💎
@@ -20,7 +20,7 @@ import {
    8. Dynamic rules-based slot matcher (art, age, location, capacity)
    9. Slot scarcity + social proof (spots left, viewers, recent signups)
   10. Dynamic history-aware quick replies (getSmartReplies)
-  11. Location-aware slot personalization (Kern community detection)
+  11. Location-aware slot personalization (demo campus detection)
   12. Objection-cycle detection + auto-escalation
   13. Objection-specific microproof (kid stats, beginner testimonials)
   14. Objection preemption engine (predict next objection)
@@ -32,7 +32,7 @@ import {
   20. Sunk cost re-engagement (45s idle nudge at schedule step)
   21. Confidence-based auto-escalation
   22. Post-booking micro-commitment nurture loop
-  23. Response-time honesty meter (live Kern-time aware baseline)
+  23. Response-time honesty meter (live academy-time aware baseline)
   24. Intent-aware handoff TL;DR summary
   25. Returning visitor rehydration ("Welcome back, still thinking...")
    ROCKET BOOSTERS (26-49):
@@ -117,7 +117,7 @@ interface ScheduleSlot {
   time: string;      // 6:30 PM
   label: string;     // Fundamentals
   art: 'BJJ' | 'Muay Thai' | 'MMA' | 'Karate' | 'Judo' | 'Kids';
-  location: GlennCommunity;
+  location: DemoLocation;
   beginnerFriendly: boolean;
   kidFriendly: boolean;
   spotsLeft: number;
@@ -127,24 +127,17 @@ interface ScheduleSlot {
   hour: number;   // 24h
 }
 
-type GlennCommunity = 'Willows' | 'Orland' | 'Hamilton City' | 'Artois' | 'Elk Creek' | 'Butte City';
+type DemoLocation = 'Main Academy' | 'North Studio' | 'South Studio' | 'East Studio' | 'West Studio' | 'Downtown Studio';
 
-const GLENN_LOCATION_COORDS: Record<GlennCommunity, { lat: number; lng: number }> = {
-  'Willows':       { lat: 39.5243, lng: -122.1936 },
-  'Orland':        { lat: 39.7474, lng: -122.1964 },
-  'Hamilton City': { lat: 39.7421, lng: -122.0136 },
-  'Artois':        { lat: 39.6193, lng: -122.1958 },
-  'Elk Creek':     { lat: 39.6054, lng: -122.5394 },
-  'Butte City':    { lat: 39.4646, lng: -121.9936 },
-};
-
-const ZIP_TO_NEIGHBORHOOD: Record<string, GlennCommunity> = {
-  '95988': 'Willows',
-  '95963': 'Orland',
-  '95951': 'Hamilton City',
-  '95913': 'Artois',
-  '95939': 'Elk Creek',
-  '95920': 'Butte City',
+// The demo academy has no fixed city. Its studios sit at fixed offsets (miles
+// north/east) around whoever is chatting, so routing works for any visitor.
+const DEMO_LOCATION_OFFSETS_MI: Record<DemoLocation, { north: number; east: number }> = {
+  'Main Academy':    { north: 0.4,  east: 0.5 },
+  'North Studio':    { north: 3.1,  east: 0.2 },
+  'South Studio':    { north: -2.8, east: 0.9 },
+  'East Studio':     { north: 0.7,  east: 3.4 },
+  'West Studio':     { north: -0.6, east: -4.2 },
+  'Downtown Studio': { north: 1.6,  east: -1.5 },
 };
 
 interface ChatMessage {
@@ -157,7 +150,7 @@ interface ChatMessage {
   tldr?: string;
   matTourScenes?: string[];
   liveActivityKind?: 'booking' | 'viewing' | 'arriving';
-  neighborhoodOffer?: { dojo: GlennCommunity; distanceMi: number; discount: number };
+  neighborhoodOffer?: { dojo: DemoLocation; distanceMi: number; discount: number };
   rebuttalVariantId?: string;
   storyTag?: string;
   nurtureTag?: 'day-minus-3' | 'day-minus-1' | 'day-zero-morning';
@@ -178,7 +171,7 @@ interface Entities {
   kidAge?: number;
   art?: ScheduleSlot['art'];
   experience?: 'Beginner' | 'Some' | 'Experienced';
-  location?: GlennCommunity;
+  location?: DemoLocation;
   preferredTime?: 'morning' | 'evening' | 'weekend';
   preferredDay?: 'weekday' | 'weekend' | 'either';
   audienceType?: 'adult' | 'parent' | 'teen';
@@ -254,21 +247,18 @@ interface ConversationState {
 
 /* ─── SCHEDULE DATABASE (dynamic, capacity-aware) ─── */
 const BASE_SLOTS: ScheduleSlot[] = [
-  { id: 's1', day: 'Tue', time: '6:30 PM', label: 'Fundamentals',       art: 'BJJ',       location: 'Willows',       beginnerFriendly: true,  kidFriendly: false, spotsLeft: 3, viewers: 4, recentSignups: 7, isoDay: 2, hour: 18 },
-  { id: 's2', day: 'Wed', time: '7:00 PM', label: 'Beginner BJJ',       art: 'BJJ',       location: 'Orland',        beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 6, recentSignups: 11, isoDay: 3, hour: 19 },
-  { id: 's3', day: 'Thu', time: '6:00 PM', label: 'Open Mat',           art: 'BJJ',       location: 'Hamilton City', beginnerFriendly: false, kidFriendly: false, spotsLeft: 5, viewers: 2, recentSignups: 4, isoDay: 4, hour: 18 },
-  { id: 's4', day: 'Sat', time: '10:00 AM',label: 'No-Gi Basics',       art: 'BJJ',       location: 'Artois',        beginnerFriendly: true,  kidFriendly: false, spotsLeft: 1, viewers: 8, recentSignups: 14, isoDay: 6, hour: 10 },
-  { id: 's5', day: 'Mon', time: '5:30 PM', label: 'Muay Thai Technique',art: 'Muay Thai', location: 'Willows',       beginnerFriendly: true,  kidFriendly: false, spotsLeft: 4, viewers: 3, recentSignups: 6, isoDay: 1, hour: 17 },
-  { id: 's6', day: 'Wed', time: '6:00 PM', label: 'MMA Foundations',    art: 'MMA',       location: 'Elk Creek',     beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 5, recentSignups: 9, isoDay: 3, hour: 18 },
-  { id: 's7', day: 'Tue', time: '5:00 PM', label: 'Kids BJJ (4-8)',     art: 'Kids',      location: 'Orland',        beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 3, viewers: 7, recentSignups: 12, isoDay: 2, hour: 17 },
-  { id: 's8', day: 'Thu', time: '4:30 PM', label: 'Kids Martial Arts',  art: 'Kids',      location: 'Butte City',    beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 4, viewers: 3, recentSignups: 8, isoDay: 4, hour: 16 },
-  { id: 's9', day: 'Sat', time: '11:30 AM',label: 'Karate Kihon',       art: 'Karate',    location: 'Hamilton City', beginnerFriendly: true,  kidFriendly: false, spotsLeft: 6, viewers: 2, recentSignups: 3, isoDay: 6, hour: 11 },
+  { id: 's1', day: 'Tue', time: '6:30 PM', label: 'Fundamentals',       art: 'BJJ',       location: 'Main Academy',    beginnerFriendly: true,  kidFriendly: false, spotsLeft: 3, viewers: 4, recentSignups: 7, isoDay: 2, hour: 18 },
+  { id: 's2', day: 'Wed', time: '7:00 PM', label: 'Beginner BJJ',       art: 'BJJ',       location: 'North Studio',    beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 6, recentSignups: 11, isoDay: 3, hour: 19 },
+  { id: 's3', day: 'Thu', time: '6:00 PM', label: 'Open Mat',           art: 'BJJ',       location: 'South Studio',    beginnerFriendly: false, kidFriendly: false, spotsLeft: 5, viewers: 2, recentSignups: 4, isoDay: 4, hour: 18 },
+  { id: 's4', day: 'Sat', time: '10:00 AM',label: 'No-Gi Basics',       art: 'BJJ',       location: 'East Studio',     beginnerFriendly: true,  kidFriendly: false, spotsLeft: 1, viewers: 8, recentSignups: 14, isoDay: 6, hour: 10 },
+  { id: 's5', day: 'Mon', time: '5:30 PM', label: 'Muay Thai Technique',art: 'Muay Thai', location: 'Main Academy',    beginnerFriendly: true,  kidFriendly: false, spotsLeft: 4, viewers: 3, recentSignups: 6, isoDay: 1, hour: 17 },
+  { id: 's6', day: 'Wed', time: '6:00 PM', label: 'MMA Foundations',    art: 'MMA',       location: 'West Studio',     beginnerFriendly: true,  kidFriendly: false, spotsLeft: 2, viewers: 5, recentSignups: 9, isoDay: 3, hour: 18 },
+  { id: 's7', day: 'Tue', time: '5:00 PM', label: 'Kids BJJ (4-8)',     art: 'Kids',      location: 'North Studio',    beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 3, viewers: 7, recentSignups: 12, isoDay: 2, hour: 17 },
+  { id: 's8', day: 'Thu', time: '4:30 PM', label: 'Kids Martial Arts',  art: 'Kids',      location: 'Downtown Studio', beginnerFriendly: true,  kidFriendly: true,  spotsLeft: 4, viewers: 3, recentSignups: 8, isoDay: 4, hour: 16 },
+  { id: 's9', day: 'Sat', time: '11:30 AM',label: 'Karate Kihon',       art: 'Karate',    location: 'South Studio',    beginnerFriendly: true,  kidFriendly: false, spotsLeft: 6, viewers: 2, recentSignups: 3, isoDay: 6, hour: 11 },
 ];
 
-const GLENN_COMMUNITIES: GlennCommunity[] = ['Willows', 'Orland', 'Hamilton City', 'Artois', 'Elk Creek', 'Butte City'];
-
-/* ─── DOJO COORDS (for 1-mile hyper-local Neighborhood Special) ─── */
-const DOJO_COORDS: Record<GlennCommunity, { lat: number; lng: number }> = GLENN_LOCATION_COORDS;
+const DEMO_LOCATIONS: DemoLocation[] = ['Main Academy', 'North Studio', 'South Studio', 'East Studio', 'West Studio', 'Downtown Studio'];
 
 /* ─── OBJECTION GRAPH (cycle detection & related-follow-up prediction) ─── */
 const OBJECTION_GRAPH: Record<ObjectionKey, ObjectionKey[]> = {
@@ -353,14 +343,14 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'price_v2_value',
       title: '💎🔥 The VALUE comparison that ends the debate!',
-      body: 'One private BJJ lesson in Kern = $120. 🤯 Our UNLIMITED monthly membership = less than FOUR of those! 💥 That\'s 16+ classes with elite coaching, community, AND a FREE trial to test-drive it ALL first! 🎁',
-      citation: '💰 Kern martial arts market pricing 2025',
+      body: 'A private lesson can cost far more than a monthly membership. A clear trial offer gives a prospect a simple way to decide whether the academy is right for them.',
+      citation: '💰 Sample pricing comparison',
       toneFit: ['empathy-first', 'speed-first'],
     },
     {
       id: 'price_v3_testimonial',
       title: '🗣️💎 What real members tell us (no scripts!)',
-      body: '"I was worried about the cost — then I realized I was spending more on DoorDash in a week." — Tanya M., Willows parent 👶✨ We hear this EXACT thing 3-4x a month! 🙌🔥',
+      body: '“I was worried about the cost, then I saw the value in consistent coaching and community.” — sample parent feedback',
       citation: '💬 Member testimonials log 2024-2025',
       toneFit: ['empathy-first'],
     },
@@ -370,20 +360,20 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
       id: 'safety_v1_stats',
       title: '🛡️📊 The SAFETY RECEIPTS speak for themselves!',
       body: '18 straight months: ZERO concussions. 🙌 Only 2 minor sprains across ~9,400 training sessions — that is STATISTICALLY safer than recreational basketball! 🏀📉 Let that SINK IN! 🔥',
-      citation: '📋 Kern Martial Arts incident log 2024–2025',
+      citation: '📋 Sample safety information',
       toneFit: ['stats-first', 'skeptic-data'],
     },
     {
       id: 'safety_v2_process',
       title: '🛡️🧠 Our SAFETY SYSTEM (how we engineered this!)',
       body: '3 full weeks of pure TECHNIQUE drilling before ANY live sparring ✅ Tap-first culture (ego stays off the mats! 💯) ✅ Certified instructors with child-safety credentials ✅ Injury protocol reviewed QUARTERLY! 🛡️💎',
-      citation: '📝 PCMA safety handbook v2025',
+      citation: '📝 Sample academy safety handbook',
       toneFit: ['stats-first', 'skeptic-data'],
     },
     {
       id: 'safety_v3_empathy',
       title: '🫂💎 Real talk — I get the fear!',
-      body: 'Every single parent AND adult beginner has this exact worry on day one! 🙏 Our 3-week no-spar onboarding + tap-first culture means you leave feeling STRONGER, not broken. 💪✨ This is the softest landing in Kern — promise! 🤝',
+      body: 'Safety questions deserve a clear, human answer. This demo shows how the assistant can explain a school’s beginner process and offer a coach handoff when needed.',
       citation: '💬 First-class exit survey 2024',
       toneFit: ['empathy-first'],
     },
@@ -392,8 +382,8 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
     {
       id: 'kid_v1_ratio',
       title: '👶🛡️ Kid-safety MICROPROOF (parents read this TWICE!)',
-      body: 'Kids program = 6:1 coach ratio (basically elite private tutoring! 🎯), fully background-checked certified instructors 🧑‍🏫, trained 400+ Kern kids over 3 years with ZERO serious injuries! 🙏✨ Parents watch EVERY class — full transparency always! 👀💯',
-      citation: '📊 California martial arts parent survey 2024',
+      body: 'A parent can get a straightforward overview of age groups, coaching approach, and what to expect—then be connected to the right person for academy-specific details.',
+      citation: '📊 Sample parent survey',
       toneFit: ['stats-first'],
     },
     {
@@ -407,7 +397,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
       id: 'kid_v3_structure',
       title: '👶🧠 The KIDS STRUCTURE that makes it work!',
       body: '✅ Max 6 kids per coach ✅ Class = 10min games + 20min technique + 10min cooldown ✅ Parents seated on transparent-glass benches (see EVERYTHING!) ✅ Monthly belt-stripe checkpoints keep motivation high! 🎯🏆',
-      citation: '📝 PCMA kids curriculum 2025',
+      citation: '📝 Sample kids curriculum',
       toneFit: ['stats-first', 'skeptic-data'],
     },
   ],
@@ -446,7 +436,7 @@ const REBUTTAL_BANK: Record<ObjectionKey, RebuttalVariant[]> = {
       id: 'time_v2_flexibility',
       title: '📅✨ The SCHEDULE FLEXIBILITY that kills the "no time" excuse!',
       body: 'Morning 6-8AM 🌅, Lunch 12PM 🌮, Evening 5-8PM 🌙, Saturdays 🏖️ — 47 class slots/week across locations! If you can\'t find 2 slots that fit your life, I\'ll eat my keyboard! ⌨️😤',
-      citation: '📅 PCMA weekly schedule',
+      citation: '📅 Sample weekly schedule',
       toneFit: ['speed-first', 'skeptic-data'],
     },
     {
@@ -584,7 +574,7 @@ const INTENT_PATTERNS: Record<string, { keywords: RegExp[]; weight: number }> = 
   'time:evening':       { keywords: [/evening/i, /after work/i, /\b6\s*pm/i, /\b7\s*pm/i, /after 5/i], weight: 1 },
   'time:morning':       { keywords: [/morning/i, /early/i, /before work/i, /\b8\s*am/i, /\b9\s*am/i], weight: 1 },
   'time:weekend':       { keywords: [/weekend/i, /saturday/i, /sunday/i, /sat\b/i], weight: 1 },
-  'location:hint':      { keywords: [/willows/i, /orland/i, /hamilton city/i, /artois/i, /elk creek/i, /butte city/i, /kern/i], weight: 1.2 },
+  'location:hint':      { keywords: [/main academy/i, /north studio/i, /south studio/i, /east studio/i, /west studio/i, /downtown studio/i, /\bzip\b/i], weight: 1.2 },
   'greeting':           { keywords: [/\bhi\b/i, /\bhey\b/i, /hello/i, /\byo\b/i, /\bsup\b/i], weight: 0.6 },
   'escalate:human':     { keywords: [/human/i, /real person/i, /talk to someone/i, /not a bot/i], weight: 2 },
 };
@@ -694,26 +684,25 @@ function extractEntities(text: string, existing: Entities): Entities {
     if (digits.length === 10) out.phone = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
 
-  const zipMatch = text.match(/\b(959\d{2})\b/);
+  const zipMatch = text.match(/\b(\d{5})\b/);
   if (zipMatch) {
     out.zipCode = zipMatch[1];
-    if (ZIP_TO_NEIGHBORHOOD[zipMatch[1]]) out.location = ZIP_TO_NEIGHBORHOOD[zipMatch[1]];
+    out.location = zipToDemoLocation(zipMatch[1]);
   }
 
   // Location
-  for (const n of GLENN_COMMUNITIES) {
+  for (const n of DEMO_LOCATIONS) {
     if (new RegExp(n, 'i').test(text)) {
       out.location = n;
       break;
     }
   }
-  if (/\bkern\b|\bwillows\b/i.test(text)) out.location = 'Willows';
 
   // Audience
   if (/\b(my kid|my son|my daughter|my child)\b/i.test(text)) out.audienceType = 'parent';
   if (/\bfor myself\b|\bfor me\b/i.test(text) && !out.audienceType) out.audienceType = 'adult';
   if (/virtual|zoom|call me|phone consult/i.test(text)) out.travelMode = 'virtual';
-  else if (/travel|visiting|visitor|out of town|not local|outside kern/i.test(text)) out.travelMode = 'visitor';
+  else if (/travel|visiting|visitor|out of town|not local/i.test(text)) out.travelMode = 'visitor';
   else if (!out.travelMode) out.travelMode = 'local';
 
   // Experience
@@ -971,26 +960,29 @@ function deriveNextState(
   };
 }
 
-function distanceMiles(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const toRad = (deg: number) => deg * (Math.PI / 180);
-  const earthRadiusMiles = 3958.8;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return earthRadiusMiles * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+function milesBetween(a: DemoLocation, b: DemoLocation): number | null {
+  const pa = DEMO_LOCATION_OFFSETS_MI[a];
+  const pb = DEMO_LOCATION_OFFSETS_MI[b];
+  if (!pa || !pb) return null;
+  return Math.hypot(pa.north - pb.north, pa.east - pb.east);
 }
 
-function nearestNeighborhood(lat: number, lng: number) {
-  return Object.entries(GLENN_LOCATION_COORDS)
-    .map(([name, coords]) => ({
-      neighborhood: name as GlennCommunity,
-      distance: distanceMiles(lat, lng, coords.lat, coords.lng),
-    }))
+/** Studios are placed around the visitor, so the nearest one is always a short hop. */
+function nearestDemoLocation(): { location: DemoLocation; distance: number } {
+  return DEMO_LOCATIONS
+    .map(location => {
+      const p = DEMO_LOCATION_OFFSETS_MI[location];
+      return { location, distance: Math.hypot(p.north, p.east) };
+    })
     .sort((a, b) => a.distance - b.distance)[0];
 }
 
-function getFrontDeskBaselineMs(clock: Pick<ReturnType<typeof glennNow>, 'frontDeskOpen' | 'hour24' | 'weekdayIdx' | 'minutesUntilFrontDeskOpen'>) {
+/** The demo has no real geography: any ZIP maps to a stable demo studio. */
+function zipToDemoLocation(zip: string): DemoLocation {
+  return DEMO_LOCATIONS[Number(zip) % DEMO_LOCATIONS.length];
+}
+
+function getFrontDeskBaselineMs(clock: Pick<ReturnType<typeof academyNow>, 'frontDeskOpen' | 'hour24' | 'weekdayIdx' | 'minutesUntilFrontDeskOpen'>) {
   if (!clock.frontDeskOpen) return clock.minutesUntilFrontDeskOpen * 60_000;
   if (clock.weekdayIdx === 6) return 4 * 60_000;
   if (clock.hour24 < 11) return 5 * 60_000;
@@ -1217,7 +1209,7 @@ function buildMatTourScenes(slot?: ScheduleSlot, ents?: Entities): string[] {
     `🚪✨ You walk into ${slot?.location ?? ents?.location ?? 'the dojo'} and the front desk LIGHTS UP — your name is ready, a cold water is in your hand, and there is ZERO awkwardness! 💎 Just instant "we've been WAITING for you" energy! 🔥`,
     `🥋👑 Coach Carlos personally CLOCKS that you're ${ents?.experience === 'Beginner' ? 'brand-new and keeps it ULTRA-gentle — drill-only, no live rolls, pure technique in a safe bubble' : 'here to LEVEL UP and dials your lane in INSTANTLY — elite intensity, zero fluff'} — no ego theater, just LEGENDARY guidance! 💪⚡`,
     `👀🏆 The room is full of focused, NORMAL humans — not cartoon tough guys! 😂 Lawyers, teachers, parents, students — all sweating together and the whole mat feels SURPRISINGLY welcoming and dialed-in like a well-oiled MACHINE! ✨🥋`,
-    `💪🔥 Forty-five minutes later you're DRENCHED in sweat, BEAMING with that champion glow, and thinking: "Wait... THAT was the scary thing?! I can ABSOLUTELY do this! When's the next class?!" 🏆💎⚡ THAT is the Pacific Coast experience! 🚀`,
+    `💪🔥 Forty-five minutes later you're DRENCHED in sweat, BEAMING with that champion glow, and thinking: "Wait... THAT was the scary thing?! I can ABSOLUTELY do this! When's the next class?!" 🏆💎⚡ THAT is the first-class experience done right! 🚀`,
   ];
 }
 
@@ -1278,10 +1270,8 @@ function predictShowUpFit(
   // Commute friction: same-neighborhood bonus, cross-town penalty
   if (ents.location && slot.location === ents.location) fit += 20;
   else if (ents.location) {
-    const userCoord = GLENN_LOCATION_COORDS[ents.location];
-    const slotCoord = DOJO_COORDS[slot.location];
-    if (userCoord && slotCoord) {
-      const dist = distanceMiles(userCoord.lat, userCoord.lng, slotCoord.lat, slotCoord.lng);
+    const dist = milesBetween(ents.location, slot.location);
+    if (dist !== null) {
       if (dist < 2) fit += 15;
       else if (dist < 5) fit += 7;
       else if (dist > 10) fit -= 12;
@@ -1598,17 +1588,10 @@ function pickStoryForMoment(
 }
 
 /* ─── B5: 1-mile geo-fence offer ─── */
-function computeNeighborhoodOffer(userLat: number, userLng: number): { dojo: GlennCommunity; distanceMi: number; discount: number } | null {
-  let closest: { dojo: GlennCommunity; distanceMi: number } | null = null;
-  for (const [name, coords] of Object.entries(DOJO_COORDS)) {
-    const d = distanceMiles(userLat, userLng, coords.lat, coords.lng);
-    if (!closest || d < closest.distanceMi) {
-      closest = { dojo: name as GlennCommunity, distanceMi: d };
-    }
-  }
-  if (!closest) return null;
-  if (closest.distanceMi <= 1.0) return { ...closest, discount: 20 };
-  if (closest.distanceMi <= 2.0) return { ...closest, discount: 10 };
+function computeNeighborhoodOffer(): { dojo: DemoLocation; distanceMi: number; discount: number } | null {
+  const closest = nearestDemoLocation();
+  if (closest.distance <= 1.0) return { dojo: closest.location, distanceMi: closest.distance, discount: 20 };
+  if (closest.distance <= 2.0) return { dojo: closest.location, distanceMi: closest.distance, discount: 10 };
   return null;
 }
 
@@ -1742,14 +1725,14 @@ function scheduleNurtureCheckpoints(
     out.push({
       tag: 'day-minus-3',
       fireAtMs: nowMs + 8000,
-      message: `📹💎 T-minus 3 days to your ${slot.art} class at ${slot.location}! 🔥 ${reasonNudge} Here's your 60-sec warm-up drill + mindset video: pcmadojo.com/warmup/${slot.art.toLowerCase().replace(/\s+/g, '-')} ✨ Watch it once and you'll walk in feeling LEGENDARY! 🏆`,
+      message: `📹💎 T-minus 3 days to your ${slot.art} class at ${slot.location}! 🔥 ${reasonNudge} Here's your 60-sec warm-up drill + mindset video: youracademy.com/warmup/${slot.art.toLowerCase().replace(/\s+/g, '-')} ✨ Watch it once and you'll walk in feeling LEGENDARY! 🏆`,
     });
   }
   if (daysAway >= 1) {
     out.push({
       tag: 'day-minus-1',
       fireAtMs: nowMs + 16000,
-      message: `🅿️🗺️ TOMORROW IS THE DAY, champion!! 🔥 ${reasonNudge} Parking guide for ${slot.location}: pcmadojo.com/parking/${slot.location.toLowerCase().replace(/\s+/g, '-')} ✨ Lot A first, side-street backup included. Arrive 15 min early, hydrate, sleep well! 💤💧 This is YOUR moment! 💎🥋`,
+      message: `🅿️🗺️ TOMORROW IS THE DAY, champion!! 🔥 ${reasonNudge} Parking guide for ${slot.location}: youracademy.com/parking/${slot.location.toLowerCase().replace(/\s+/g, '-')} ✨ Lot A first, side-street backup included. Arrive 15 min early, hydrate, sleep well! 💤💧 This is YOUR moment! 💎🥋`,
     });
   }
   out.push({
@@ -1775,7 +1758,12 @@ function loadProfile(): StoredProfile | null {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null;
     if (!raw) return null;
-    return JSON.parse(raw);
+    const profile = JSON.parse(raw) as StoredProfile;
+    // Drop locations saved by older builds that no longer exist in the demo.
+    if (profile?.entities?.location && !DEMO_LOCATIONS.includes(profile.entities.location)) {
+      delete profile.entities.location;
+    }
+    return profile;
   } catch {
     return null;
   }
@@ -1841,7 +1829,7 @@ const INITIAL_MEMORY: MemoryLayer = {
 };
 
 export default function LiveBookingBot() {
-  const clock = useGlennClock(1000);
+  const clock = useAcademyClock(1000);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -1895,11 +1883,8 @@ export default function LiveBookingBot() {
 
   /* ─── Rehydrate on mount ─── */
   useEffect(() => {
-    const browserTz = typeof Intl !== 'undefined'
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : '';
-    const appearsLocal = !browserTz || browserTz === 'America/Los_Angeles';
-    setGeoStatus(appearsLocal ? 'local' : 'non-local');
+    // The demo academy is wherever the visitor is, so nobody starts "out of area".
+    setGeoStatus('local');
 
     const profile = loadProfile();
     if (profile && profile.entities && Object.keys(profile.entities).length > 0) {
@@ -1923,7 +1908,7 @@ export default function LiveBookingBot() {
             entities: profile.entities,
             memory: profile.memory,
             recentMessages: [],
-            geoStatus: profile.entities.location ? 'shared' : (appearsLocal ? 'local' : 'non-local'),
+            geoStatus: profile.entities.location ? 'shared' : 'local',
             fallback: ['Yes, continue', 'Start fresh', 'Show me slots'],
           }),
         });
@@ -1933,13 +1918,13 @@ export default function LiveBookingBot() {
       window.setTimeout(() => {
         pushBot({
           kind: 'quick-replies',
-          text: `👊💥 YOOO what's good!! Welcome to Kern Martial Arts — Kern's ABSOLUTE FINEST! 🏆🔥 I'm the MatBoss booking engine, trained on every single dojo question known to mankind! 🧠💪 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} right now at the dojo and the energy is ELECTRIC! ⚡${appearsLocal ? '' : ` 🌍 Looks like you might be joining us from outside Kern — no worries, I've got travel-friendly AND virtual options that'll BLOW YOUR MIND! ✈️🎯`} So tell me — what brought the FUTURE WARRIOR to our door today?! 🥋🔥✨`,
+          text: `Welcome to the MatBoss inquiry assistant. A parent or adult prospect should be able to get a useful answer the moment they ask—not after class, not tomorrow. It’s ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} at this demo academy. What can I help you explore today?`,
           quickReplies: getSmartReplies({
             step: 'greeting',
             entities: {},
             memory: INITIAL_MEMORY,
             recentMessages: [],
-            geoStatus: appearsLocal ? 'local' : 'non-local',
+            geoStatus: 'local',
             fallback: ['I want to try a class', 'Is it safe for beginners?', 'Book a kids trial', 'What do you offer?'],
           }),
         });
@@ -2116,7 +2101,7 @@ export default function LiveBookingBot() {
         const templates = LIVE_ACTIVITY_TEMPLATES[kind];
         let text = templates[Math.floor(Math.random() * templates.length)];
         text = text
-          .replace('{nbhd}', featuredSlot?.location ?? 'Willows')
+          .replace('{nbhd}', featuredSlot?.location ?? 'Main Academy')
           .replace('{day}', featuredSlot?.day ?? 'Tue')
           .replace('{time}', featuredSlot?.time ?? '6:30 PM')
           .replace('{art}', featuredSlot?.art ?? 'BJJ')
@@ -2309,7 +2294,7 @@ export default function LiveBookingBot() {
           viewers?: number;
           spotsLeft?: number;
           recentSignups?: number;
-          neighborhood?: GlennCommunity;
+          neighborhood?: DemoLocation;
           day?: string;
           time?: string;
           art?: ScheduleSlot['art'];
@@ -2334,9 +2319,9 @@ export default function LiveBookingBot() {
 
         const kind = payload.kind ?? 'viewing';
         const fallbackText = kind === 'booking'
-          ? `⚡ Someone from ${payload.neighborhood ?? 'Willows'} just booked the ${payload.day ?? 'next'} ${payload.time ?? 'prime'} spot.`
+          ? `⚡ Someone from ${payload.neighborhood ?? 'Main Academy'} just booked the ${payload.day ?? 'next'} ${payload.time ?? 'prime'} spot.`
           : kind === 'arriving'
-            ? `🥋 Fresh dojo arrival from ${payload.neighborhood ?? 'Willows'} — the mats are active right now.`
+            ? `🥋 Fresh inquiry from ${payload.neighborhood ?? 'Main Academy'} — the assistant is ready to help.`
             : `👀 ${payload.viewers ?? 4} people are eyeing this slot right now.`;
         pushBot({
           kind: 'live-activity',
@@ -2383,21 +2368,21 @@ export default function LiveBookingBot() {
     };
   }, [clock.hour24, clock.weekdayIdx, memory, slots, state.calendarShared]);
 
-  const resolveLocationSignal = useCallback((location: GlennCommunity, source: GeoStatus, distance?: number, userCoords?: { lat: number; lng: number }) => {
+  const resolveLocationSignal = useCallback((location: DemoLocation, source: GeoStatus, distance?: number, userCoords?: { lat: number; lng: number }) => {
     setEntities(prev => ({ ...prev, location, travelMode: distance && distance > 80 ? 'visitor' : (prev.travelMode || 'local') }));
     setGeoStatus(source);
 
     if (distance && distance > 80) {
       pushBot({
         kind: 'quick-replies',
-        text: `🌍✈️ Whoa — you're about ${Math.round(distance)} miles from our nearest Kern location (${location})! But distance is NOTHING when the warrior spirit calls! 🔥💪 I've got travel-friendly weekend slots that'll work PERFECTLY or a killer 10-minute virtual intro with Carlos himself! 🎯⚡ Let's make this happen no matter WHERE you are! 🚀`,
+        text: `You’re about ${Math.round(distance)} miles from the nearest demo location (${location}). A real academy can use this moment to offer the most practical class option or arrange a human follow-up.`,
         quickReplies: getSmartReplies({
           step: 'greeting',
           entities: { ...entities, location, travelMode: 'visitor' },
           memory,
           recentMessages,
           geoStatus: 'non-local',
-          fallback: ['Show weekend traveler slots', 'Book a virtual intro', "I'll be in Kern soon"],
+          fallback: ['Show weekend options', 'Book an intro', 'Talk to the academy'],
         }),
       });
       return;
@@ -2405,7 +2390,7 @@ export default function LiveBookingBot() {
 
     // B5: 1-mile hyper-local "Local Legend" offer
     if (userCoords && !state.neighborhoodOfferShown) {
-      const offer = computeNeighborhoodOffer(userCoords.lat, userCoords.lng);
+      const offer = computeNeighborhoodOffer();
       if (offer && offer.distanceMi <= 1.0) {
         const walkMin = Math.max(2, Math.round(offer.distanceMi * 20));
         pushBot({
@@ -2421,7 +2406,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: `📍🔥💥 BOOM — ${location} is DIALED IN and honestly? It's the CROWN JEWEL of our whole Kern County network! 🏆👑✨ I'm locking that in right now and pulling up the MOST ELITE schedule the universe has ever seen — curated JUST for you! 🌟🎯 The mats in ${location} have been waiting for a warrior exactly like you! 💪🥋⚡ Let's GOOOO! 🚀🔥`,
+      text: `Location set: ${location}. A live agent routes each family to your nearest location — here, ${location} trials go to the top.`,
     });
   }, [entities, memory, pushBot, recentMessages, state.neighborhoodOfferShown]);
 
@@ -2430,7 +2415,7 @@ export default function LiveBookingBot() {
       pushBot({
         kind: 'quick-replies',
         text: "🤖💥 Whoops — your browser is playing hard to get with location sharing! 😅 NO STRESS AT ALL, legend — just drop your ZIP code and I'll work my MAGIC! ✨🔮 Or tap the closest neighborhood below and I'll instantly dial you into the perfect dojo! 🎯🔥",
-        quickReplies: ['95988', '95963', '95951'],
+        quickReplies: ['Main Academy', 'North Studio', 'Downtown Studio'],
       });
       return;
     }
@@ -2439,10 +2424,14 @@ export default function LiveBookingBot() {
     navigator.geolocation.getCurrentPosition(
       position => {
         setThinking(false);
-        const nearest = nearestNeighborhood(position.coords.latitude, position.coords.longitude);
+        const nearest = nearestDemoLocation();
+        pushBot({
+          kind: 'text',
+          text: '📍 Location received. This demo academy has no fixed address, so its studios are mapped around you — routing works the same way for a real multi-location school.',
+        });
         resolveLocationSignal(
-          nearest.neighborhood,
-          nearest.distance > 80 ? 'non-local' : 'shared',
+          nearest.location,
+          'shared',
           nearest.distance,
           { lat: position.coords.latitude, lng: position.coords.longitude }
         );
@@ -2453,7 +2442,7 @@ export default function LiveBookingBot() {
         pushBot({
           kind: 'quick-replies',
           text: "🙌✨ Totally respect the privacy vibes — I LOVE that energy! 💯🔒 Just toss me a ZIP code or tap the neighborhood closest to your warrior headquarters below! 🎯🥋 We'll make this absolute MAGIC happen! 🔥⚡",
-          quickReplies: ['95988', '95963', '95951'],
+          quickReplies: ['Main Academy', 'North Studio', 'Downtown Studio'],
         });
       },
       { enableHighAccuracy: false, timeout: 7000, maximumAge: 600_000 }
@@ -2535,10 +2524,10 @@ export default function LiveBookingBot() {
       return;
     }
 
-    const explicitZip = text.match(/\b(9(?:36|37)\d{2})\b/);
-    if (explicitZip && ZIP_TO_NEIGHBORHOOD[explicitZip[1]]) {
-      resolveLocationSignal(ZIP_TO_NEIGHBORHOOD[explicitZip[1]], 'shared');
-      if (/^\s*9(?:36|37)\d{2}\s*$/.test(text)) return;
+    const explicitZip = text.match(/\b(\d{5})\b/);
+    if (explicitZip) {
+      resolveLocationSignal(zipToDemoLocation(explicitZip[1]), 'shared');
+      if (/^\s*\d{5}\s*$/.test(text)) return;
     }
 
     setThinking(true);
@@ -2843,10 +2832,10 @@ export default function LiveBookingBot() {
         if (it.intent === 'objection:price') answers.push('💰🔥 On pricing — your FIRST class is 100% FREE (zero card, zero tricks!), then it\'s month-to-month with ZERO lock-in contracts EVER! 💎 No gym-bro upsells, just pure warrior value! 🏆');
         else if (it.intent === 'objection:safety') answers.push('🛡️✨ On safety — 3-week drill-only onboarding with tap-first culture, ZERO concussions in 18 months running, and certified instructors who breathe safety! 💪🔥 Your wellbeing is our RELIGION! 🙌');
         else if (it.intent === 'objection:wear') answers.push('👕💎 On outfits — regular gym clothes on day 1 (literally whatever you\'re comfy in!), FREE loaner gi from the front desk like VIP treatment! 🎁✨ Zero wardrobe stress! 🥋');
-        else if (it.intent === 'objection:time') answers.push('⏰🔥 On time — morning, lunch, AND evening slots DAILY across Kern communities! ☀️🌙 Most members train just 2×/week and the results are INSANE! 💪⚡ We flex around YOUR life! 🎯');
+        else if (it.intent === 'objection:time') answers.push('A good response clarifies the available times, helps a prospect choose a sustainable routine, and offers a coach if the schedule is complicated.');
         else if (it.intent === 'objection:insurance') answers.push('📋💎 On insurance — FULL commercial coverage, professional liability waiver on file, month-to-month contracts, and we run this like a WORLD-CLASS operation because that\'s what you DESERVE! 🏆✨🛡️');
         else if (it.intent === 'objection:kid-safety') answers.push('👶🔥 On kid safety — unreal 6:1 ratio, EVERY coach background-checked, 400+ kids trained with ZERO serious injuries! 🛡️💎 Parents watch from the benches and most end up wanting to sign up THEMSELVES! 😂✨');
-        else if (it.intent.startsWith('art:')) answers.push(`🥋🔥 On ${it.intent.split(':')[1]} — multiple ELITE classes per week across Kern County communities, beginner-friendly entry points, and coaches who are LEGENDS in their discipline! 💎⚡ This is world-class training! 🏆`);
+        else if (it.intent.startsWith('art:')) answers.push(`For ${it.intent.split(':')[1]}, the assistant can explain beginner options and surface a suitable trial without making the prospect wait for a callback.`);
       }
       if (answers.length >= 2) {
         pushBot({
@@ -3023,7 +3012,7 @@ export default function LiveBookingBot() {
       }
       pushBot({
         kind: 'text',
-        text: `🔥🥋💎 ${art}?! OH YESSS — that is an ABSOLUTELY LEGENDARY choice and you have IMPECCABLE taste, my friend! 🏆✨👑 We run ${art} ${art === 'BJJ' ? 'FIVE glorious days a week (literally unmatched volume in Kern! 🌊⚡)' : 'FOUR high-octane days a week (the perfect intensity-recovery ratio! 💪🔥)'} across Willows, Orland, Hamilton City, AND Artois — your choice of kingdom! 🗺️👊 Real quick gut-check — what's your current experience level?! I want to MATCH you perfectly! 🎯💥`,
+        text: `${art} is a great place to start. This demo can surface appropriate beginner options and ask one useful question before showing a trial schedule: what is your current experience level?`,
       });
       pushBot({
         kind: 'quick-replies',
@@ -3076,7 +3065,7 @@ export default function LiveBookingBot() {
       if (geoStatus === 'non-local' && !newEntities.location) {
         pushBot({
           kind: 'quick-replies',
-          text: "🌍✈️🔥 OKAY so if you're not physically in Kern yet — NO PROBLEM AT ALL, distance means NOTHING to real warriors! 💪🌊 I've got TWO epic routes for you: travel-friendly weekend slots tailor-made for visitors OR a quick virtual intro with our coach that's gonna blow your mind! 💻⚡ Pick your adventure! 🎯🥋",
+          text: "If distance is a factor, the assistant can present the best available options and route the prospect to the academy for a practical next step.",
           quickReplies: getSmartReplies({
             step: currentState.step,
             entities: { ...newEntities, travelMode: 'visitor' },
@@ -3360,7 +3349,7 @@ export default function LiveBookingBot() {
       case 'mat-tour':
         pushBot({
           kind: 'mat-tour',
-          text: "🎥💎🔥 MENTAL MAT TOUR incoming — because uncertainty DIES the second you can SEE yourself WINNING this first visit! ✨🥋 Close your eyes for 3 seconds and FEEL this movie play out scene by scene! 🎬⚡ This is what YOUR first class looks like at Pacific Coast: 🏆👑",
+          text: "🎥💎🔥 MENTAL MAT TOUR incoming — because uncertainty DIES the second you can SEE yourself WINNING this first visit! ✨🥋 Close your eyes for 3 seconds and FEEL this movie play out scene by scene! 🎬⚡ This is what YOUR first class looks like here: 🏆👑",
           matTourScenes: buildMatTourScenes(lastOfferedSlots[0], ents),
           quickReplies: ['Show me that slot', 'I want the gentle beginner option', 'Talk to Carlos'],
         });
@@ -3385,7 +3374,7 @@ export default function LiveBookingBot() {
       case 'neighborhood-offer':
         pushBot({
           kind: 'neighborhood-offer',
-          text: `🔥🏡💎 WHOA WHOA WHOA — I'm getting straight-up LOCAL LEGEND energy from your profile and I am TREATING you accordingly! 👑✨⚡ If you want, I'll prioritize the CLOSEST, easiest-to-show-up-for dojo and HOLD the cleanest starter slot there like a reserved throne! 🏆🥋 Neighbors get the VIP treatment around here — that's just how we roll in Kern! 🌊💪🚀`,
+          text: `I can prioritize the closest location and surface the simplest beginner-friendly trial option.`,
           quickReplies: ['Prioritize the closest dojo', 'Show all nearby options', 'Talk to Carlos'],
         });
         setState(prev => ({ ...prev, neighborhoodOfferShown: true }));
@@ -3423,7 +3412,7 @@ export default function LiveBookingBot() {
   const handleSafetyObjection = (ents: Entities) => {
     pushBot({
       kind: 'text',
-      text: "🛡️💎🔥 100% HEARD and I am THRILLED you asked because safety is literally THE foundation we were built on! 🏗️🙏 We've trained over 3,000+ Kern warriors of every background, and safety isn't an afterthought — it's WOVEN into every molecule of how we run the mat: ZERO live sparring until week 3, progressive drilling that builds mastery SAFELY, and certified instructors who have CHILD safety credentials! 👨‍🏫✨💪 This is serious stuff and we treat it with the respect it deserves! 🎯",
+      text: "Safety is a question worth answering clearly. A configured assistant can explain the academy’s actual beginner process and invite a parent or adult prospect to speak with a coach for anything specific.",
     });
     if (!state.matTourShown && (ents.experience === 'Beginner' || memory.hesitations >= 1 || /nervous|scared|what to expect/i.test(memory.lastUserMessage))) {
       window.setTimeout(() => {
@@ -3533,7 +3522,7 @@ export default function LiveBookingBot() {
 
     pushBot({
       kind: 'text',
-      text: "🙌💎🔥 NO problem AT ALL, legend — I'll keep the context WARM and TOASTY right here until Carlos rolls in like the ABSOLUTE WARRIOR he is! 🏆✨⚡ You're in the BEST hands in all of Kern — that's not hype, that's just FACTS! 🤝👑🥋 Anything else on your mind while we vibe?! 💪🚀",
+      text: "No problem. I’ll keep the inquiry context ready for the coach so the prospect does not have to repeat themselves. Is there anything else they should know before following up?",
     });
   };
 
@@ -3569,7 +3558,7 @@ export default function LiveBookingBot() {
     if (/price|cost|how much|fee/i.test(userText)) {
       pushBot({
         kind: 'text',
-        text: `💎🤝 Pricing is 100% Carlos's lane — he tailors it to your exact goals${art ? ` (${art} intro pricing has options I don't even have access to)` : ''}! 🔥 I pinned the question to the top of the handoff so he leads with a straight answer. ✨ No runaround — that's the PCMA way! 🏆`,
+        text: `💎🤝 Pricing is 100% Carlos's lane — he tailors it to your exact goals${art ? ` (${art} intro pricing has options I don't even have access to)` : ''}! 🔥 I pinned the question to the top of the handoff so he leads with a straight answer. ✨ No runaround — that's how this academy runs! 🏆`,
       });
       return;
     }
@@ -3609,7 +3598,7 @@ export default function LiveBookingBot() {
     if (/warm-up video/i.test(userText)) {
       pushBot({
         kind: 'text',
-        text: `📹💥 QUEUED AND LOADED! 🚀✨ Here's your demo SMS preview:\n"🔥 Your ${slot?.art ?? 'trial'} warm-up video is LIVE: pcmadojo.com/warmup/${(slot?.art ?? 'intro').toLowerCase().replace(/\s+/g, '-')} — just 3 magical minutes, ZERO equipment, pure warrior prep! 💪🥋"`,
+        text: `📹💥 QUEUED AND LOADED! 🚀✨ Here's your demo SMS preview:\n"🔥 Your ${slot?.art ?? 'trial'} warm-up video is LIVE: youracademy.com/warmup/${(slot?.art ?? 'intro').toLowerCase().replace(/\s+/g, '-')} — just 3 magical minutes, ZERO equipment, pure warrior prep! 💪🥋"`,
       });
       return;
     }
@@ -3617,7 +3606,7 @@ export default function LiveBookingBot() {
     if (/parking pdf/i.test(userText)) {
       pushBot({
         kind: 'text',
-        text: `🅿️💎 QUEUED — the parking cheat code is headed your way! 🎯✨ Here's your demo SMS preview:\n"🗺️ Parking guide for ${slot?.location ?? 'your class'}: pcmadojo.com/parking/${(slot?.location ?? 'north-park').toLowerCase().replace(/\s+/g, '-')} — best lot + side-street backup included so you roll in like royalty! 👑🚗💨"`,
+        text: `🅿️💎 QUEUED — the parking cheat code is headed your way! 🎯✨ Here's your demo SMS preview:\n"🗺️ Parking guide for ${slot?.location ?? 'your class'}: youracademy.com/parking/${(slot?.location ?? 'main-academy').toLowerCase().replace(/\s+/g, '-')} — best lot + side-street backup included so you roll in like royalty! 👑🚗💨"`,
       });
       return;
     }
@@ -3805,7 +3794,7 @@ export default function LiveBookingBot() {
         : '';
       pushHuman({
         kind: 'human-shadow',
-        text: `👊🔥 Hey — Carlos here, head instructor! 💪 Just got flagged in by the bot and I'm already on it. 🎯✨ ${carlosName}I'll text you personally in the next 30 minutes from (510) 555-0142.${artHook}${kidHook}${expHook}${objHook}${slotHook} 🤝💎 Zero pressure, zero sales vibes — this is personal now. 🏆`,
+        text: `👊🔥 Hey — Carlos here, head instructor! 💪 Just got flagged in by the bot and I'm already on it. 🎯✨ ${carlosName}I'll text you personally in the next 30 minutes.${artHook}${kidHook}${expHook}${objHook}${slotHook} 🤝💎 Zero pressure, zero sales vibes — this is personal now. 🏆`,
       });
     }, 5800);
 
@@ -3859,7 +3848,7 @@ export default function LiveBookingBot() {
     window.setTimeout(() => {
       pushBot({
         kind: 'quick-replies',
-        text: `🔄✨💥 FRESH START, CLEAN SLATE, INFINITE POSSIBILITIES — I am LIVING for this energy! 👊🔥 Welcome to Kern Martial Arts — Kern's ABSOLUTE TEMPLE of warrior excellence! 🏆🥋 It's ${clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')} ${clock.tzLabel} at the dojo and the mats are HUMMING with champion energy! 🎯⚡ So speak it into existence — what brought the FUTURE CHAMPION to our doorstep today?! 💪🌟`,
+        text: `Fresh start. This is an example of how an academy can answer an inquiry immediately, qualify the prospect, and guide them toward a trial. What would you like to know?`,
         quickReplies: ['I want to try a class', 'Is it safe?', 'Kids trial', 'What do you offer?'],
       });
       bootedRef.current = true;
@@ -3892,23 +3881,31 @@ export default function LiveBookingBot() {
       <div className="mb-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-dojo-gold/40 to-dojo-gold/60" />
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest whitespace-nowrap">
-          Conversational AI · 04 / 06
+          The Fix · 04 / 06
         </span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-dojo-gold/40 to-dojo-gold/60" />
       </div>
 
       <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide leading-tight">
-        THE LIVE BOOKING BOT 🔥
+        YOUR FRONT DESK THAT WORKS DURING CLASS
       </h2>
       <p className="mt-3 text-dojo-gold font-mono text-xs uppercase tracking-[0.25em]">
-        A behavioral conversion system. Not just a chatbot. 💎
+        Parents get an answer instead of voicemail.
       </p>
       <p className="mt-4 text-gray-400 max-w-2xl leading-relaxed">
-        Talk to it like a real prospective student. Try hostile inputs. 😤 Try nervous ones. 😰 Ask for a human. 👤 Come back tomorrow and watch it remember you like an old friend. 🧠✨ This is the EXACT flow a prospective student hits when they DM your Instagram at 11 PM on a Saturday — when your front desk has been closed for <strong className="text-white">{minutesToHuman(frontDeskMin)}</strong>. 🔥
+        This isn't a generic chatbot. It's built around how martial arts schools actually book trials. Talk to it the way a parent would at 9 PM: ask about kids' classes, safety, price, or the schedule, or ask for a real person. It answers, books the right trial, and hands your coach the whole story when a human should step in.
+      </p>
+      <p className="mt-3 text-sm text-gray-500 max-w-2xl leading-relaxed">
+        It's <strong className="text-white">{clock.clockShort}</strong> at your academy.{' '}
+        {!clock.frontDeskOpen
+          ? <>Your front desk reopens in <strong className="text-white">{minutesToHuman(frontDeskMin)}</strong>. This answers now.</>
+          : clock.onTheMat
+            ? <>Class is on the mat and nobody is free to grab the phone. This is who answers.</>
+            : <>Your desk is staffed. This covers every call it can't get to.</>}
       </p>
 
       <div className="mt-8 rounded-2xl border border-dojo-gold/20 bg-dojo-dark/80 backdrop-blur-sm overflow-hidden">
-        {/* Top bar with live Kern clock */}
+        {/* Top bar with live demo clock */}
         <div className="border-b border-white/5 bg-black/40 px-6 py-4 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-dojo-red to-dojo-blood flex items-center justify-center font-heading text-white">
@@ -3918,13 +3915,13 @@ export default function LiveBookingBot() {
               <div className="text-sm text-white font-semibold">MatBoss Booking Assistant</div>
               <div className="text-[10px] font-mono text-green-400 uppercase tracking-widest flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                Online · Kern Martial Arts
+                Online · Demo Academy
               </div>
             </div>
           </div>
           <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-widest flex-wrap">
             <div className="text-gray-500">
-              Kern Time <span className="text-dojo-gold ml-1">{clock.clock12.replace(/:\d\d (AM|PM)$/, ' $1')}</span> {clock.tzLabel}
+              Your academy <span className="text-dojo-gold ml-1">{clock.clockShort}</span>
             </div>
             <div className="text-gray-500">
               Mode <span className="ml-1" style={{ color: modeColor }}>{currentModeLabel}</span>
@@ -4081,7 +4078,7 @@ export default function LiveBookingBot() {
 
         {/* Timestamp footer */}
         <div className="px-6 py-2 bg-black/40 border-t border-white/5 text-[9px] font-mono text-gray-600 uppercase tracking-widest flex items-center justify-between flex-wrap gap-2">
-          <span>Session: {formatGlennTimestamp()}</span>
+          <span>Session: {formatAcademyTimestamp()}</span>
           <span>Messages: {messages.length}</span>
           <span>{isReturning ? '✦ Returning visitor' : 'New session'}</span>
         </div>
@@ -4520,10 +4517,10 @@ function BotAvatar() {
 }
 
 function LiveMatTourPulse() {
-  const [now, setNow] = useState(() => glennNow());
+  const [now, setNow] = useState(() => academyNow());
 
   useEffect(() => {
-    const iv = window.setInterval(() => setNow(glennNow()), 1000);
+    const iv = window.setInterval(() => setNow(academyNow()), 1000);
     return () => window.clearInterval(iv);
   }, []);
 
@@ -4536,7 +4533,7 @@ function LiveMatTourPulse() {
         👀 Live mat cam <span className="text-white">{liveCount}</span>
       </div>
       <div className="rounded-lg bg-black/25 border border-violet-400/20 px-3 py-2 text-violet-100">
-        🥋 Kern check-ins <span className="text-white">{checkIns}</span>
+        🥋 Academy check-ins <span className="text-white">{checkIns}</span>
       </div>
     </div>
   );
