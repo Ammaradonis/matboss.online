@@ -1,11 +1,12 @@
 import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
 import {
   filterBookableSlots,
-  getAlpineDateObject,
+  getScheduleDateObject,
   isSlotBookable,
-  ALPINE_TIMEZONE,
+  SCHEDULE_TIMEZONE,
   SLOT_POLICY_ERROR,
 } from './bookingRules';
+import { formatHumanDateTime, formatUtcOffset, scheduleSlotStart, zonedTimeToDate } from './timezone';
 
 const API_BASE = '/.netlify/functions';
 
@@ -21,7 +22,7 @@ function generateFallbackSlots(year: number, month: number): TimeSlot[] {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
     // Skip past dates
-    const today = getAlpineDateObject();
+    const today = getScheduleDateObject();
     today.setHours(0, 0, 0, 0);
     if (date < today) continue;
 
@@ -100,7 +101,10 @@ function generateFallbackSlots(year: number, month: number): TimeSlot[] {
     }
   }
 
-  return filterBookableSlots(slots);
+  // Same deterministic ids as the server (YYYYMMDDHHMM), so months can be merged safely.
+  return filterBookableSlots(
+    slots.map((slot) => ({ ...slot, id: Number(`${slot.slot_date.replace(/-/g, '')}${slot.start_time.replace(':', '')}`) }))
+  );
 }
 
 export async function fetchAvailability(year: number, month: number): Promise<TimeSlot[]> {
@@ -150,7 +154,7 @@ export async function bookSlot(
     }
 
     const confirmation: BookingConfirmation = await res.json();
-    sendToWebhook(formData, confirmation, slot);
+    sendToWebhook(formData, confirmation, slot, timezone);
     return confirmation;
   } catch (err) {
     if (!(err instanceof TypeError)) {
@@ -170,18 +174,18 @@ export async function bookSlot(
       school_name: formData.school_name,
       email: formData.email,
     };
-    sendToWebhook(formData, confirmation, slot);
+    sendToWebhook(formData, confirmation, slot, timezone);
     return confirmation;
   }
 }
 
 const WEBHOOK_URL = 'https://hook.eu1.make.com/yibfibqog07hbmut2jizf71k9u1jsqxy';
 
-function toAlpineTimestamp(dateStr: string, timeStr: string): string {
+function toScheduleTimestamp(dateStr: string, timeStr: string): string {
   return `${dateStr}T${timeStr}:00`;
 }
 
-function formatHumanDateTime(dateStr: string, timeStr: string): string {
+function formatScheduleDateTime(dateStr: string, timeStr: string): string {
   const [hours, minutes] = timeStr.split(':').map(Number);
   const period = hours >= 12 ? 'PM' : 'AM';
   const h = hours % 12 || 12;
@@ -192,20 +196,17 @@ function formatHumanDateTime(dateStr: string, timeStr: string): string {
 }
 
 function toMakeTimestamp(dateStr: string, timeStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00Z');
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: ALPINE_TIMEZONE,
-    timeZoneName: 'longOffset',
-  }).formatToParts(date);
-  const offset = parts.find(p => p.type === 'timeZoneName')?.value.replace('GMT', '') || '-07:00';
-  return `${dateStr}T${timeStr}:00${offset}`;
+  const instant = zonedTimeToDate(dateStr, timeStr, SCHEDULE_TIMEZONE);
+  return `${dateStr}T${timeStr}:00${formatUtcOffset(instant, SCHEDULE_TIMEZONE)}`;
 }
 
 function sendToWebhook(
   formData: BookingFormData,
   confirmation: BookingConfirmation,
   slot: TimeSlot,
+  visitorTimeZone: string,
 ): void {
+  const startsAt = scheduleSlotStart(slot);
   fetch(WEBHOOK_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -222,23 +223,17 @@ function sendToWebhook(
       biggest_challenge: formData.biggest_challenge || '',
       sms_opt_in: formData.sms_opt_in,
       sms_opt_in_use_cases: formData.sms_opt_in ? ['account notifications', 'customer care', 'events'] : [],
-      slot_date: toAlpineTimestamp(slot.slot_date, '00:00'),
-      start_time: toAlpineTimestamp(slot.slot_date, slot.start_time),
-      end_time: toAlpineTimestamp(slot.slot_date, slot.end_time),
+      // Schedule-zone fields keep the existing automation working unchanged.
+      slot_date: toScheduleTimestamp(slot.slot_date, '00:00'),
+      start_time: toScheduleTimestamp(slot.slot_date, slot.start_time),
+      end_time: toScheduleTimestamp(slot.slot_date, slot.end_time),
       timezone: 'Pacific',
-      'date-time': formatHumanDateTime(slot.slot_date, slot.start_time),
+      'date-time': formatScheduleDateTime(slot.slot_date, slot.start_time),
       Make_timestamp: toMakeTimestamp(slot.slot_date, slot.start_time),
+      // The booker's own zone, for confirmations they can read at a glance.
+      start_time_utc: startsAt.toISOString(),
+      visitor_timezone: visitorTimeZone,
+      visitor_date_time: formatHumanDateTime(startsAt, visitorTimeZone),
     }),
   }).catch(() => {});
-}
-
-export function detectTimezone(): string {
-  return ALPINE_TIMEZONE;
-}
-
-export function formatTimeForDisplay(time24: string, timezone: string): string {
-  const [hours, minutes] = time24.split(':').map(Number);
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const displayHours = hours % 12 || 12;
-  return `${displayHours}:${String(minutes).padStart(2, '0')} ${period}`;
 }

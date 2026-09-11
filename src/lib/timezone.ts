@@ -234,7 +234,12 @@ async function fetchIpTimeZone(): Promise<string | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), DETECT_TIMEOUT_MS);
   try {
-    const res = await fetch(DETECT_ENDPOINT, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    // Never reuse a stored answer: the zone has to come from this visit's IP.
+    const res = await fetch(DETECT_ENDPOINT, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
     if (!res.ok) return null;
     const data = (await res.json()) as { timezone?: unknown };
     return isValidTimeZone(data.timezone) ? data.timezone : null;

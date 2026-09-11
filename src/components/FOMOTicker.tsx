@@ -1,12 +1,12 @@
 const messages = [
-  'Only 3 diagnosis slots left this week for Kern schools',
-  '2 Kern BJJ academies booked this morning',
-  'New: Enrollment leakage report available for Kern dojos',
-  'Kern martial arts schools recovered 47 no-shows last month',
-  'A Willows dojo just locked in their Enrollment Engine',
-  '92% of Kern trial no-shows never rebook — unless automated',
-  'An Orland karate school added 6 students last month with MatBoss',
-  'Limited availability — Kern Leakage Diagnosis filling fast',
+  'Every missed call is a parent dialing the next school on Google',
+  "Parents call after work, which is exactly when you're on the mat",
+  "Voicemail records the lead. It doesn't keep it.",
+  "You don't have a lead problem. You have a response problem.",
+  "Your competitor closes at 8 PM. You don't.",
+  'Keep your front desk. Let MatBoss catch the calls it misses.',
+  'Every hour of silence lowers the chance a trial shows up',
+  'One extra student a month pays for the system',
 ];
 
 export default function FOMOTicker() {

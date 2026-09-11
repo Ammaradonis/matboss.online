@@ -1,10 +1,24 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { TimeSlot, CalendarDay } from '../types';
-import { fetchAvailability, formatTimeForDisplay, detectTimezone } from '../lib/api';
-import { filterBookableSlots, getAlpineDateObject } from '../lib/bookingRules';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import type { TimeSlot, CalendarDay, BookingConfirmation } from '../types';
+import { fetchAvailability } from '../lib/api';
+import { filterBookableSlots } from '../lib/bookingRules';
+import {
+  COMMON_TIME_ZONES,
+  describeTimeZone,
+  formatClock,
+  formatDateLabel,
+  formatZonedClock,
+  getBrowserTimeZone,
+  getZonedParts,
+  resetVisitorTimeZone,
+  setVisitorTimeZone,
+  toVisitorSlot,
+  useVisitorTimeZone,
+  type TimeZoneSource,
+  type VisitorSlot,
+} from '../lib/timezone';
 import BookingModal from './BookingModal';
 import BookingSuccess from './BookingSuccess';
-import type { BookingConfirmation } from '../types';
 
 const DAYS = [
   { mobile: 'MO', desktop: 'MON' },
@@ -19,32 +33,47 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const BOOKING_WINDOW_DAYS = 91;
+
+const SOURCE_LABEL: Record<TimeZoneSource, string> = {
+  ip: 'Detected from your location',
+  browser: "Taken from your device's clock",
+  manual: 'Chosen by you',
+  default: 'Default time zone',
+};
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const index = year * 12 + month + delta;
+  return { year: Math.floor(index / 12), month: ((index % 12) + 12) % 12 };
+}
+
+function toDateStr(year: number, month: number, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
 
 export default function BookingCalendar() {
-  const [currentDate, setCurrentDate] = useState(() => getAlpineDateObject());
+  const tz = useVisitorTimeZone();
+  const [now, setNow] = useState(() => new Date());
+  const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [selectedSlot, setSelectedSlot] = useState<VisitorSlot | null>(null);
+  const [rawSlots, setRawSlots] = useState<TimeSlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
-  const [now, setNow] = useState(() => new Date());
+  const [pickerOpen, setPickerOpen] = useState(false);
   const selectedTimesRef = useRef<HTMLDivElement>(null);
-  const timezone = useMemo(() => detectTimezone(), []);
+  const monthCache = useRef(new Map<string, Promise<TimeSlot[]>>());
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-
-  const loadSlots = useCallback(async () => {
-    setLoading(true);
-    const data = await fetchAvailability(year, month);
-    setSlots(data);
-    setLoading(false);
-  }, [year, month]);
-
-  useEffect(() => {
-    loadSlots();
-  }, [loadSlots]);
+  // "Today" and the booking window are measured in the visitor's zone.
+  const today = useMemo(() => getZonedParts(now, tz.timeZone), [now, tz.timeZone]);
+  const windowEnd = useMemo(
+    () => getZonedParts(new Date(now.getTime() + BOOKING_WINDOW_DAYS * 86_400_000), tz.timeZone),
+    [now, tz.timeZone]
+  );
+  const maxOffset = (windowEnd.year - today.year) * 12 + (windowEnd.month - today.month);
+  const { year, month } = shiftMonth(today.year, today.month - 1, monthOffset);
+  const monthPrefix = toDateStr(year, month, 1).slice(0, 7);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -54,83 +83,116 @@ export default function BookingCalendar() {
     return () => window.clearInterval(intervalId);
   }, []);
 
-  const bookableSlots = useMemo(() => filterBookableSlots(slots, now), [slots, now]);
+  // A different zone moves slots across days, so the picker starts over.
+  useEffect(() => {
+    setMonthOffset(0);
+    setSelectedDate(null);
+    setSelectedSlot(null);
+    setShowModal(false);
+  }, [tz.timeZone]);
+
+  // Slots are stored by schedule-zone month, and a visitor's month can spill into its neighbours.
+  useEffect(() => {
+    let cancelled = false;
+    const load = (y: number, m: number) => {
+      const key = `${y}-${m}`;
+      let pending = monthCache.current.get(key);
+      if (!pending) {
+        pending = fetchAvailability(y, m);
+        monthCache.current.set(key, pending);
+      }
+      return pending;
+    };
+
+    setLoadingSlots(true);
+    Promise.all([-1, 0, 1].map((delta) => {
+      const target = shiftMonth(year, month, delta);
+      return load(target.year, target.month);
+    })).then((results) => {
+      if (cancelled) return;
+      const byId = new Map<number, TimeSlot>();
+      results.flat().forEach((slot) => byId.set(slot.id, slot));
+      setRawSlots([...byId.values()]);
+      setLoadingSlots(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [year, month]);
+
+  const monthSlots = useMemo(
+    () => filterBookableSlots(rawSlots, now)
+      .map((slot) => toVisitorSlot(slot, tz.timeZone))
+      .filter((slot) => slot.localDate.startsWith(monthPrefix))
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
+    [rawSlots, now, tz.timeZone, monthPrefix]
+  );
+
+  const slotsByDate = useMemo(() => {
+    const byDate = new Map<string, VisitorSlot[]>();
+    for (const slot of monthSlots) {
+      const list = byDate.get(slot.localDate) ?? [];
+      list.push(slot);
+      byDate.set(slot.localDate, list);
+    }
+    return byDate;
+  }, [monthSlots]);
 
   useEffect(() => {
     if (!selectedSlot) return;
 
-    const stillBookable = bookableSlots.some((slot) => slot.id === selectedSlot.id);
+    const stillBookable = monthSlots.some((slot) => slot.id === selectedSlot.id);
     if (stillBookable) return;
 
     setSelectedSlot(null);
     setShowModal(false);
-  }, [bookableSlots, selectedSlot]);
+  }, [monthSlots, selectedSlot]);
 
   // Build calendar grid
   const calendarDays: CalendarDay[] = useMemo(() => {
     const days: CalendarDay[] = [];
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
+    const padDay = (d: Date): CalendarDay => ({
+      date: d,
+      dateStr: toDateStr(d.getFullYear(), d.getMonth(), d.getDate()),
+      isCurrentMonth: false,
+      isToday: false,
+      hasSlots: false,
+      slotCount: 0,
+    });
 
     // getDay() returns 0 for Sunday. We want Monday=0.
-    let startDow = firstDay.getDay() - 1;
+    let startDow = new Date(year, month, 1).getDay() - 1;
     if (startDow < 0) startDow = 6;
 
-    // Previous month padding
     const prevMonthLast = new Date(year, month, 0).getDate();
     for (let i = startDow - 1; i >= 0; i--) {
-      const d = new Date(year, month - 1, prevMonthLast - i);
-      days.push({
-        date: d,
-        dateStr: formatDateStr(d),
-        isCurrentMonth: false,
-        isToday: false,
-        hasSlots: false,
-        slotCount: 0,
-      });
+      days.push(padDay(new Date(year, month - 1, prevMonthLast - i)));
     }
 
-    const today = getAlpineDateObject(now);
-    today.setHours(0, 0, 0, 0);
-
-    // Current month days
-    for (let day = 1; day <= lastDay.getDate(); day++) {
-      const d = new Date(year, month, day);
-      const dateStr = formatDateStr(d);
-      const daySlots = bookableSlots.filter((s) => s.slot_date === dateStr);
-      const isToday = d.getTime() === today.getTime();
-
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= lastDay; day++) {
+      const dateStr = toDateStr(year, month, day);
+      const slotCount = slotsByDate.get(dateStr)?.length ?? 0;
       days.push({
-        date: d,
+        date: new Date(year, month, day),
         dateStr,
         isCurrentMonth: true,
-        isToday,
-        hasSlots: daySlots.length > 0 && d >= today,
-        slotCount: daySlots.length,
+        isToday: dateStr === today.dateStr,
+        hasSlots: slotCount > 0 && dateStr >= today.dateStr,
+        slotCount,
       });
     }
 
-    // Next month padding
     const remaining = 42 - days.length;
     for (let i = 1; i <= remaining; i++) {
-      const d = new Date(year, month + 1, i);
-      days.push({
-        date: d,
-        dateStr: formatDateStr(d),
-        isCurrentMonth: false,
-        isToday: false,
-        hasSlots: false,
-        slotCount: 0,
-      });
+      days.push(padDay(new Date(year, month + 1, i)));
     }
 
     return days;
-  }, [year, month, bookableSlots, now]);
+  }, [year, month, slotsByDate, today.dateStr]);
 
-  const selectedDateSlots = useMemo(() => {
-    if (!selectedDate) return [];
-    return bookableSlots.filter((s) => s.slot_date === selectedDate);
-  }, [selectedDate, bookableSlots]);
+  const selectedDateSlots = selectedDate ? slotsByDate.get(selectedDate) ?? [] : [];
 
   useEffect(() => {
     if (!selectedDate || typeof window === 'undefined' || window.innerWidth >= 640) return;
@@ -142,23 +204,11 @@ export default function BookingCalendar() {
     return () => window.clearTimeout(timeoutId);
   }, [selectedDate]);
 
-  function formatDateStr(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   function navigateMonth(delta: number) {
-    const maxDate = getAlpineDateObject(now);
-    maxDate.setDate(maxDate.getDate() + 91);
+    const next = monthOffset + delta;
+    if (next < 0 || next > maxOffset) return;
 
-    const newDate = new Date(year, month + delta, 1);
-    const today = getAlpineDateObject(now);
-    today.setDate(1);
-    today.setHours(0, 0, 0, 0);
-
-    if (newDate < today) return;
-    if (newDate > maxDate) return;
-
-    setCurrentDate(newDate);
+    setMonthOffset(next);
     setSelectedDate(null);
     setSelectedSlot(null);
   }
@@ -169,7 +219,7 @@ export default function BookingCalendar() {
     setSelectedSlot(null);
   }
 
-  function handleSlotClick(slot: TimeSlot) {
+  function handleSlotClick(slot: VisitorSlot) {
     setSelectedSlot(slot);
     setShowModal(true);
   }
@@ -180,16 +230,22 @@ export default function BookingCalendar() {
   }
 
   if (confirmation) {
-    return <BookingSuccess confirmation={confirmation} onReset={() => setConfirmation(null)} />;
+    return (
+      <BookingSuccess
+        confirmation={confirmation}
+        timezone={tz.timeZone}
+        onReset={() => setConfirmation(null)}
+      />
+    );
   }
 
+  const loading = loadingSlots || !tz.detected;
+  const zone = describeTimeZone(tz.timeZone, now);
+  const browserZone = getBrowserTimeZone();
+  const zoneOptions = Array.from(new Set([tz.timeZone, ...(browserZone ? [browserZone] : []), ...COMMON_TIME_ZONES]));
+
   const formattedSelectedDate = selectedDate
-    ? new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-      })
+    ? formatDateLabel(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
     : null;
 
   return (
@@ -200,9 +256,10 @@ export default function BookingCalendar() {
         <div className="flex items-center justify-between mb-6">
           <button
             onClick={() => navigateMonth(-1)}
+            disabled={monthOffset === 0}
             className="w-10 h-10 flex items-center justify-center rounded-full
                        text-gray-400 hover:text-white hover:bg-dojo-red/20
-                       transition-all duration-200"
+                       transition-all duration-200 disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="Previous month"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -216,9 +273,10 @@ export default function BookingCalendar() {
 
           <button
             onClick={() => navigateMonth(1)}
+            disabled={monthOffset >= maxOffset}
             className="w-10 h-10 flex items-center justify-center rounded-full
                        text-gray-400 hover:text-white hover:bg-dojo-red/20
-                       transition-all duration-200"
+                       transition-all duration-200 disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="Next month"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -228,7 +286,7 @@ export default function BookingCalendar() {
         </div>
 
         <p className="mb-4 text-center text-[11px] leading-relaxed text-gray-500 sm:text-xs">
-          Tap any highlighted date to reveal the available Pacific Time booking windows.
+          Tap a highlighted date to see open times, already converted to your time zone.
         </p>
 
         {/* Day Headers */}
@@ -282,18 +340,67 @@ export default function BookingCalendar() {
         </div>
 
         {/* Timezone */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3 text-xs text-gray-500">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" strokeWidth="1.5" />
-            <path strokeLinecap="round" strokeWidth="1.5" d="M12 6v6l4 2" />
-          </svg>
-          <span>
-            Alpine, CA — Pacific Time ({now.toLocaleTimeString('en-US', {
-              timeZone: timezone,
-              hour: '2-digit',
-              minute: '2-digit',
-            })})
-          </span>
+        <div className="mt-4 border-t border-white/5 pt-3 text-xs text-gray-500">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" strokeWidth="1.5" />
+              <path strokeLinecap="round" strokeWidth="1.5" d="M12 6v6l4 2" />
+            </svg>
+            {tz.detected ? (
+              <>
+                <span>
+                  Times in <span className="text-gray-300">{zone.longName}</span> ({zone.city}) · now{' '}
+                  <span className="text-gray-300">{formatZonedClock(now, tz.timeZone)}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((open) => !open)}
+                  className="text-dojo-red underline underline-offset-2 transition-colors hover:text-white"
+                  aria-expanded={pickerOpen}
+                  aria-controls="booking-timezone"
+                >
+                  {pickerOpen ? 'Close' : 'Change'}
+                </button>
+              </>
+            ) : (
+              <span>Detecting your time zone…</span>
+            )}
+          </div>
+          {tz.detected && (
+            <p className="mt-1 pl-5 text-[10px] text-gray-600">{SOURCE_LABEL[tz.source]}.</p>
+          )}
+          {pickerOpen && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label htmlFor="booking-timezone" className="sr-only">Time zone</label>
+              <select
+                id="booking-timezone"
+                value={tz.timeZone}
+                onChange={(e) => {
+                  setVisitorTimeZone(e.target.value);
+                  setPickerOpen(false);
+                }}
+                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-dojo-carbon px-3 py-2 text-xs text-white focus:border-dojo-red/50 focus:outline-none"
+              >
+                {zoneOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option.replace(/_/g, ' ')} ({describeTimeZone(option, now).shortName})
+                  </option>
+                ))}
+              </select>
+              {tz.source === 'manual' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetVisitorTimeZone();
+                    setPickerOpen(false);
+                  }}
+                  className="text-[11px] text-gray-400 underline underline-offset-2 hover:text-white"
+                >
+                  Use detected zone
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -321,11 +428,12 @@ export default function BookingCalendar() {
                     className={`time-slot ${selectedSlot?.id === slot.id ? 'selected' : ''}`}
                     onClick={() => handleSlotClick(slot)}
                   >
-                    {formatTimeForDisplay(slot.start_time, timezone)}
+                    {formatClock(slot.localStart)}
                   </button>
                 ))}
               </div>
             )}
+            <p className="mt-3 text-[10px] text-gray-600">All times in {zone.shortName}.</p>
           </div>
         </div>
       )}
@@ -334,7 +442,7 @@ export default function BookingCalendar() {
       {showModal && selectedSlot && (
         <BookingModal
           slot={selectedSlot}
-          timezone={timezone}
+          timezone={tz.timeZone}
           onClose={() => setShowModal(false)}
           onComplete={handleBookingComplete}
         />

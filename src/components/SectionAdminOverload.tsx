@@ -1,14 +1,17 @@
-import { AdminChart, AdminDiagram, AdminInteractive } from './visuals/AdminOverloadVisuals';
+import {
+  AdminChart,
+  AdminDiagram,
+  AdminInteractive,
+  PHONE_DUTY,
+  PHONE_DUTY_DAILY_MINUTES,
+} from './visuals/AdminOverloadVisuals';
 
 export default function SectionAdminOverload() {
   const tasks = [
-    { label: 'Check voicemail for new inquiries', time: '15 min', wasted: true },
-    { label: 'Manually text trial reminders', time: '20 min', wasted: true },
-    { label: 'Chase no-shows via phone', time: '25 min', wasted: true },
-    { label: 'Update spreadsheet with new leads', time: '10 min', wasted: true },
-    { label: 'Follow up with trial attendees', time: '20 min', wasted: true },
+    ...PHONE_DUTY.map((t) => ({ label: t.task, time: `${t.minutes} min`, wasted: true })),
     { label: 'Teach actual classes', time: '—', wasted: false },
   ];
+  const dailyPhone = `${Math.floor(PHONE_DUTY_DAILY_MINUTES / 60)} hr ${PHONE_DUTY_DAILY_MINUTES % 60} min`;
 
   return (
     <section className="py-20 md:py-28 px-4 relative overflow-hidden">
@@ -23,7 +26,7 @@ export default function SectionAdminOverload() {
                 <div className="w-2.5 h-2.5 rounded-full bg-dojo-red" />
                 <div className="w-2.5 h-2.5 rounded-full bg-dojo-gold" />
                 <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                <span className="ml-2 text-xs text-gray-600 font-mono">daily-admin-tasks.txt</span>
+                <span className="ml-2 text-xs text-gray-600 font-mono">phone-duty-today.txt</span>
               </div>
 
               <div className="space-y-2">
@@ -59,8 +62,8 @@ export default function SectionAdminOverload() {
               </div>
 
               <div className="mt-4 flex flex-col gap-1 border-t border-white/5 pt-3 text-left sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-xs text-gray-500">Daily admin time wasted</span>
-                <span className="text-sm font-mono text-dojo-red font-bold">1 hr 30 min</span>
+                <span className="text-xs text-gray-500">Daily time the phone takes</span>
+                <span className="text-sm font-mono text-dojo-red font-bold">{dailyPhone}</span>
               </div>
             </div>
           </div>
@@ -69,33 +72,31 @@ export default function SectionAdminOverload() {
           <div className="order-1 md:order-2">
             <span className="inline-block px-3 py-1 rounded-full bg-dojo-gold/10 border border-dojo-gold/20
                              text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-4">
-              Problem #2
+              Problem #2 · The Phone Runs Your Day
             </span>
 
             <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight">
               Black Belt Discipline.
-              <span className="text-dojo-gold"> White Belt Systems.</span>
+              <span className="text-dojo-gold"> White Belt Phone System.</span>
             </h2>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              You spent years mastering your craft. You built a respected Alpine martial arts
-              school from nothing. But your enrollment process? It's held together with sticky
-              notes, memory, and hope.
+              You spent years mastering your craft and building a school people trust. But the phone
+              interrupts every class, piles up voicemails, and asks the same five questions all week long.
             </p>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Every Alpine dojo owner I talk to is doing the same thing: manually texting
-              reminders, calling no-shows between classes, and praying their front desk remembers
-              to follow up. That's not a system. That's survival.
+              Your instructors are doing receptionist work. You're returning calls between rounds and
+              chasing parents who've already moved on. That's not a system. That's survival. Now imagine
+              never stopping class to answer the phone again.
             </p>
 
             <div className="p-4 rounded-xl bg-dojo-gold/5 border border-dojo-gold/15">
               <p className="text-sm text-gray-300 italic">
-                "I was spending 90 minutes a day on admin work that should have been automated.
-                My Alpine BJJ academy was growing, but I was drowning."
+                “Every voicemail notification is another student you probably lost.”
               </p>
               <p className="text-xs text-gray-500 mt-2">
-                — Alpine Academy Owner, 140 students
+                Keep your front desk. Let MatBoss handle the calls it can't get to.
               </p>
             </div>
           </div>

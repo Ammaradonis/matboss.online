@@ -1,33 +1,43 @@
 import { useState } from 'react';
 import type { BookingConfirmation } from '../types';
+import { SCHEDULE_TIMEZONE } from '../lib/bookingRules';
+import { describeTimeZone, formatClock, formatDateLabel, getZonedParts, zonedTimeToDate } from '../lib/timezone';
 
 interface Props {
   confirmation: BookingConfirmation;
+  timezone: string;
   onReset: () => void;
 }
 
-export default function BookingSuccess({ confirmation, onReset }: Props) {
+function toIcsUtc(date: Date): string {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+export default function BookingSuccess({ confirmation, timezone, onReset }: Props) {
   const [copied, setCopied] = useState(false);
-  const dateDisplay = new Date(confirmation.slot_date + 'T12:00:00').toLocaleDateString('en-US', {
+  const startsAt = zonedTimeToDate(confirmation.slot_date, confirmation.start_time, SCHEDULE_TIMEZONE);
+  const endsAt = zonedTimeToDate(confirmation.slot_date, confirmation.end_time, SCHEDULE_TIMEZONE);
+  const start = getZonedParts(startsAt, timezone);
+  const end = getZonedParts(endsAt, timezone);
+  const dateDisplay = formatDateLabel(start.dateStr, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
   });
+  const timeDisplay = `${formatClock(start.time24)} – ${formatClock(end.time24)} ${describeTimeZone(timezone, startsAt).shortName}`;
 
-  // Generate .ics calendar content
+  // Generate .ics calendar content. UTC timestamps land at the right hour in any calendar app.
   function downloadCalendarInvite() {
-    const startDate = confirmation.slot_date.replace(/-/g, '');
-    const startTime = confirmation.start_time.replace(':', '') + '00';
-    const endTime = confirmation.end_time.replace(':', '') + '00';
-
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//MatBoss//Enrollment Diagnosis//EN',
       'BEGIN:VEVENT',
-      `DTSTART:${startDate}T${startTime}`,
-      `DTEND:${startDate}T${endTime}`,
+      `UID:${confirmation.booking_id}@matboss.online`,
+      `DTSTAMP:${toIcsUtc(new Date())}`,
+      `DTSTART:${toIcsUtc(startsAt)}`,
+      `DTEND:${toIcsUtc(endsAt)}`,
       `SUMMARY:MatBoss Leakage Diagnosis — ${confirmation.school_name}`,
       `DESCRIPTION:Enrollment Leakage Diagnosis Call with Ammar Alkheder\\nBooking ID: ${confirmation.booking_id}\\nSchool: ${confirmation.school_name}`,
       'LOCATION:Zoom (link will be emailed)',
@@ -94,6 +104,11 @@ export default function BookingSuccess({ confirmation, onReset }: Props) {
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-gray-500 uppercase tracking-wider">Date</span>
             <span className="text-sm text-white">{dateDisplay}</span>
+          </div>
+          <div className="h-px bg-white/5" />
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-gray-500 uppercase tracking-wider">Time</span>
+            <span className="text-sm text-white">{timeDisplay}</span>
           </div>
           <div className="h-px bg-white/5" />
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">

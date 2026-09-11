@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
-import { bookSlot, formatTimeForDisplay } from '../lib/api';
+import type { BookingFormData, BookingConfirmation } from '../types';
+import { bookSlot } from '../lib/api';
+import { describeTimeZone, formatClock, formatDateLabel, type VisitorSlot } from '../lib/timezone';
 
 const PHONE_PATTERN = /^\d{10}$/;
 
 interface Props {
-  slot: TimeSlot;
+  slot: VisitorSlot;
   timezone: string;
   onClose: () => void;
   onComplete: (confirmation: BookingConfirmation) => void;
@@ -78,7 +79,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
     }
   }
 
-  const dateDisplay = new Date(slot.slot_date + 'T12:00:00').toLocaleDateString('en-US', {
+  const dateDisplay = formatDateLabel(slot.localDate, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -108,7 +109,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               {dateDisplay}
             </span>
             <span className="text-gray-400 font-mono">
-              {formatTimeForDisplay(slot.start_time, timezone)} – {formatTimeForDisplay(slot.end_time, timezone)}
+              {formatClock(slot.localStart)} – {formatClock(slot.localEnd)} {describeTimeZone(timezone, slot.startsAt).shortName}
             </span>
           </div>
         </div>
@@ -129,7 +130,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               type="text"
               value={form.school_name}
               onChange={(e) => update('school_name', e.target.value)}
-              placeholder="e.g. Alpine Elite BJJ"
+              placeholder="e.g. Iron Circle BJJ"
               className="w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
                          text-white text-sm placeholder:text-gray-600
                          focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30
@@ -180,7 +181,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
                 type="tel"
                 value={form.phone}
                 onChange={(e) => updatePhone(e.target.value)}
-                placeholder="5105550100"
+                placeholder="5555550100"
                 inputMode="numeric"
                 autoComplete="tel-national"
                 pattern="[0-9]{10}"

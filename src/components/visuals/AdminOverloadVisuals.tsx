@@ -1,54 +1,71 @@
 import { useEffect, useRef, useState } from 'react';
 
-/* ─── CHART: Weekly Hours Burned — Time Hemorrhage Bars ─── */
-export function AdminChart() {
-  const ref = useRef<HTMLDivElement>(null);
+function useReveal<T extends HTMLElement>(threshold = 0.2) {
+  const ref = useRef<T>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold: 0.3 });
+    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold });
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [threshold]);
 
-  const tasks = [
-    { label: 'Texting trial reminders', hours: 3.5, max: 5 },
-    { label: 'Calling no-shows', hours: 4.2, max: 5 },
-    { label: 'DM replies & inquiries', hours: 2.5, max: 5 },
-    { label: 'Spreadsheet updates', hours: 1.8, max: 5 },
-    { label: 'Follow-up with attendees', hours: 3.3, max: 5 },
-    { label: 'Chasing late payments', hours: 1.5, max: 5 },
-  ];
-  const totalWasted = tasks.reduce((s, t) => s + t.hours, 0);
+  return { ref, visible };
+}
+
+/* ─── Shared: one owner's daily phone duty (the task list, chart, and toggle all use it) ─── */
+export const PHONE_DAYS_PER_WEEK = 6;
+
+export const PHONE_DUTY = [
+  { task: 'Answer “what’s your schedule?” calls', minutes: 20, auto: 'Answered from your schedule, instantly' },
+  { task: 'Return yesterday’s voicemails', minutes: 20, auto: 'No voicemail pile: every call answered live' },
+  { task: 'Explain programs and pricing, again', minutes: 15, auto: 'Programs and pricing answered exactly as you configure them' },
+  { task: 'Book trials by phone between classes', minutes: 15, auto: 'Trial booked on the call, calendar updated' },
+  { task: 'Text reminders to trial families', minutes: 10, auto: 'Confirmation and reminders sent automatically' },
+  { task: 'Chase trial no-shows', minutes: 10, auto: 'Reschedule link sent within minutes' },
+];
+
+export const PHONE_DUTY_DAILY_MINUTES = PHONE_DUTY.reduce((sum, t) => sum + t.minutes, 0);
+
+const formatHours = (hours: number) => (Number.isInteger(hours) ? String(hours) : hours.toFixed(1));
+
+/* ─── CHART: Weekly Hours The Phone Takes ─── */
+export function AdminChart() {
+  const { ref, visible } = useReveal<HTMLDivElement>(0.3);
+
+  const tasks = PHONE_DUTY.map((t) => ({ label: t.task, hours: (t.minutes * PHONE_DAYS_PER_WEEK) / 60 }));
+  const scale = Math.max(...tasks.map((t) => t.hours)) * 1.25;
+  const totalPhone = tasks.reduce((s, t) => s + t.hours, 0);
   const teachingHours = 20;
 
   return (
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest">
-          Chart — Weekly Hours Burned On Admin
+          Chart — Weekly Hours The Phone Takes
         </span>
       </div>
       <div className="bg-dojo-dark/80 border border-dojo-gold/20 rounded-2xl p-6 md:p-8">
         <div className="space-y-4">
           {tasks.map((t, i) => (
-            <div key={i}>
+            <div key={t.label}>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-gray-400">{t.label}</span>
-                <span className="text-xs font-mono text-dojo-red font-bold">{t.hours} hrs/week</span>
+                <span className="text-xs font-mono text-dojo-red font-bold">
+                  {formatHours(t.hours)} {t.hours === 1 ? 'hr' : 'hrs'}/week
+                </span>
               </div>
               <div className="h-6 rounded-lg bg-dojo-carbon overflow-hidden relative">
                 <div
                   className="h-full rounded-lg transition-all duration-1000 ease-out relative overflow-hidden"
                   style={{
-                    width: visible ? `${(t.hours / t.max) * 100}%` : '0%',
+                    width: visible ? `${(t.hours / scale) * 100}%` : '0%',
                     transitionDelay: `${i * 100}ms`,
                     background: 'linear-gradient(90deg, rgba(220,38,38,0.6), rgba(220,38,38,0.3))',
                   }}
                 >
-                  {/* Animated shimmer */}
                   <div
                     className="absolute inset-0"
                     style={{
@@ -64,11 +81,10 @@ export function AdminChart() {
           ))}
         </div>
 
-        {/* Summary */}
         <div className="mt-6 grid grid-cols-3 gap-4">
           <div className="p-4 rounded-xl bg-dojo-red/10 border border-dojo-red/20 text-center">
-            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Admin Waste</div>
-            <div className="font-heading text-3xl text-dojo-red">{totalWasted.toFixed(1)}h</div>
+            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">On The Phone</div>
+            <div className="font-heading text-3xl text-dojo-red">{formatHours(totalPhone)}h</div>
             <div className="text-[9px] text-gray-600">per week</div>
           </div>
           <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/20 text-center">
@@ -77,63 +93,56 @@ export function AdminChart() {
             <div className="text-[9px] text-gray-600">per week</div>
           </div>
           <div className="p-4 rounded-xl bg-dojo-gold/10 border border-dojo-gold/20 text-center">
-            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Admin Ratio</div>
+            <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Phone Ratio</div>
             <div className="font-heading text-3xl text-dojo-gold">
-              {Math.round((totalWasted / (totalWasted + teachingHours)) * 100)}%
+              {Math.round((totalPhone / (totalPhone + teachingHours)) * 100)}%
             </div>
             <div className="text-[9px] text-gray-600">of working hours</div>
           </div>
         </div>
+        <p className="mt-4 text-center text-[10px] text-gray-600">
+          {PHONE_DUTY_DAILY_MINUTES} minutes a day, {PHONE_DAYS_PER_WEEK} days a week. Illustrative week for an owner who also teaches.
+        </p>
       </div>
     </div>
   );
 }
 
-/* ─── DIAGRAM: Manual Chaos vs Automated Discipline ─── */
+/* ─── DIAGRAM: The Phone Rings Mid-Class ─── */
 export function AdminDiagram() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold: 0.2 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+  const { ref, visible } = useReveal<HTMLDivElement>(0.2);
 
   const manualSteps = [
-    { icon: '?', label: 'Lead comes in', sub: 'Owner notices hours later' },
-    { icon: '!', label: 'Manual text sent', sub: 'Copy-paste, if they remember' },
-    { icon: '...', label: 'No show happens', sub: 'Nobody follows up' },
-    { icon: 'X', label: 'Student lost', sub: 'Owner never knew' },
+    { icon: '☎', label: 'Phone rings mid-class', sub: "You're demonstrating a sweep" },
+    { icon: '…', label: 'Voicemail picks up', sub: 'Or you step off the mat' },
+    { icon: '↺', label: 'You call back after class', sub: 'Three hours later' },
+    { icon: '✕', label: 'Parent already booked elsewhere', sub: 'You never find out why' },
   ];
 
   const autoSteps = [
-    { icon: '>', label: 'Lead captured', sub: 'Instant, automatic' },
-    { icon: '>>', label: '3-touch reminders', sub: '24h, 2h, 30min — zero effort' },
-    { icon: '<>', label: 'No-show recovery', sub: '15-min auto sequence fires' },
-    { icon: '+', label: 'Student enrolled', sub: 'Follow-up closes the deal' },
+    { icon: '☎', label: 'Phone rings mid-class', sub: 'Class keeps going' },
+    { icon: '✓', label: 'MatBoss answers', sub: 'First ring, your answers' },
+    { icon: '+', label: 'Trial booked', sub: 'Confirmation text sent' },
+    { icon: '★', label: 'You finish class', sub: 'A booked trial and a summary waiting' },
   ];
 
   return (
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest">
-          Diagram — Chaos vs Discipline
+          Diagram — The Phone Rings Mid-Class
         </span>
       </div>
       <div className="grid md:grid-cols-2 gap-4">
-        {/* Manual / Chaos side */}
         <div className="bg-dojo-dark/80 border border-dojo-red/20 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-3 h-3 rounded-full bg-dojo-red animate-pulse" />
-            <span className="text-xs font-mono text-dojo-red uppercase tracking-widest">Your Current System</span>
+            <span className="text-xs font-mono text-dojo-red uppercase tracking-widest">How It Goes Today</span>
           </div>
           <div className="space-y-3">
             {manualSteps.map((s, i) => (
               <div
-                key={i}
+                key={s.label}
                 className="flex items-center gap-3 p-3 rounded-lg bg-dojo-red/5 border border-dojo-red/10 transition-all duration-500"
                 style={{
                   opacity: visible ? 1 : 0,
@@ -148,22 +157,14 @@ export function AdminDiagram() {
                   <div className="text-sm text-white">{s.label}</div>
                   <div className="text-[10px] text-gray-500">{s.sub}</div>
                 </div>
-                {i < manualSteps.length - 1 && (
-                  <div className="ml-auto">
-                    <svg className="w-4 h-4 text-dojo-red/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                    </svg>
-                  </div>
-                )}
               </div>
             ))}
           </div>
           <div className="mt-4 p-3 rounded-lg bg-dojo-red/10 border border-dojo-red/20 text-center">
-            <span className="font-heading text-lg text-dojo-red">RESULT: 12% CONVERSION</span>
+            <span className="font-heading text-lg text-dojo-red">RESULT: CLASS INTERRUPTED, STUDENT LOST</span>
           </div>
         </div>
 
-        {/* Automated / Discipline side */}
         <div className="bg-dojo-dark/80 border border-green-500/20 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
@@ -172,7 +173,7 @@ export function AdminDiagram() {
           <div className="space-y-3">
             {autoSteps.map((s, i) => (
               <div
-                key={i}
+                key={s.label}
                 className="flex items-center gap-3 p-3 rounded-lg bg-green-500/5 border border-green-500/10 transition-all duration-500"
                 style={{
                   opacity: visible ? 1 : 0,
@@ -187,18 +188,11 @@ export function AdminDiagram() {
                   <div className="text-sm text-white">{s.label}</div>
                   <div className="text-[10px] text-gray-500">{s.sub}</div>
                 </div>
-                {i < autoSteps.length - 1 && (
-                  <div className="ml-auto">
-                    <svg className="w-4 h-4 text-green-500/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                    </svg>
-                  </div>
-                )}
               </div>
             ))}
           </div>
           <div className="mt-4 p-3 rounded-lg bg-green-500/10 border border-green-500/20 text-center">
-            <span className="font-heading text-lg text-green-400">RESULT: 72% CONVERSION</span>
+            <span className="font-heading text-lg text-green-400">RESULT: CLASS UNTOUCHED, TRIAL BOOKED</span>
           </div>
         </div>
       </div>
@@ -206,28 +200,12 @@ export function AdminDiagram() {
   );
 }
 
-/* ─── INTERACTIVE: The Burnout Toggle ─── */
+/* ─── INTERACTIVE: Who Answers? ─── */
 export function AdminInteractive() {
   const [automated, setAutomated] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const { ref, visible } = useReveal<HTMLDivElement>(0.2);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold: 0.2 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  const tasks = [
-    { manual: 'Manually text each trial reminder', auto: 'Auto SMS at 24h, 2h, 30min', manualTime: 20, autoTime: 0 },
-    { manual: 'Call no-shows between classes', auto: 'Recovery sequence fires in 15 min', manualTime: 25, autoTime: 0 },
-    { manual: 'Update lead spreadsheet by hand', auto: 'CRM updates automatically', manualTime: 10, autoTime: 0 },
-    { manual: 'DM replies throughout the day', auto: 'Auto-response + booking link', manualTime: 15, autoTime: 0 },
-    { manual: 'Follow up with trial attendees', auto: 'Enrollment sequence auto-drips', manualTime: 20, autoTime: 0 },
-    { manual: 'Chase down expired trial offers', auto: 'Deadline automation handles it', manualTime: 10, autoTime: 0 },
-  ];
+  const tasks = PHONE_DUTY.map((t) => ({ manual: t.task, auto: t.auto, manualTime: t.minutes, autoTime: 0 }));
 
   const totalManual = tasks.reduce((s, t) => s + t.manualTime, 0);
   const totalAuto = tasks.reduce((s, t) => s + t.autoTime, 0);
@@ -236,7 +214,7 @@ export function AdminInteractive() {
     <div ref={ref} className="mt-12">
       <div className="text-center mb-4">
         <span className="text-[10px] font-mono text-dojo-gold uppercase tracking-widest">
-          Interactive — Toggle Your Reality
+          Interactive — Who Answers?
         </span>
       </div>
       <div
@@ -247,15 +225,16 @@ export function AdminInteractive() {
           transform: visible ? 'translateY(0)' : 'translateY(30px)',
         }}
       >
-        {/* Toggle switch */}
         <div className="flex items-center justify-center gap-4 mb-8">
           <span className={`text-sm font-mono transition-colors ${!automated ? 'text-dojo-red' : 'text-gray-600'}`}>
-            Manual Grind
+            You Answer
           </span>
           <button
             onClick={() => setAutomated(!automated)}
             className="relative w-16 h-8 rounded-full transition-colors duration-300 cursor-pointer"
             style={{ background: automated ? '#22c55e' : '#dc2626' }}
+            aria-label="Toggle who answers the phone"
+            aria-pressed={automated}
           >
             <div
               className="absolute top-1 w-6 h-6 rounded-full bg-white shadow-lg transition-all duration-300"
@@ -263,19 +242,16 @@ export function AdminInteractive() {
             />
           </button>
           <span className={`text-sm font-mono transition-colors ${automated ? 'text-green-400' : 'text-gray-600'}`}>
-            MatBoss Automated
+            MatBoss Answers
           </span>
         </div>
 
-        {/* Task list */}
         <div className="space-y-2">
-          {tasks.map((t, i) => (
+          {tasks.map((t) => (
             <div
-              key={i}
-              className={`flex items-center justify-between p-3 rounded-lg border transition-all duration-500 ${
-                automated
-                  ? 'bg-green-500/5 border-green-500/10'
-                  : 'bg-dojo-red/5 border-dojo-red/10'
+              key={t.manual}
+              className={`flex items-center justify-between gap-3 p-3 rounded-lg border transition-all duration-500 ${
+                automated ? 'bg-green-500/5 border-green-500/10' : 'bg-dojo-red/5 border-dojo-red/10'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -292,7 +268,7 @@ export function AdminInteractive() {
                   {automated ? t.auto : t.manual}
                 </span>
               </div>
-              <span className={`text-xs font-mono font-bold transition-colors duration-300 ${
+              <span className={`text-xs font-mono font-bold whitespace-nowrap transition-colors duration-300 ${
                 automated ? 'text-green-500' : 'text-dojo-red'
               }`}>
                 {automated ? `${t.autoTime} min` : `${t.manualTime} min`}
@@ -301,9 +277,8 @@ export function AdminInteractive() {
           ))}
         </div>
 
-        {/* Total */}
         <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between">
-          <span className="text-sm text-gray-400">Daily admin time</span>
+          <span className="text-sm text-gray-400">Your daily phone time</span>
           <div className="flex items-center gap-3">
             <span
               className={`font-heading text-2xl transition-all duration-500 ${
@@ -319,7 +294,7 @@ export function AdminInteractive() {
             </span>
             {automated && (
               <span className="text-xs text-green-500 font-mono animate-pulse">
-                {totalManual} min saved
+                {totalManual} min back on the mat
               </span>
             )}
           </div>

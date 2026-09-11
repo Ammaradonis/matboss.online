@@ -6,13 +6,13 @@ import { HeroChart, HeroDiagram, HeroInteractive } from './visuals/HeroVisuals';
 export default function HeroSection() {
   const proofStats = [
     {
-      value: '92%',
-      label: 'Trial No-Shows Never Return',
+      value: '5–9 PM',
+      label: 'When parents call. When you teach.',
       accent: 'text-dojo-red',
     },
     {
-      value: '3–5',
-      label: 'Students Lost Monthly per Dojo',
+      value: '1st',
+      label: 'School to answer usually books the trial',
       accent: 'text-dojo-gold',
     },
     {
@@ -38,14 +38,14 @@ export default function HeroSection() {
         <div className="text-center mb-5 sm:mb-6">
           <span className="inline-flex items-center justify-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-2 text-center text-[10px] font-mono font-bold leading-relaxed tracking-wider text-dojo-red sm:px-4 sm:py-1.5 sm:text-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-dojo-red animate-pulse" />
-            ENROLLMENT AUTOMATION — KERN EXCLUSIVE
+            ENROLLMENT AUTOMATION FOR MARTIAL ARTS SCHOOLS
           </span>
         </div>
 
         {/* Headline */}
         <div className="text-center mb-5">
           <TypewriterHeadline
-            text="Kern Martial Arts Schools — Stop Losing Students to No-Shows."
+            text="Your Next Black Belt Is Calling While You Teach."
             as="h1"
             className="text-[2.85rem] leading-[0.95] text-white sm:text-5xl md:text-6xl lg:text-7xl"
             speed={35}
@@ -55,19 +55,19 @@ export default function HeroSection() {
 
         {/* Subheadline */}
         <p className="text-center text-[15px] text-gray-400 sm:text-base md:text-lg max-w-2xl mx-auto mb-6 leading-relaxed">
-          Your Kern dojo runs on discipline. Your enrollment system should too.
-          We automate trial booking, reminders, no-show recovery, and enrollment follow-up
-          — so you stop bleeding students and start stacking revenue.
+          Every missed call is a parent who dials the next school on Google.
+          MatBoss answers immediately, books the trial, and follows up automatically,
+          so you stop losing students while you're on the mat.
         </p>
 
         {/* Value Prop Chips */}
         <div className="mb-10 flex flex-wrap justify-center gap-2.5 md:mb-12">
           {[
-            'No-Show Recovery',
-            'Automated Reminders',
-            'Trial-to-Enrollment Engine',
+            'Every Call Answered',
+            'Trials Booked During Class',
+            'Reminders & No-Show Recovery',
+            'Keeps Your Front Desk',
             'Works With Your Existing Software',
-            'Kern Dojos Only',
           ].map((chip) => (
             <span
               key={chip}
@@ -85,7 +85,7 @@ export default function HeroSection() {
               Book Your Free Leakage Diagnosis Call
             </h2>
             <p className="text-[11px] text-gray-500 sm:text-xs leading-relaxed">
-              30 minutes with Ammar Alkheder, Founder — we'll map every student you're losing and why.
+              30 minutes with Ammar Alkheder, Founder. Bring last week's missed-call count, and we'll show you exactly where students are leaking.
             </p>
           </div>
 

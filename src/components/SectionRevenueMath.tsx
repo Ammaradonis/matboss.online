@@ -2,12 +2,12 @@ import { RevenueChart, RevenueDiagram, RevenueInteractive } from './visuals/Reve
 
 export default function SectionRevenueMath() {
   const rows = [
-    { metric: 'Average Monthly Membership', value: '$150', highlight: false },
-    { metric: 'Average Student Lifetime', value: '14 months', highlight: false },
-    { metric: 'Lifetime Value per Student', value: '$2,100', highlight: true },
-    { metric: 'No-Shows Recovered per Month', value: '3 students', highlight: false },
-    { metric: 'Monthly Revenue Recovered', value: '$450/mo', highlight: false },
-    { metric: 'Annual Revenue Recovered', value: '$5,400 – $9,000+', highlight: true },
+    { metric: 'Calls missed per week', value: '15', highlight: false },
+    { metric: 'Callers who would have enrolled', value: '1 in 10', highlight: false },
+    { metric: 'Value of one student', value: '$2,000', highlight: false },
+    { metric: 'Students lost per week', value: '1.5', highlight: false },
+    { metric: 'Walking out every week', value: '$3,000', highlight: true },
+    { metric: 'Even one missed family a month', value: '$24,000 a year', highlight: true },
   ];
 
   return (
@@ -18,34 +18,34 @@ export default function SectionRevenueMath() {
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-dojo-red/10 border border-dojo-red/20
                            text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-4">
-            Problem #3
+            Problem #3 · The Math Nobody Runs
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            The Revenue Your Alpine Dojo Is
-            <span className="text-dojo-red"> Already Earning</span> — But Not Collecting.
+            Most Owners Calculate The Cost Of Software.
+            <span className="text-dojo-red"> Few Calculate The Cost Of Missed Calls.</span>
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            This isn't about getting more leads. It's about converting the leads you already
-            have. Every Alpine martial arts school sitting on 15+ trials per month is leaving
-            thousands on the table.
+            You're already paying for this problem. You paid for the ads, the website, and the reviews
+            that made the phone ring. This isn't about getting more leads. It's about keeping the ones
+            you already earned.
           </p>
         </div>
 
-        {/* Revenue Table */}
+        {/* Missed-call math table */}
         <div className="max-w-2xl mx-auto">
           <div className="bg-dojo-dark/60 border border-white/5 rounded-2xl overflow-hidden">
             <div className="px-5 py-3 border-b border-white/5 bg-dojo-carbon/50">
               <h3 className="text-xs font-mono text-gray-500 uppercase tracking-widest">
-                Alpine Dojo Revenue Recovery Breakdown
+                The Missed-Call Math · Worked Example
               </h3>
             </div>
 
             <div className="divide-y divide-white/5">
-              {rows.map((row, i) => (
+              {rows.map((row) => (
                 <div
-                  key={i}
+                  key={row.metric}
                   className={`flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
                     row.highlight ? 'bg-dojo-red/5' : ''
                   }`}
@@ -69,11 +69,11 @@ export default function SectionRevenueMath() {
           <div className="mt-8 text-center">
             <div className="inline-block p-5 rounded-xl bg-dojo-dark/80 border border-dojo-gold/20">
               <p className="text-lg md:text-xl font-heading tracking-wider text-white mb-2">
-                1 extra student per month pays for the entire system.
+                One extra student a month pays for the system.
               </p>
               <p className="text-sm text-gray-400">
-                3 extra students per month = <span className="text-dojo-gold font-bold">$5,400–$9,000</span> in
-                annual revenue your Alpine school is currently losing.
+                If MatBoss books one extra family a month, what's that worth to you over a year?
+                Run your own numbers below.
               </p>
             </div>
           </div>

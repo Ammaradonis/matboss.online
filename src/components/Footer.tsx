@@ -16,7 +16,7 @@ export default function Footer() {
               <span className="font-heading text-lg tracking-wider text-white">MatBoss</span>
             </div>
             <p className="text-xs text-gray-500 leading-relaxed">
-              Enrollment Automation for Alpine Martial Arts Schools.
+              Enrollment Automation for Martial Arts Schools.
               We increase paid enrollments without increasing your ad spend.
             </p>
           </div>
@@ -24,7 +24,7 @@ export default function Footer() {
           {/* Quick Reference */}
           <div className="text-center md:text-left">
             <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
-              For Alpine Dojos
+              For Martial Arts Schools
             </h4>
             <ul className="space-y-2 text-xs text-gray-500">
               <li>Trial Booking Automation</li>
@@ -50,7 +50,6 @@ export default function Footer() {
                   (510) 752-9618
                 </a>
               </li>
-              <li>Alpine, California</li>
               <li>
                 <a href="#booking" className="text-dojo-red hover:text-white transition-colors font-medium">
                   Book a Leakage Diagnosis Call
@@ -76,7 +75,7 @@ export default function Footer() {
         {/* Bottom */}
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-4 text-center md:flex-row md:text-left">
           <div className="text-[10px] text-gray-600">
-            <p>&copy; {year} Ammar Alkheder. All rights reserved. Alpine, CA.</p>
+            <p>&copy; {year} Ammar Alkheder. All rights reserved.</p>
             <p><strong className="text-gray-400">Official business name:</strong> Ammar Alkheder. Operating under the MatBoss brand.</p>
             <p>Austrian Sole Proprietor. Austrian Business Register: Gewerbeinformationssystem Austria - GISA. Registration Number: 39216625</p>
             <a
@@ -103,7 +102,7 @@ export default function Footer() {
             </Link>
           </div>
           <p className="max-w-xs text-[10px] text-gray-700 md:text-right">
-            Built for Alpine martial arts school owners who refuse to leave money on the mat.
+            Built for martial arts school owners who refuse to leave money on the mat.
           </p>
         </div>
       </div>

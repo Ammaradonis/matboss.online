@@ -4,35 +4,35 @@ export default function SectionAutomationDiscipline() {
   const steps = [
     {
       num: '01',
-      title: 'Trial Booked',
-      desc: 'Lead books a trial class through your website or walk-in. MatBoss captures the data instantly.',
+      title: 'Every Call Answered',
+      desc: 'During class, after close, and on Sunday morning. Parents get an immediate answer instead of voicemail.',
+      icon: (
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+          d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+      ),
+    },
+    {
+      num: '02',
+      title: 'Trial Booked On The Call',
+      desc: 'Programs, schedule, and pricing are answered exactly the way you configure them, then the trial goes straight on your calendar.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
       ),
     },
     {
-      num: '02',
-      title: 'Smart Reminders',
-      desc: 'Automated SMS + email reminders fire at optimal intervals: 24 hours, 2 hours, and 30 minutes before the trial.',
+      num: '03',
+      title: 'Reminders That Get Them In',
+      desc: 'A confirmation right away, then reminders before class. Fewer no-shows, and nobody has to pick up the phone.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
       ),
     },
     {
-      num: '03',
-      title: 'No-Show Recovery',
-      desc: 'Missed the trial? The Enrollment Engine fires a recovery sequence within 15 minutes — new time options, zero guilt.',
-      icon: (
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-      ),
-    },
-    {
       num: '04',
-      title: 'Enrollment Follow-Up',
-      desc: 'Trial attended? A structured follow-up sequence nurtures the lead to a paid enrollment — no manual work.',
+      title: 'Recovery And Follow-Up',
+      desc: 'Missed the trial? A reschedule link goes out within minutes. Attended? Follow-up moves them to enrollment. Anything tricky goes to a coach with the full story.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -48,19 +48,19 @@ export default function SectionAutomationDiscipline() {
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-dojo-gold/10 border border-dojo-gold/20
                            text-[10px] font-mono text-dojo-gold uppercase tracking-widest mb-4">
-            Problem #4
+            The Fix · Your Enrollment Engine
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
             Automation Is Discipline.
-            <span className="text-dojo-gold"> This Is Your Enrollment Engine.</span>
+            <span className="text-dojo-gold"> While You Coach, MatBoss Books The Trial.</span>
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            In martial arts, you don't wing it. You drill. You repeat. You systematize.
-            Your Alpine dojo's enrollment process deserves the same rigor.
-            MatBoss is not a chatbot. It's a structured Enrollment Engine that sits on
-            top of your existing booking software.
+            In martial arts, you don't wing it. You drill, repeat, and systematize. Your enrollment
+            should run the same way. MatBoss isn't a generic chatbot. It's built around how martial
+            arts schools actually book trials, and it plugs into what you already have. Keep your
+            front desk. Let MatBoss handle the calls it misses.
           </p>
         </div>
 
@@ -72,7 +72,6 @@ export default function SectionAutomationDiscipline() {
               className="group relative p-6 rounded-xl bg-dojo-dark/60 border border-white/5
                          hover:border-dojo-gold/20 transition-all duration-300"
             >
-              {/* Step Number */}
               <div className="absolute -top-3 -left-3 w-10 h-10 rounded-full bg-dojo-dark border-2 border-dojo-gold/30
                               flex items-center justify-center">
                 <span className="text-xs font-mono text-dojo-gold font-bold">{step.num}</span>
