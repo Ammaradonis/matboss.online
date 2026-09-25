@@ -41,6 +41,11 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2 text-xs text-gray-500">
               <li>
+                <a href="mailto:ammar@webfitalchemist.online" className="hover:text-white transition-colors">
+                  ammar@webfitalchemist.online
+                </a>
+              </li>
+              <li>
                 <a href="mailto:info@matboss.online" className="hover:text-white transition-colors">
                   info@matboss.online
                 </a>
