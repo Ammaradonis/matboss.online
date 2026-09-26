@@ -53,6 +53,8 @@ export default async (_req: Request, _context: Context) => {
     buildStaticUrlEntry('/', '2026-04-07', 'weekly', '1.0'),
     buildStaticUrlEntry('/pricing', '2026-04-07', 'monthly', '0.9'),
     buildStaticUrlEntry('/uk-pricing', '2026-06-16', 'monthly', '0.8'),
+    buildStaticUrlEntry('/paypal', '2026-09-25', 'monthly', '0.8'),
+    buildStaticUrlEntry('/uk-paypal', '2026-09-25', 'monthly', '0.8'),
     buildStaticUrlEntry('/au-pricing', '2026-06-16', 'monthly', '0.8'),
     buildStaticUrlEntry('/ca-pricing', '2026-06-16', 'monthly', '0.8'),
     buildStaticUrlEntry('/news', latestNewsUpdate, 'daily', '0.95'),

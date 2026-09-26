@@ -1,5 +1,10 @@
 const Stripe = require('stripe');
-const stripe = new Stripe('sk_test_51TFyG9Hzyp1GTXixPr2vVJERsygT37SMqPRz7KglXu2bntCKWZSDMxGp5ArKCyQ0t0MEUZHCoZDTXkAccSwW0rVz00ikV92OTL');
+// Run with STRIPE_SECRET_KEY set, or use node --env-file=.env.
+const secretKey = process.env.STRIPE_SECRET_KEY;
+if (!secretKey) {
+  throw new Error('Set STRIPE_SECRET_KEY before creating Stripe resources.');
+}
+const stripe = new Stripe(secretKey);
 
 async function main() {
   try {

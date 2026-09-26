@@ -1,0 +1,93 @@
+export type PayPalMarket = 'us' | 'uk';
+export interface PayPalProfile {
+  school_name: string;
+  owner_name: string;
+  email: string;
+  phone: string;
+  num_students: string;
+  current_software: string;
+  monthly_trial_volume: string;
+  no_show_rate: string;
+  student_value: string;
+  student_lifetime_months: string;
+}
+export interface PayPalAttempt { checkoutId: string; checkoutToken: string; }
+export interface PayPalCheckoutState {
+  subscriptionId: string | null;
+  status: 'succeeded' | 'processing' | 'approval_pending' | 'stopped';
+  clientId: string;
+  currency: 'USD' | 'GBP';
+  mode: 'sandbox' | 'live';
+  profile?: PayPalProfile;
+  paidAt?: string;
+}
+export const PAYPAL_PRICING = {
+  us: {
+    currency: 'USD', symbol: '$', storageKey: 'matboss-paypal-us', path: '/paypal',
+    badge: 'Deploy', heading: "Your Alameda Academy's Enrollment Engine", accent: ' Is One Form Away.',
+    subtitle: 'Founding Rate - Alameda Exclusive', schoolPlaceholder: 'e.g. Alameda BJJ Academy',
+    softwarePlaceholder: 'e.g. Zen Planner, MindBody', studentValue: '3321', phonePlaceholder: '(510) 000-0000',
+    intro: 'Fill in your details below. Once confirmed, we begin system mapping within 24 hours. No contracts. No lock-in. Cancel any time.',
+  },
+  uk: {
+    currency: 'GBP', symbol: '£', storageKey: 'matboss-paypal-uk', path: '/uk-paypal',
+    badge: 'UK Pricing', heading: "Your UK Academy's Enrollment Engine", accent: ' Is Ready To Deploy.',
+    subtitle: 'UK Rate - GBP Billing', schoolPlaceholder: 'e.g. London BJJ Academy',
+    softwarePlaceholder: 'e.g. ClubRight, TeamUp, Mindbody', studentValue: '2400', phonePlaceholder: '+44 7700 900000',
+    intro: 'Complete the secure checkout below. The first month is £197 and setup is a one-time £119 fee. No long-term contract.',
+  },
+} as const;
+
+export async function paypalApi(endpoint: string, body: unknown): Promise<PayPalCheckoutState> {
+  const response = await fetch(`/.netlify/functions/${endpoint}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'PayPal checkout is unavailable. Please try again.');
+  return data;
+}
+
+export function newPayPalAttempt(): PayPalAttempt {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return { checkoutId: crypto.randomUUID(), checkoutToken: Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('') };
+}
+
+interface PayPalButtonsInstance {
+  render(container: HTMLElement): Promise<void>;
+  close(): Promise<void>;
+}
+export interface PayPalSdk {
+  Buttons(options: {
+    fundingSource: 'paypal';
+    style: { layout: 'vertical'; color: 'gold'; shape: 'rect'; label: 'subscribe'; height: number };
+    createSubscription: () => Promise<string>;
+    onApprove: (data: { subscriptionID?: string }) => Promise<void>;
+    onCancel: () => void;
+    onError: () => void;
+  }): PayPalButtonsInstance;
+}
+const sdkPromises = new Map<string, Promise<PayPalSdk>>();
+export function loadPayPalSdk(clientId: string, currency: 'USD' | 'GBP'): Promise<PayPalSdk> {
+  const key = `${clientId}:${currency}`;
+  const existing = sdkPromises.get(key);
+  if (existing) return existing;
+  const namespace = `matbossPayPal${currency}`;
+  const promise = new Promise<PayPalSdk>((resolve, reject) => {
+    const script = document.createElement('script');
+    const params = new URLSearchParams({ 'client-id': clientId, currency, components: 'buttons', vault: 'true', intent: 'subscription' });
+    script.src = `https://www.paypal.com/sdk/js?${params}`;
+    script.dataset.namespace = namespace;
+    script.async = true;
+    const fail = () => { window.clearTimeout(timeout); script.remove(); sdkPromises.delete(key); reject(new Error('PayPal could not load. Check your connection and try again.')); };
+    const timeout = window.setTimeout(fail, 20000);
+    script.onerror = fail;
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      const sdk = (window as unknown as Record<string, PayPalSdk | undefined>)[namespace];
+      if (sdk?.Buttons) resolve(sdk); else fail();
+    };
+    document.head.appendChild(script);
+  });
+  sdkPromises.set(key, promise);
+  return promise;
+}

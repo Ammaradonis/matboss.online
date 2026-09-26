@@ -401,13 +401,19 @@ export default async (req: Request, _context: Context) => {
       const pm = await resolvePaymentMethod(pi, false);
 
       // ── Create the monthly subscription if this PI has a price_id ──
-      if (meta.price_id && pi.customer) {
+      if (meta.price_id) {
         try {
+          if (!pi.customer) {
+            throw new Error(`PI ${pi.id} has no customer for recurring billing`);
+          }
           const customerId = typeof pi.customer === 'string' ? pi.customer : pi.customer.id;
           const isBankTransferFlow = meta.initial_payment_method === 'bank_transfer';
           const pmId = typeof pi.payment_method === 'string'
             ? pi.payment_method
             : pi.payment_method?.id;
+          // Keep the request identical across retries using the same idempotency
+          // key, and count the prepaid month from the successful payment event.
+          const trialEnd = event.created + 30 * 24 * 60 * 60;
 
           // Guard: skip if customer already has a billable subscription (webhook retry).
           // Idempotency keys below provide a second layer: if Stripe redelivers this
@@ -417,7 +423,6 @@ export default async (req: Request, _context: Context) => {
           if (blocking) {
             console.log(`Customer ${customerId} already has subscription ${blocking.id} (status=${blocking.status}), skipping`);
           } else if (isBankTransferFlow) {
-            const trialEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
             const daysUntilDue = getBankTransferDaysUntilDue(meta);
             const subscription = await stripe.subscriptions.create({
               customer: customerId,
@@ -448,8 +453,7 @@ export default async (req: Request, _context: Context) => {
               idempotencyKey: `cus-default-pm-${pi.id}`,
             });
 
-            // Create subscription starting ~30 days from now (first month already paid)
-            const trialEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+            // The first month was already paid by this PaymentIntent.
             const subscription = await stripe.subscriptions.create({
               customer: customerId,
               items: [{ price: meta.price_id }],
@@ -461,11 +465,16 @@ export default async (req: Request, _context: Context) => {
             });
             console.log(`Subscription created: ${subscription.id} for ${meta.school_name} — bills ${formatMinorCurrency(meta.first_month, meta.currency)}/mo starting ${new Date(trialEnd * 1000).toISOString()}`);
           } else {
-            console.log(`PI ${pi.id} succeeded but no reusable payment method was available for recurring billing`);
+            throw new Error(`PI ${pi.id} has no reusable payment method for recurring billing`);
           }
         } catch (subErr: any) {
-          // Log but don't fail the webhook — the payment already succeeded
           console.error('Subscription creation failed after payment:', subErr.message);
+          // The charge succeeded, but recurring setup did not. Let Stripe retry
+          // and do not signal successful onboarding to downstream automation yet.
+          return new Response(
+            JSON.stringify({ error: 'Subscription setup failed. Please retry this event.' }),
+            { status: 500, headers },
+          );
         }
       }
 

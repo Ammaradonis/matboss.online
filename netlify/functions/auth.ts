@@ -1,7 +1,8 @@
 import type { Context } from '@netlify/functions';
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import Stripe from 'stripe';
 import pool from './db';
+import { hashPassword, verifyPassword } from './lib/password';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -56,28 +57,6 @@ function getSessionSecret(): string | null {
   // Derive a dedicated key so the session secret is namespaced away from the
   // original credential it is derived from.
   return createHmac('sha256', base).update('matboss-account-session-v1').digest('hex');
-}
-
-/* ─── Password hashing (compatible with account.ts: "scrypt:salt:hash") ─── */
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${hash}`;
-}
-
-function verifyPassword(password: string, stored: string | null | undefined): boolean {
-  if (!stored) return false;
-  const parts = stored.split(':');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, expectedHex] = parts;
-  let candidate: Buffer;
-  try {
-    candidate = scryptSync(password, salt, 64);
-  } catch {
-    return false;
-  }
-  const expected = Buffer.from(expectedHex, 'hex');
-  return candidate.length === expected.length && timingSafeEqual(candidate, expected);
 }
 
 /* ─── Stateless session tokens: base64url(payload).base64url(hmac) ─── */
@@ -164,27 +143,50 @@ async function getAccountById(userId: string): Promise<AccountRow | null> {
   return result.rows[0] ?? null;
 }
 
-/* ─── Optional: live membership status from Stripe for the dashboard ─── */
+/* ─── Payment-provider membership status for the dashboard ─── */
 const ACTIVE_SUB_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused']);
 
-async function getMembership(email: string): Promise<{
+type Membership = {
   active: boolean;
   status: string | null;
   plan: string | null;
   current_period_end: string | null;
-} | null> {
+};
+
+async function getMembership(email: string): Promise<Membership | null> {
+  let paypalMembership: Membership | null = null;
+  // Dedicated PayPal checkouts are maintained by verified PayPal API responses
+  // and webhooks. Stripe-only accounts keep their existing lookup behavior.
+  const paypalTable = await pool.query("SELECT to_regclass('public.paypal_checkouts') AS name");
+  if (paypalTable.rows[0]?.name) {
+    const paypal = await pool.query(`SELECT p.status, p.next_billing_time
+      FROM paypal_checkouts p JOIN users u ON u.user_id = p.user_id
+      WHERE u.email = $1 AND p.paid_at IS NOT NULL
+      ORDER BY (p.status = 'ACTIVE') DESC, p.created_at DESC LIMIT 1`, [email]);
+    if (paypal.rows[0]) {
+      const subscription = paypal.rows[0];
+      paypalMembership = {
+        active: subscription.status === 'ACTIVE',
+        status: String(subscription.status).toLowerCase(),
+        plan: 'MatBoss Enrollment Engine (PayPal)',
+        current_period_end: subscription.next_billing_time ? new Date(subscription.next_billing_time).toISOString() : null,
+      };
+      if (paypalMembership.active) return paypalMembership;
+    }
+  }
   const key = readEnv('STRIPE_SECRET_KEY');
-  if (!key) return null;
+  if (!key) return paypalMembership;
 
   try {
     const stripe = new Stripe(key, { apiVersion: '2026-03-25.dahlia' });
     const customers = await stripe.customers.list({ email, limit: 1 });
     const customer = customers.data[0];
-    if (!customer) return { active: false, status: null, plan: null, current_period_end: null };
+    if (!customer) return paypalMembership || { active: false, status: null, plan: null, current_period_end: null };
 
     const subs = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 10 });
     const sub = subs.data.find((s) => ACTIVE_SUB_STATUSES.has(s.status)) ?? subs.data[0];
-    if (!sub) return { active: false, status: null, plan: null, current_period_end: null };
+    if (!sub) return paypalMembership || { active: false, status: null, plan: null, current_period_end: null };
+    if (!ACTIVE_SUB_STATUSES.has(sub.status) && paypalMembership) return paypalMembership;
 
     const periodEnd = (sub as Stripe.Subscription & { current_period_end?: number }).current_period_end
       ?? sub.items.data[0]?.current_period_end
@@ -198,7 +200,7 @@ async function getMembership(email: string): Promise<{
     };
   } catch (err: any) {
     console.error('Membership lookup failed:', err?.message);
-    return null;
+    return paypalMembership;
   }
 }
 

@@ -70,17 +70,19 @@ export interface CheckoutSeed {
   owner_goal?: string;
   goal_target?: string;
   payment_status?: 'success' | 'processing' | 'unknown';
-  payment_source?: 'checkout' | 'bank-transfer' | 'manual';
+  payment_source?: 'checkout' | 'bank-transfer' | 'paypal' | 'manual';
   payment_completed_at?: string;
   payment_intent_id?: string;
+  paypal_subscription_id?: string;
 }
 
 export interface OnboardingAccess {
   status: 'success';
   email: string;
-  payment_source: 'checkout' | 'bank-transfer' | 'manual';
+  payment_source: 'checkout' | 'bank-transfer' | 'paypal' | 'manual';
   payment_completed_at: string;
   payment_intent_id?: string;
+  paypal_subscription_id?: string;
 }
 
 export interface SchoolProfile {
@@ -387,6 +389,7 @@ export function normalizeCheckoutSeed(
     payment_source: paymentSource,
     payment_completed_at: compact(value.payment_completed_at),
     payment_intent_id: compact(value.payment_intent_id),
+    paypal_subscription_id: compact(value.paypal_subscription_id),
   };
 }
 
@@ -420,6 +423,7 @@ export function grantOnboardingAccess(seed: CheckoutSeed): OnboardingAccess | nu
     payment_source: normalized.payment_source ?? 'checkout',
     payment_completed_at: normalized.payment_completed_at || new Date().toISOString(),
     payment_intent_id: normalized.payment_intent_id || undefined,
+    paypal_subscription_id: normalized.paypal_subscription_id || undefined,
   };
 
   persistCheckoutSeed(normalized);

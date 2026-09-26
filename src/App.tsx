@@ -1,12 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import HomePage from './pages/HomePage';
-import PricingPage from './pages/PricingPage';
-import UkPricingPage from './pages/UkPricingPage';
-import AuPricingPage from './pages/AuPricingPage';
-import CaPricingPage from './pages/CaPricingPage';
-import EuPricingPage from './pages/EuPricingPage';
-import CheckoutPage from './pages/CheckoutPage';
-import BankTransferPage from './pages/BankTransferPage';
+import PayPalPricingPage from './pages/PayPalPricingPage';
 import OnboardingPage from './pages/OnboardingPage';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
@@ -18,14 +13,27 @@ import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 
+// Load the Stripe checkout bundles only on their routes. Dedicated PayPal
+// pages never initialize Stripe Elements or offer a Stripe fallback.
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const UkPricingPage = lazy(() => import('./pages/UkPricingPage'));
+const AuPricingPage = lazy(() => import('./pages/AuPricingPage'));
+const CaPricingPage = lazy(() => import('./pages/CaPricingPage'));
+const EuPricingPage = lazy(() => import('./pages/EuPricingPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const BankTransferPage = lazy(() => import('./pages/BankTransferPage'));
+
 export default function App() {
   return (
+    <Suspense fallback={<div role="status" className="min-h-screen bg-dojo-black p-10 text-center text-gray-400">Loading…</div>}>
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/homepage" element={<HomePage />} />
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/uk-pricing" element={<UkPricingPage />} />
+      <Route path="/paypal" element={<PayPalPricingPage key="paypal-us" market="us" />} />
+      <Route path="/uk-paypal" element={<PayPalPricingPage key="paypal-uk" market="uk" />} />
       <Route path="/au-pricing" element={<AuPricingPage />} />
       <Route path="/ca-pricing" element={<CaPricingPage />} />
       <Route path="/eu-pricing" element={<EuPricingPage />} />
@@ -41,5 +49,6 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
     </Routes>
+    </Suspense>
   );
 }

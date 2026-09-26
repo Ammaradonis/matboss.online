@@ -127,6 +127,7 @@ function buildAccessFallbackSeed(access: OnboardingAccess): CheckoutSeed {
     payment_source: access.payment_source,
     payment_completed_at: access.payment_completed_at,
     payment_intent_id: access.payment_intent_id,
+    paypal_subscription_id: access.paypal_subscription_id,
   };
 }
 
@@ -138,6 +139,7 @@ function buildPaidSeed(seed: CheckoutSeed | null | undefined, access: Onboarding
     payment_source: seed?.payment_source ?? access.payment_source,
     payment_completed_at: seed?.payment_completed_at || access.payment_completed_at,
     payment_intent_id: seed?.payment_intent_id || access.payment_intent_id,
+    paypal_subscription_id: seed?.paypal_subscription_id || access.paypal_subscription_id,
   };
 }
 

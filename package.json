@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test:checkout": "node --test tests/checkout-regressions.test.mjs",
+    "test:paypal": "node --test tests/paypal-checkout.test.mjs",
+    "paypal:setup": "node scripts/setup-paypal.mjs",
     "preview": "vite preview",
     "smtp:test": "node scripts/smtp-smoke-test.cjs",
     "netlify:dev": "netlify dev"
@@ -20,6 +23,7 @@
     "react-router-dom": "^7.13.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@netlify/functions": "^2.8.2",
     "@types/nodemailer": "^8.0.0",
     "@types/pg": "^8.11.10",
@@ -27,6 +31,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "esbuild": "^0.28.2",
     "pg": "^8.13.1",
     "postcss": "^8.4.49",
     "stripe": "^21.0.1",

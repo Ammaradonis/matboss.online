@@ -1,7 +1,8 @@
 import type { Context } from '@netlify/functions';
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import * as nodemailer from 'nodemailer';
 import pool from './db';
+import { hashPassword, verifyPassword } from './lib/password';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -42,12 +43,6 @@ function readBooleanEnv(name: string, fallback: boolean): boolean {
 function readPositiveIntegerEnv(name: string, fallback: number): number {
   const parsed = Number.parseInt(readEnv(name) || '', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${hash}`;
 }
 
 function hashOtp(code: string): string {
@@ -325,7 +320,14 @@ async function sendOtpEmail(payload: {
   }
 }
 
-async function createOrResendOtp(body: any): Promise<Response> {
+interface CheckoutAccount {
+  user_id: string;
+  email_verified_at: string | null;
+  status: string;
+  password_hash: string | null;
+}
+
+async function createOrResendOtp(body: any, action: 'signup' | 'resend'): Promise<Response> {
   const email = normalizeEmail(body.email);
   const ownerName = typeof body.owner_name === 'string' ? body.owner_name.trim() : '';
   const schoolName = typeof body.school_name === 'string' ? body.school_name.trim() : '';
@@ -336,7 +338,7 @@ async function createOrResendOtp(body: any): Promise<Response> {
     return json(400, { error: 'Missing account details' });
   }
 
-  if (body.action === 'signup' && password.length < 8) {
+  if (action === 'signup' && password.length < 8) {
     return json(400, { error: 'Password must be at least 8 characters' });
   }
 
@@ -346,26 +348,39 @@ async function createOrResendOtp(body: any): Promise<Response> {
 
   await ensureAccountTables();
 
-  const userResult = await pool.query(
-    `
-      INSERT INTO users (email, owner_name, phone, status, password_hash, updated_at)
-      VALUES ($1, $2, $3, 'pending_verification', $4, NOW())
-      ON CONFLICT (email)
-      DO UPDATE SET
-        owner_name = EXCLUDED.owner_name,
-        phone = EXCLUDED.phone,
-        password_hash = COALESCE(EXCLUDED.password_hash, users.password_hash),
-        status = CASE
-          WHEN users.email_verified_at IS NOT NULL THEN users.status
-          ELSE 'pending_verification'
-        END,
-        updated_at = NOW()
-      RETURNING user_id, email_verified_at, status
-    `,
-    [email, ownerName, phone, password ? hashPassword(password) : null],
-  );
+  let account: CheckoutAccount | undefined;
+  if (action === 'signup') {
+    // The unique email constraint also protects simultaneous signup attempts.
+    // A conflict must never change an existing account's credentials or profile.
+    const created = await pool.query<CheckoutAccount>(
+      `
+        INSERT INTO users (email, owner_name, phone, status, password_hash, updated_at)
+        VALUES ($1, $2, $3, 'pending_verification', $4, NOW())
+        ON CONFLICT (email) DO NOTHING
+        RETURNING user_id, email_verified_at, status, password_hash
+      `,
+      [email, ownerName, phone, hashPassword(password)],
+    );
+    account = created.rows[0];
+  }
 
-  if (userResult.rows[0]?.email_verified_at) {
+  if (!account) {
+    const existing = await pool.query<CheckoutAccount>(
+      'SELECT user_id, email_verified_at, status, password_hash FROM users WHERE email = $1',
+      [email],
+    );
+    account = existing.rows[0];
+
+    // Resends and repeat signups must prove ownership before granting checkout
+    // access or issuing another code. Password changes belong to the auth flow.
+    if (!account || !password || !verifyPassword(password, account.password_hash)) {
+      return json(401, {
+        error: 'Unable to continue. If you already have an account, enter its current password.',
+      });
+    }
+  }
+
+  if (account.email_verified_at) {
     return json(200, {
       success: true,
       status: 'verified',
@@ -381,7 +396,7 @@ async function createOrResendOtp(body: any): Promise<Response> {
       INSERT INTO otp_tokens (user_id, email, token_hash, expires_at)
       VALUES ($1, $2, $3, NOW() + INTERVAL '30 minutes')
     `,
-    [userResult.rows[0].user_id, email, tokenHash],
+    [account.user_id, email, tokenHash],
   );
 
   const delivery = await sendOtpEmail({ email, ownerName, schoolName, code });
@@ -394,7 +409,7 @@ async function createOrResendOtp(body: any): Promise<Response> {
         WHERE user_id = $1
           AND email_verified_at IS NULL
       `,
-      [userResult.rows[0].user_id],
+      [account.user_id],
     );
     await pool.query(
       `
@@ -404,7 +419,7 @@ async function createOrResendOtp(body: any): Promise<Response> {
           AND token_hash = $2
           AND consumed_at IS NULL
       `,
-      [userResult.rows[0].user_id, tokenHash],
+      [account.user_id, tokenHash],
     );
     console.error('OTP delivery unavailable; checkout allowed with deferred email verification:', delivery.reason);
 
@@ -501,7 +516,7 @@ export default async (req: Request, _context: Context) => {
     const action = typeof body.action === 'string' ? body.action : 'signup';
 
     if (action === 'signup' || action === 'resend') {
-      return await createOrResendOtp(body);
+      return await createOrResendOtp(body, action);
     }
 
     if (action === 'verify') {
