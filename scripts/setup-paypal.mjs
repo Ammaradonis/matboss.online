@@ -21,17 +21,26 @@ function readEnv(file) {
 
 function writeEnv(file, name, value) {
   if (typeof value !== 'string' || /[\r\n]/.test(value)) throw new Error('INVALID_CONFIGURATION');
-  let content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const pattern = new RegExp(`^\\s*${name}\\s*=.*$`, 'm');
-  if (pattern.test(content)) content = content.replace(pattern, () => `${name}=${value}`);
-  else content = `${content.trimEnd()}${content.trimEnd() ? '\n' : ''}${name}=${value}\n`;
-  fs.writeFileSync(file, content);
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  const keyPattern = new RegExp(`^[\\t ]*${name}[\\t ]*=`);
+  const index = lines.findIndex(line => keyPattern.test(line));
+  if (index >= 0) {
+    lines[index] = `${name}=${value}`;
+    // Remove duplicate entries for this key so dotenv consumers agree.
+    for (let i = lines.length - 1; i > index; i--) {
+      if (keyPattern.test(lines[i])) lines.splice(i, 1);
+    }
+  } else {
+    lines.push(`${name}=${value}`);
+  }
+  fs.writeFileSync(file, `${lines.join('\n').replace(/\n*$/, '')}\n`);
 }
 
 function removeEnv(file, name) {
   if (fs.existsSync(file)) {
-    const pattern = new RegExp(`^\\s*${name}\\s*=.*(?:\\r?\\n|$)`, 'gm');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(pattern, ''));
+    const keyPattern = new RegExp(`^[\\t ]*${name}[\\t ]*=`);
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(line => !keyPattern.test(line));
+    fs.writeFileSync(file, `${lines.join('\n').replace(/\n*$/, '')}\n`);
   }
 }
 
