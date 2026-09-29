@@ -17,7 +17,7 @@ export interface PayPalCheckoutState {
   status: 'succeeded' | 'processing' | 'approval_pending' | 'stopped';
   clientId: string;
   currency: 'USD' | 'GBP';
-  mode: 'sandbox' | 'live';
+  mode: 'live';
   profile?: PayPalProfile;
   paidAt?: string;
 }

@@ -11,11 +11,11 @@ The integration uses PayPal subscription plans with a [one-time setup fee](https
 
 ## Configuration
 
-The credentials supplied locally were authenticated against **PayPal sandbox**. Sandbox product, USD and GBP plans, and webhook registration have been created. Their configuration is saved only in the ignored `.env`; no credential values are recorded here or embedded in source code. The original `env.txt` was left unchanged by this integration. The provided secret field's spelling was normalized to `PAYPAL_CLIENT_SECRET` in local configuration.
+This integration is **Live-only**. The server rejects sandbox mode and sends PayPal API requests only to `https://api-m.paypal.com`. Use Live app credentials and Live product, plan, and webhook IDs. Sandbox resource IDs are not interchangeable with Live IDs.
 
 Server configuration names are documented in `.env.example`:
 
-- `PAYPAL_MODE`: explicitly `sandbox` or `live`.
+- `PAYPAL_MODE`: must be `live`; sandbox mode is rejected.
 - `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET`: credentials for that environment.
 - `PAYPAL_PRODUCT_ID`, `PAYPAL_US_PLAN_ID`, `PAYPAL_UK_PLAN_ID`: resources in the same PayPal environment.
 - `PAYPAL_WEBHOOK_ID`: the registration used to verify incoming signatures.
@@ -24,9 +24,9 @@ Server configuration names are documented in `.env.example`:
 
 The public client ID is sent to the browser only to initialize the official PayPal SDK. The client secret and OAuth access tokens remain on the server. Never add the secret to a `VITE_` variable.
 
-`npm run paypal:setup` creates missing resources and verifies both configured plans against the displayed amounts. `npm run paypal:setup -- --register-webhook` also registers the public function endpoint. It prints status messages only. Resource IDs are specific to sandbox/live; when preparing live configuration, use the live credentials and provision fresh resource IDs instead of reusing sandbox IDs.
+Add the Live `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` to the ignored local `env.txt` using the canonical secret key spelling. `npm run paypal:setup` reads those credentials, creates missing Live resources, verifies both configured plans against the displayed amounts, registers the Live webhook, and saves the resulting IDs to `env.txt` and `.env`. It prints status messages only. It never calls the sandbox API.
 
-Deploy the changed application and functions together, with the corresponding server variables configured in Netlify's Functions scope. The webhook endpoint is `/.netlify/functions/paypal-webhook`. Local setup does not copy environment variables to Netlify or deploy the application. The sandbox registration points at the site's public endpoint, which must be deployed before it can receive events.
+Deploy the changed application and functions together, with the matching Live server variables configured in Netlify's Functions scope. The webhook endpoint is `/.netlify/functions/paypal-webhook`. Local setup does not copy environment variables to Netlify or deploy the application. Register the Live webhook against the deployed endpoint before accepting subscriptions.
 
 ## Checkout and recovery
 
@@ -42,6 +42,8 @@ Creation retries use the same PayPal request ID. If a creation response was lost
 Checkout state lives in the new `paypal_checkouts` table, created on first use after account setup. The account dashboard recognizes active paid PayPal subscriptions. A canceled PayPal subscription does not hide an active Stripe membership.
 
 ## Verification
+
+The checks below document the earlier sandbox implementation and do not verify Live credentials, Live resources, or Live payment settlement. Live setup cannot complete until a valid Live app client ID and secret are supplied in `env.txt`.
 
 Verified locally on 2026-09-26:
 

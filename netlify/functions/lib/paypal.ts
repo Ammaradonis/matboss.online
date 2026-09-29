@@ -20,10 +20,10 @@ export function paypalConfig() {
   const mode = process.env.PAYPAL_MODE?.trim();
   const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
   const secret = process.env.PAYPAL_CLIENT_SECRET?.trim();
-  if (!clientId || !secret || (mode !== 'sandbox' && mode !== 'live')) {
-    throw new PayPalError(503, 'NOT_CONFIGURED');
+  if (mode !== 'live' || !clientId || !secret) {
+    throw new PayPalError(503, 'LIVE_CONFIGURATION_REQUIRED');
   }
-  return { mode, clientId, secret, baseUrl: mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com' };
+  return { mode: 'live' as const, clientId, secret, baseUrl: 'https://api-m.paypal.com' };
 }
 
 let tokenCache: { identity: string; token: string; expires: number } | undefined;

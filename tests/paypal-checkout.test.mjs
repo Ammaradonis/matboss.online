@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { PGlite } from '@electric-sql/pglite';
 
 Object.assign(process.env, {
-  PAYPAL_MODE: 'sandbox', PAYPAL_CLIENT_ID: 'fixture-client', PAYPAL_CLIENT_SECRET: 'fixture-secret',
+  PAYPAL_MODE: 'live', PAYPAL_CLIENT_ID: 'fixture-client', PAYPAL_CLIENT_SECRET: 'fixture-secret',
   PAYPAL_US_PLAN_ID: 'P-USFIXTURE', PAYPAL_UK_PLAN_ID: 'P-UKFIXTURE', PAYPAL_WEBHOOK_ID: 'fixture-webhook',
   PAYPAL_SITE_URL: 'https://checkout.example.invalid', DATABASE_URL: 'postgres://fixture.invalid/unused',
   AUTH_SESSION_SECRET: 'fixture-session',
@@ -48,7 +48,7 @@ before(async () => {
     password_hash TEXT, email_verified_at TIMESTAMPTZ, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`);
   mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input);
-    assert.equal(url.origin, 'https://api-m.sandbox.paypal.com', 'Unexpected external request');
+    assert.equal(url.origin, 'https://api-m.paypal.com', 'Unexpected external request');
     const body = options.body?.startsWith('{') ? JSON.parse(options.body) : options.body;
     calls.push({ path: url.pathname, body, requestId: options.headers?.['PayPal-Request-Id'] });
     if (failProvider) return Response.json({ name: 'INTERNAL_SERVER_ERROR', secret: 'fixture-secret' }, { status: 500 });

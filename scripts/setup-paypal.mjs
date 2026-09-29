@@ -1,58 +1,123 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { loadEnv } from 'vite';
 
-// Credentials are read locally and never printed, including on failure.
-const local = loadEnv('development', process.cwd(), '');
-for (const [name, value] of Object.entries(local)) {
-  if (name.startsWith('PAYPAL_') && !process.env[name]) process.env[name] = value;
+const envPath = path.resolve('env.txt');
+const localEnvPath = path.resolve('.env');
+
+function readEnv(file) {
+  const values = new Map();
+  if (!fs.existsSync(file)) return values;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([^#=\s]+)\s*=\s*(.*?)\s*$/);
+    if (!match) continue;
+    let value = match[2];
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    values.set(match[1], value);
+  }
+  return values;
 }
+
+function writeEnv(file, name, value) {
+  if (typeof value !== 'string' || /[\r\n]/.test(value)) throw new Error('INVALID_CONFIGURATION');
+  let content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const pattern = new RegExp(`^\\s*${name}\\s*=.*$`, 'm');
+  if (pattern.test(content)) content = content.replace(pattern, () => `${name}=${value}`);
+  else content = `${content.trimEnd()}${content.trimEnd() ? '\n' : ''}${name}=${value}\n`;
+  fs.writeFileSync(file, content);
+}
+
+function removeEnv(file, name) {
+  if (fs.existsSync(file)) {
+    const pattern = new RegExp(`^\\s*${name}\\s*=.*(?:\\r?\\n|$)`, 'gm');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(pattern, ''));
+  }
+}
+
+const source = readEnv(envPath);
+const clientId = source.get('PAYPAL_CLIENT_ID') || '';
+const clientSecret = source.get('PAYPAL_CLIENT_SECRET') || source.get('PAYPAL_CLIENT_SECRECT') || '';
+const hasLiveResourceIds = source.get('PAYPAL_MODE') === 'live';
+if (!clientId || !clientSecret) {
+  console.error('PayPal Live setup failed: LIVE_CREDENTIALS_MISSING');
+  process.exit(1);
+}
+
+// Ignore resource IDs until env.txt explicitly identifies them as Live. This
+// prevents old sandbox product, plan, and webhook IDs from being reused.
+process.env.PAYPAL_MODE = 'live';
+process.env.PAYPAL_CLIENT_ID = clientId;
+process.env.PAYPAL_CLIENT_SECRET = clientSecret;
+for (const key of ['PAYPAL_PRODUCT_ID', 'PAYPAL_US_PLAN_ID', 'PAYPAL_UK_PLAN_ID', 'PAYPAL_WEBHOOK_ID']) {
+  process.env[key] = hasLiveResourceIds ? source.get(key) || '' : '';
+}
+const local = readEnv(localEnvPath);
+process.env.PAYPAL_SITE_URL = source.get('PAYPAL_SITE_URL') || local.get('PAYPAL_SITE_URL') || 'https://matboss.online';
+
 const compiled = await build({ entryPoints: ['netlify/functions/lib/paypal.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+const requestId = scope => createHash('sha256').update(`live:${clientId}:${scope}`).digest('hex').slice(0, 32);
 const save = (name, value) => {
-  if (typeof value !== 'string' || /[\r\n]/.test(value)) throw new Error('Invalid configuration value');
   process.env[name] = value;
-  let content = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
-  const pattern = new RegExp(`^${name}=.*$`, 'm');
-  content = pattern.test(content) ? content.replace(pattern, () => `${name}=${value}`) : `${content.trimEnd()}\n${name}=${value}\n`;
-  fs.writeFileSync('.env', content);
+  writeEnv(envPath, name, value);
+  writeEnv(localEnvPath, name, value);
 };
 
 try {
   const config = api.paypalConfig();
-  const requestId = scope => createHash('sha256').update(`${config.mode}:${config.clientId}:${scope}`).digest('hex').slice(0, 32);
+  // Confirm Live authentication and catalog access before creating anything.
+  await api.paypalRequest('/v1/catalogs/products?page_size=1&page=1');
+  if (!hasLiveResourceIds) {
+    for (const key of ['PAYPAL_PRODUCT_ID', 'PAYPAL_US_PLAN_ID', 'PAYPAL_UK_PLAN_ID', 'PAYPAL_WEBHOOK_ID']) save(key, '');
+  }
+  save('PAYPAL_MODE', 'live');
+  save('PAYPAL_CLIENT_ID', clientId);
+  save('PAYPAL_CLIENT_SECRET', clientSecret);
+  removeEnv(envPath, 'PAYPAL_CLIENT_SECRECT');
+  removeEnv(localEnvPath, 'PAYPAL_CLIENT_SECRECT');
+
   let productId = process.env.PAYPAL_PRODUCT_ID;
   if (!productId) {
     const product = await api.paypalRequest('/v1/catalogs/products', {
       method: 'POST', requestId: requestId('matboss-product-v1'),
       body: { name: 'MatBoss Enrollment Engine', description: 'Enrollment automation for martial arts schools', type: 'SERVICE', category: 'SOFTWARE', home_url: 'https://matboss.online' },
     });
-    productId = product.id; save('PAYPAL_PRODUCT_ID', productId);
+    productId = product.id;
+    save('PAYPAL_PRODUCT_ID', productId);
   }
+
   for (const market of ['us', 'uk']) {
     const key = api.PAYPAL_MARKETS[market].planEnv;
     let planId = process.env[key];
     if (!planId) {
-      const plan = await api.paypalRequest('/v1/billing/plans', { method: 'POST', requestId: requestId(`matboss-plan-${market}-v1`), body: api.paypalPlanBody(productId, market) });
-      planId = plan.id; save(key, planId);
+      const plan = await api.paypalRequest('/v1/billing/plans', {
+        method: 'POST', requestId: requestId(`matboss-plan-${market}-v1`),
+        body: api.paypalPlanBody(productId, market),
+      });
+      planId = plan.id;
+      save(key, planId);
     }
     api.validatePayPalPlan(await api.paypalRequest(`/v1/billing/plans/${planId}`), market);
-    console.log(`PayPal ${market.toUpperCase()} plan configured and pricing verified.`);
+    console.log(`PayPal Live ${market.toUpperCase()} plan configured and pricing verified.`);
   }
-  if (process.argv.includes('--register-webhook')) {
-    const url = `${api.paypalSiteOrigin()}/.netlify/functions/paypal-webhook`;
-    const existing = await api.paypalRequest('/v1/notifications/webhooks');
-    let webhook = existing.webhooks?.find(item => item.url === url);
-    if (!webhook) webhook = await api.paypalRequest('/v1/notifications/webhooks', { method: 'POST', body: { url, event_types: [
-      'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
-      'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED',
-    ].map(name => ({ name })) } });
-    save('PAYPAL_WEBHOOK_ID', webhook.id);
-    console.log('PayPal webhook registered. Deploy the endpoint before accepting subscriptions.');
+
+  const webhookUrl = `${api.paypalSiteOrigin()}/.netlify/functions/paypal-webhook`;
+  const existing = await api.paypalRequest('/v1/notifications/webhooks');
+  let webhook = existing.webhooks?.find(item => item.url === webhookUrl);
+  if (!webhook) {
+    webhook = await api.paypalRequest('/v1/notifications/webhooks', {
+      method: 'POST', requestId: requestId('matboss-webhook-v1'),
+      body: { url: webhookUrl, event_types: [
+        'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
+        'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED',
+      ].map(name => ({ name })) },
+    });
   }
-  console.log(`PayPal ${config.mode} setup complete. Configuration saved only to the ignored local environment file.`);
+  save('PAYPAL_WEBHOOK_ID', webhook.id);
+  console.log('PayPal Live webhook registered and saved.');
+  console.log(`PayPal Live setup complete. Configuration saved to ignored env.txt and .env.`);
 } catch (error) {
-  console.error('PayPal setup failed:', error instanceof api.PayPalError ? error.code : 'SETUP_ERROR');
+  console.error('PayPal Live setup failed:', error instanceof api.PayPalError ? error.code : 'SETUP_ERROR');
   process.exitCode = 1;
 }
