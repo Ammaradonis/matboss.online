@@ -26,7 +26,7 @@ The public client ID is sent to the browser only to initialize the official PayP
 
 Add the Live `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` to the ignored local `env.txt` using the canonical secret key spelling. `npm run paypal:setup` reads those credentials, creates missing Live resources, verifies both configured plans against the displayed amounts, registers the Live webhook, and saves the resulting IDs to `env.txt` and `.env`. It prints status messages only. It never calls the sandbox API.
 
-Deploy the changed application and functions together, with the matching Live server variables configured in Netlify's Functions scope. The webhook endpoint is `/.netlify/functions/paypal-webhook`. Local setup does not copy environment variables to Netlify or deploy the application. Register the Live webhook against the deployed endpoint before accepting subscriptions.
+Deploy the application and functions together, with the matching Live server variables configured in Netlify. The webhook endpoint is `/.netlify/functions/paypal-webhook`. Local setup writes only to `env.txt` and `.env`; it does not copy variables to Netlify or deploy the application. Environment changes take effect after a deploy. Register the Live webhook against the deployed endpoint before accepting subscriptions.
 
 ## Checkout and recovery
 
@@ -43,7 +43,7 @@ Checkout state lives in the new `paypal_checkouts` table, created on first use a
 
 ## Verification
 
-The checks below document the earlier sandbox implementation and do not verify Live credentials, Live resources, or Live payment settlement. Live setup cannot complete until a valid Live app client ID and secret are supplied in `env.txt`.
+The checks below distinguish the earlier sandbox browser checks from the current Live setup. Live credentials and resources were configured on 2026-09-29; no live buyer approval or payment settlement has been performed.
 
 Verified locally on 2026-09-26:
 
@@ -53,5 +53,7 @@ Verified locally on 2026-09-26:
 - Chromium desktop USD and mobile GBP flows: validation, OTP, SDK-load retry, cancellation, mismatched approval rejection, pending payments, refresh recovery, and server-confirmed onboarding. These use controlled SDK/payment responses; they do not establish real payment settlement.
 - Real sandbox REST API: both configured plans validated; subscriptions created, retried without duplication, and verified as awaiting approval. These checks used an isolated local database and made no production account changes.
 - Real PayPal SDK: USD and GBP subscription buttons rendered on desktop/mobile and opened the PayPal sandbox approval page. No buyer login or approval was performed.
+- Live setup on 2026-09-29: OAuth/catalog access succeeded, both Live plans and prices were verified, and the Live webhook was registered. Live server variables were synchronized to Netlify production; the secret remains redacted by Netlify.
+- Production deploy on 2026-09-29: commit `d80de40` reached Netlify's `ready` state. `npm run build` succeeded for this change.
 
-Sandbox buyer approval and settlement have not been completed. A buyer approval test is still required before declaring the integration verified end to end. No live PayPal payment was made, and these changes have not been deployed.
+Sandbox buyer approval and settlement have not been completed. A buyer approval test is still required before declaring the integration verified end to end. No live PayPal payment was made.
