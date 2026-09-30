@@ -14,10 +14,11 @@ export interface PayPalProfile {
 export interface PayPalAttempt { checkoutId: string; checkoutToken: string; }
 export interface PayPalCheckoutState {
   subscriptionId: string | null;
-  status: 'succeeded' | 'processing' | 'approval_pending' | 'stopped';
+  status: 'succeeded' | 'processing' | 'payment_required' | 'stopped';
   clientId: string;
   currency: 'USD' | 'GBP';
   mode: 'live';
+  card?: { brand: string | null; last4: string };
   profile?: PayPalProfile;
   paidAt?: string;
 }
@@ -38,12 +39,12 @@ export const PAYPAL_PRICING = {
   },
 } as const;
 
-export async function paypalApi(endpoint: string, body: unknown): Promise<PayPalCheckoutState> {
+export async function paypalApi<T = PayPalCheckoutState>(endpoint: string, body: unknown): Promise<T> {
   const response = await fetch(`/.netlify/functions/${endpoint}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'PayPal checkout is unavailable. Please try again.');
+  if (!response.ok) throw new Error(data.error || 'Card checkout is unavailable. Please try again.');
   return data;
 }
 
@@ -52,19 +53,29 @@ export function newPayPalAttempt(): PayPalAttempt {
   return { checkoutId: crypto.randomUUID(), checkoutToken: Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('') };
 }
 
-interface PayPalButtonsInstance {
-  render(container: HTMLElement): Promise<void>;
-  close(): Promise<void>;
+// PayPal's hosted card fields (Advanced Card Payments). Card numbers are
+// typed into PayPal-hosted iframes and never reach MatBoss servers.
+interface CardField { render(container: HTMLElement): Promise<void>; close?(): Promise<void>; }
+export interface CardFieldsState {
+  isFormValid: boolean;
+  fields: Record<'cardNameField' | 'cardNumberField' | 'cardExpiryField' | 'cardCvvField', { isValid: boolean; isEmpty: boolean }>;
+}
+export interface CardFieldsInstance {
+  isEligible(): boolean;
+  NameField(options?: { placeholder?: string }): CardField;
+  NumberField(options?: { placeholder?: string }): CardField;
+  ExpiryField(options?: { placeholder?: string }): CardField;
+  CVVField(options?: { placeholder?: string }): CardField;
+  getState(): Promise<CardFieldsState>;
+  submit(): Promise<void>;
 }
 export interface PayPalSdk {
-  Buttons(options: {
-    fundingSource: 'paypal';
-    style: { layout: 'vertical'; color: 'gold'; shape: 'rect'; label: 'subscribe'; height: number };
-    createSubscription: () => Promise<string>;
-    onApprove: (data: { subscriptionID?: string }) => Promise<void>;
-    onCancel: () => void;
-    onError: () => void;
-  }): PayPalButtonsInstance;
+  CardFields(options: {
+    createOrder: () => Promise<string>;
+    onApprove: (data: { orderID: string; liabilityShift?: string }) => Promise<void>;
+    onError: (error: unknown) => void;
+    style?: Record<string, Record<string, string>>;
+  }): CardFieldsInstance;
 }
 const sdkPromises = new Map<string, Promise<PayPalSdk>>();
 export function loadPayPalSdk(clientId: string, currency: 'USD' | 'GBP'): Promise<PayPalSdk> {
@@ -74,17 +85,17 @@ export function loadPayPalSdk(clientId: string, currency: 'USD' | 'GBP'): Promis
   const namespace = `matbossPayPal${currency}`;
   const promise = new Promise<PayPalSdk>((resolve, reject) => {
     const script = document.createElement('script');
-    const params = new URLSearchParams({ 'client-id': clientId, currency, components: 'buttons', vault: 'true', intent: 'subscription' });
+    const params = new URLSearchParams({ 'client-id': clientId, currency, components: 'card-fields', intent: 'capture' });
     script.src = `https://www.paypal.com/sdk/js?${params}`;
     script.dataset.namespace = namespace;
     script.async = true;
-    const fail = () => { window.clearTimeout(timeout); script.remove(); sdkPromises.delete(key); reject(new Error('PayPal could not load. Check your connection and try again.')); };
+    const fail = () => { window.clearTimeout(timeout); script.remove(); sdkPromises.delete(key); reject(new Error('The secure card form could not load. Check your connection and try again.')); };
     const timeout = window.setTimeout(fail, 20000);
     script.onerror = fail;
     script.onload = () => {
       window.clearTimeout(timeout);
       const sdk = (window as unknown as Record<string, PayPalSdk | undefined>)[namespace];
-      if (sdk?.Buttons) resolve(sdk); else fail();
+      if (sdk?.CardFields) resolve(sdk); else fail();
     };
     document.head.appendChild(script);
   });

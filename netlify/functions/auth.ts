@@ -155,18 +155,19 @@ type Membership = {
 
 async function getMembership(email: string): Promise<Membership | null> {
   let paypalMembership: Membership | null = null;
-  // Dedicated PayPal checkouts are maintained by verified PayPal API responses
-  // and webhooks. Stripe-only accounts keep their existing lookup behavior.
+  // Dedicated PayPal card subscriptions are maintained by verified PayPal API
+  // responses, the renewal job and webhooks. Stripe-only accounts keep their
+  // existing lookup behavior.
   const paypalTable = await pool.query("SELECT to_regclass('public.paypal_checkouts') AS name");
   if (paypalTable.rows[0]?.name) {
     const paypal = await pool.query(`SELECT p.status, p.next_billing_time
       FROM paypal_checkouts p JOIN users u ON u.user_id = p.user_id
       WHERE u.email = $1 AND p.paid_at IS NOT NULL
-      ORDER BY (p.status = 'ACTIVE') DESC, p.created_at DESC LIMIT 1`, [email]);
+      ORDER BY (p.status IN ('ACTIVE', 'PAST_DUE')) DESC, p.created_at DESC LIMIT 1`, [email]);
     if (paypal.rows[0]) {
       const subscription = paypal.rows[0];
       paypalMembership = {
-        active: subscription.status === 'ACTIVE',
+        active: subscription.status === 'ACTIVE' || subscription.status === 'PAST_DUE',
         status: String(subscription.status).toLowerCase(),
         plan: 'MatBoss Enrollment Engine (PayPal)',
         current_period_end: subscription.next_billing_time ? new Date(subscription.next_billing_time).toISOString() : null,

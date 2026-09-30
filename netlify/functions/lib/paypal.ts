@@ -1,13 +1,17 @@
 export type PayPalMarket = 'us' | 'uk';
 
 export const PAYPAL_MARKETS = {
-  us: { currency: 'USD', path: '/paypal', planEnv: 'PAYPAL_US_PLAN_ID', locale: 'en-US' },
-  uk: { currency: 'GBP', path: '/uk-paypal', planEnv: 'PAYPAL_UK_PLAN_ID', locale: 'en-GB' },
+  us: { currency: 'USD', path: '/paypal' },
+  uk: { currency: 'GBP', path: '/uk-paypal' },
 } as const;
 
 export const PAYPAL_MONTHLY_MINOR = 19700;
 export const PAYPAL_SETUP_MINOR = 11900;
 export const PAYPAL_TOTAL_MINOR = PAYPAL_MONTHLY_MINOR + PAYPAL_SETUP_MINOR;
+// Declined renewals are retried RENEWAL_RETRY_DAYS apart; after
+// RENEWAL_MAX_ATTEMPTS declines in a row the subscription is suspended.
+export const RENEWAL_MAX_ATTEMPTS = 3;
+export const RENEWAL_RETRY_DAYS = 3;
 
 export class PayPalError extends Error {
   constructor(public status: number, public code: string) {
@@ -47,7 +51,7 @@ async function accessToken() {
 }
 
 export async function paypalRequest<T = any>(path: string, options: { method?: string; body?: unknown; requestId?: string } = {}): Promise<T> {
-  if (!path.startsWith('/v1/')) throw new PayPalError(400, 'INVALID_PATH');
+  if (!/^\/v[123]\//.test(path)) throw new PayPalError(400, 'INVALID_PATH');
   const config = paypalConfig();
   const response = await fetch(`${config.baseUrl}${path}`, {
     method: options.method || 'GET',
@@ -63,7 +67,10 @@ export async function paypalRequest<T = any>(path: string, options: { method?: s
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401) tokenCache = undefined;
-    const code = typeof data.name === 'string' && /^[A-Z_]+$/.test(data.name) ? data.name : 'API_ERROR';
+    // Card declines arrive as UNPROCESSABLE_ENTITY with the reason in details[0].issue.
+    const issue = Array.isArray(data.details) ? data.details[0]?.issue : undefined;
+    const name = typeof issue === 'string' ? issue : data.name;
+    const code = typeof name === 'string' && /^[A-Z0-9_]+$/.test(name) ? name : 'API_ERROR';
     throw new PayPalError(response.status, code);
   }
   return data as T;
@@ -73,12 +80,6 @@ export function resolvePayPalMarket(value: unknown): PayPalMarket | null {
   return value === 'us' || value === 'uk' ? value : null;
 }
 
-export function paypalPlanId(market: PayPalMarket): string {
-  const id = process.env[PAYPAL_MARKETS[market].planEnv]?.trim();
-  if (!id || !/^P-[A-Z0-9]+$/.test(id)) throw new PayPalError(503, 'PLAN_NOT_CONFIGURED');
-  return id;
-}
-
 export function minorAmount(value: unknown): number | null {
   if (typeof value !== 'string' || !/^\d+(\.\d{1,2})?$/.test(value)) return null;
   const [whole, fraction = ''] = value.split('.');
@@ -86,41 +87,103 @@ export function minorAmount(value: unknown): number | null {
   return Number.isSafeInteger(amount) ? amount : null;
 }
 
-export function paypalPlanBody(productId: string, market: PayPalMarket) {
+const money = (minor: number, currency: string) => ({ currency_code: currency, value: (minor / 100).toFixed(2) });
+
+// First charge (setup fee + first month) is paid through PayPal's hosted card
+// fields. The card is saved to the PayPal vault only if that charge succeeds.
+export function initialOrderBody(checkoutId: string, market: PayPalMarket) {
   const currency = PAYPAL_MARKETS[market].currency;
   return {
-    product_id: productId,
-    name: `MatBoss ${market.toUpperCase()} - ${currency}197 monthly + ${currency}119 setup`,
-    description: 'Enrollment Engine: 119 setup plus 197 first month; then 197 monthly until canceled.',
-    status: 'ACTIVE',
-    billing_cycles: [{
-      frequency: { interval_unit: 'MONTH', interval_count: 1 },
-      tenure_type: 'REGULAR', sequence: 1, total_cycles: 0,
-      pricing_scheme: { fixed_price: { value: '197.00', currency_code: currency } },
+    intent: 'CAPTURE',
+    purchase_units: [{
+      reference_id: 'initial',
+      custom_id: checkoutId,
+      description: 'MatBoss Enrollment Engine - setup + first month',
+      soft_descriptor: 'MATBOSS',
+      amount: { ...money(PAYPAL_TOTAL_MINOR, currency), breakdown: { item_total: money(PAYPAL_TOTAL_MINOR, currency) } },
+      items: [
+        { name: 'MatBoss setup (one-time)', quantity: '1', category: 'DIGITAL_GOODS', unit_amount: money(PAYPAL_SETUP_MINOR, currency) },
+        { name: 'MatBoss Enrollment Engine - first month', quantity: '1', category: 'DIGITAL_GOODS', unit_amount: money(PAYPAL_MONTHLY_MINOR, currency) },
+      ],
     }],
-    payment_preferences: {
-      auto_bill_outstanding: true,
-      setup_fee: { value: '119.00', currency_code: currency },
-      setup_fee_failure_action: 'CANCEL',
-      payment_failure_threshold: 3,
+    payment_source: {
+      card: {
+        attributes: {
+          vault: { store_in_vault: 'ON_SUCCESS' },
+          verification: { method: 'SCA_WHEN_REQUIRED' },
+        },
+      },
     },
-    quantity_supported: false,
   };
 }
 
-export function validatePayPalPlan(plan: any, market: PayPalMarket): void {
+// Monthly renewal: merchant-initiated charge against the vaulted card.
+export function renewalOrderBody(checkoutId: string, market: PayPalMarket, cycle: number, attempt: number, vaultId: string, previousCaptureId: string | null) {
   const currency = PAYPAL_MARKETS[market].currency;
-  const cycles = plan.billing_cycles;
-  const cycle = cycles?.[0];
-  const fee = plan.payment_preferences?.setup_fee;
-  if (plan.status !== 'ACTIVE' || cycles?.length !== 1 || cycle.tenure_type !== 'REGULAR'
-    || cycle.frequency?.interval_unit !== 'MONTH' || cycle.frequency?.interval_count !== 1 || cycle.total_cycles !== 0
-    || cycle.pricing_scheme?.fixed_price?.currency_code !== currency || minorAmount(cycle.pricing_scheme?.fixed_price?.value) !== PAYPAL_MONTHLY_MINOR
-    || fee?.currency_code !== currency || minorAmount(fee?.value) !== PAYPAL_SETUP_MINOR
-    || plan.payment_preferences?.setup_fee_failure_action !== 'CANCEL' || plan.quantity_supported === true
-    || (plan.taxes && Number(plan.taxes.percentage) !== 0)) {
-    throw new PayPalError(503, 'PLAN_PRICING_MISMATCH');
+  return {
+    intent: 'CAPTURE',
+    purchase_units: [{
+      reference_id: `cycle-${cycle}`,
+      custom_id: checkoutId,
+      invoice_id: `MB-${checkoutId}-${cycle}-${attempt}`,
+      description: 'MatBoss Enrollment Engine - monthly subscription',
+      soft_descriptor: 'MATBOSS',
+      amount: money(PAYPAL_MONTHLY_MINOR, currency),
+    }],
+    payment_source: {
+      card: {
+        vault_id: vaultId,
+        stored_credential: {
+          payment_initiator: 'MERCHANT', payment_type: 'RECURRING', usage: 'SUBSEQUENT',
+          ...(previousCaptureId ? { previous_transaction_reference: previousCaptureId } : {}),
+        },
+      },
+    },
+  };
+}
+
+// The capture inside a captured order, checked against the checkout and the
+// amount the server expects. Returns null when the order has no capture yet.
+export function orderCapture(order: any, checkoutId: string, market: PayPalMarket, expectedMinor: number) {
+  const unit = order?.purchase_units?.[0];
+  const capture = unit?.payments?.captures?.[0];
+  if (!capture || typeof capture.id !== 'string') return null;
+  if ((capture.custom_id ?? unit.custom_id) !== checkoutId) throw new PayPalError(409, 'ORDER_MISMATCH');
+  if (capture.amount?.currency_code !== PAYPAL_MARKETS[market].currency || minorAmount(capture.amount?.value) !== expectedMinor) {
+    throw new PayPalError(409, 'AMOUNT_MISMATCH');
   }
+  return { id: capture.id as string, status: String(capture.status) };
+}
+
+// 3-D Secure outcome for SCA_WHEN_REQUIRED, following PayPal's recommended
+// actions: continue on YES/POSSIBLE or when the card is not enrolled; stop
+// when an enrolled card failed authentication or the outcome is unknown.
+export function authenticationAllowed(order: any): boolean {
+  const result = order?.payment_source?.card?.authentication_result;
+  if (!result) return true;
+  const shift = result.liability_shift;
+  if (shift === 'YES' || shift === 'POSSIBLE') return true;
+  if (shift === 'UNKNOWN') return false;
+  return result.three_d_secure?.enrollment_status !== 'Y';
+}
+
+// 422 responses that mean "the card was refused" rather than a request bug.
+const DECLINE_CODES = new Set(['INSTRUMENT_DECLINED', 'TRANSACTION_REFUSED', 'CARD_EXPIRED', 'CARD_CLOSED',
+  'PAYER_ACTION_REQUIRED', 'PAYER_CANNOT_PAY', 'PROCESSOR_DECLINED', 'CARD_TYPE_NOT_SUPPORTED',
+  'MAX_NUMBER_OF_PAYMENT_ATTEMPTS_EXCEEDED', 'TRANSACTION_BLOCKED_BY_PAYEE', 'COMPLIANCE_VIOLATION']);
+export function isCardDecline(error: unknown): boolean {
+  return error instanceof PayPalError && error.status === 422 && DECLINE_CODES.has(error.code);
+}
+
+// Calendar-month step that keeps the billing day (clamped to month end).
+export function addMonths(from: Date, months: number): Date {
+  const date = new Date(from);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, last));
+  return date;
 }
 
 export function paypalSiteOrigin(): string {
@@ -135,5 +198,5 @@ export const paypalJson = (status: number, body: unknown) => new Response(JSON.s
 export function paypalFailure(error: unknown): Response {
   // Only safe classifications are logged; no raw exception/request/response dumps.
   console.error('PayPal checkout failed', error instanceof PayPalError ? error.code : 'SERVICE_ERROR');
-  return paypalJson(503, { error: 'PayPal checkout is temporarily unavailable. Please try again.' });
+  return paypalJson(503, { error: 'Card checkout is temporarily unavailable. Please try again.' });
 }

@@ -6,25 +6,27 @@ import { PGlite } from '@electric-sql/pglite';
 
 Object.assign(process.env, {
   PAYPAL_MODE: 'live', PAYPAL_CLIENT_ID: 'fixture-client', PAYPAL_CLIENT_SECRET: 'fixture-secret',
-  PAYPAL_US_PLAN_ID: 'P-USFIXTURE', PAYPAL_UK_PLAN_ID: 'P-UKFIXTURE', PAYPAL_WEBHOOK_ID: 'fixture-webhook',
-  PAYPAL_SITE_URL: 'https://checkout.example.invalid', DATABASE_URL: 'postgres://fixture.invalid/unused',
-  AUTH_SESSION_SECRET: 'fixture-session',
+  PAYPAL_WEBHOOK_ID: 'fixture-webhook', PAYPAL_SITE_URL: 'https://checkout.example.invalid',
+  DATABASE_URL: 'postgres://fixture.invalid/unused', AUTH_SESSION_SECRET: 'fixture-session',
 });
 const db = new PGlite();
 globalThis.__paypalTestDb = db;
-let create, verify, webhook, auth;
-let api;
-const subscriptions = new Map();
-const requests = new Map();
+let create, cardOrder, verify, webhook, renewals, auth;
+const orders = new Map();
+const captures = new Map();
+const requestResults = new Map();
 const calls = [];
-let signatureValid, loseCreateResponse, failProvider, badPlan;
+let signatureValid, failProvider, captureOutcome, renewalOutcome, authResult, loseCaptureResponse, wrongCaptureAmount;
 const password = 'fixture-original-password';
 const hash = `scrypt:fixture:${scryptSync(password, 'fixture', 64).toString('hex')}`;
 const userId = randomUUID();
 const profile = { school_name: 'QA Academy', owner_name: 'QA Owner', email: 'owner@example.invalid', phone: '+15555550123', num_students: '80', current_software: 'None' };
 const attempt = (plan = 'us') => ({ ...profile, password, plan, checkoutId: randomUUID(), checkoutToken: 'ab'.repeat(32) });
+const credentials = body => ({ checkoutId: body.checkoutId, checkoutToken: body.checkoutToken });
 const post = body => new Request('https://checkout.example.invalid/fixture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const payment = (value, currency = 'USD', id = randomUUID(), status = 'COMPLETED') => ({ id, status, amount_with_breakdown: { gross_amount: { value, currency_code: currency } } });
+const json = async response => response.json();
+let sequence = 0;
+const nextId = prefix => `${prefix}${String(++sequence).padStart(12, '0')}`;
 
 async function load(file) {
   const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
@@ -37,47 +39,71 @@ async function load(file) {
   return import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
 }
 
+function captureOrder(order, outcome) {
+  const unit = order.body.purchase_units[0];
+  const amount = wrongCaptureAmount ? { ...unit.amount, value: '1.00' } : { currency_code: unit.amount.currency_code, value: unit.amount.value };
+  const capture = { id: nextId('CAP'), status: outcome === 'pending' ? 'PENDING' : outcome === 'declined-status' ? 'DECLINED' : 'COMPLETED', amount, custom_id: unit.custom_id };
+  captures.set(capture.id, capture);
+  Object.assign(order, {
+    status: 'COMPLETED',
+    purchase_units: [{ ...unit, payments: { captures: [capture] } }],
+    payment_source: { card: { brand: 'VISA', last_digits: '4242', attributes: { vault: { id: 'VAULT-4242', status: 'VAULTED', customer: { id: 'CUST-1' } } } } },
+  });
+  return order;
+}
+
 before(async () => {
   mock.method(console, 'error', () => {});
-  api = await load('netlify/functions/lib/paypal.ts');
+  mock.method(console, 'warn', () => {});
+  mock.method(console, 'log', () => {});
   create = (await load('netlify/functions/create-paypal-subscription.ts')).default;
+  cardOrder = (await load('netlify/functions/paypal-card-order.ts')).default;
   verify = (await load('netlify/functions/verify-paypal-subscription.ts')).default;
   webhook = (await load('netlify/functions/paypal-webhook.ts')).default;
+  renewals = (await load('netlify/functions/paypal-renewals.ts')).default;
   auth = (await load('netlify/functions/auth.ts')).default;
   await db.exec(`CREATE TABLE users (user_id UUID PRIMARY KEY, email TEXT UNIQUE, owner_name TEXT, phone TEXT,
     password_hash TEXT, email_verified_at TIMESTAMPTZ, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`);
   mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input);
     assert.equal(url.origin, 'https://api-m.paypal.com', 'Unexpected external request');
+    assert(!url.pathname.startsWith('/v1/billing'), 'PayPal billing plans/subscriptions must not be used');
+    const method = options.method || 'GET';
     const body = options.body?.startsWith('{') ? JSON.parse(options.body) : options.body;
-    calls.push({ path: url.pathname, body, requestId: options.headers?.['PayPal-Request-Id'] });
+    const requestId = options.headers?.['PayPal-Request-Id'];
+    calls.push({ method, path: url.pathname, body, requestId });
     if (failProvider) return Response.json({ name: 'INTERNAL_SERVER_ERROR', secret: 'fixture-secret' }, { status: 500 });
     if (url.pathname === '/v1/oauth2/token') return Response.json({ access_token: 'fixture-access-token', expires_in: 300 });
-    if (url.pathname.startsWith('/v1/billing/plans/')) {
-      const market = url.pathname.endsWith('P-UKFIXTURE') ? 'uk' : 'us';
-      const plan = api.paypalPlanBody('PROD-FIXTURE', market);
-      if (badPlan) plan.payment_preferences.setup_fee.value = '1.00';
-      return Response.json(plan);
-    }
-    if (url.pathname === '/v1/billing/subscriptions' && options.method === 'POST') {
-      const requestId = options.headers['PayPal-Request-Id'];
-      let subscription = requests.get(requestId);
-      if (!subscription) {
-        subscription = { id: `I-${String(subscriptions.size + 1).padStart(12, '0')}`, status: 'APPROVAL_PENDING',
-          plan_id: body.plan_id, custom_id: body.custom_id, request: body, transactions: [] };
-        subscriptions.set(subscription.id, subscription); requests.set(requestId, subscription);
-      } else assert.deepEqual(body, subscription.request);
-      if (loseCreateResponse) { loseCreateResponse = false; throw new Error('Simulated lost response'); }
-      return Response.json(subscription);
-    }
-    if (url.pathname.startsWith('/v1/billing/subscriptions/')) {
-      const id = url.pathname.split('/')[4];
-      const subscription = subscriptions.get(id);
-      assert(subscription, 'Unexpected subscription ID');
-      return Response.json(url.pathname.endsWith('/transactions') ? { transactions: subscription.transactions } : subscription);
-    }
     if (url.pathname === '/v1/notifications/verify-webhook-signature') return Response.json({ verification_status: signatureValid ? 'SUCCESS' : 'FAILURE' });
-    throw new Error('Unexpected PayPal operation');
+    if (requestId && requestResults.has(requestId)) return Response.json(requestResults.get(requestId));
+
+    if (url.pathname === '/v2/checkout/orders' && method === 'POST') {
+      const card = body.payment_source.card;
+      const order = { id: nextId('ORD'), status: 'CREATED', body, purchase_units: body.purchase_units };
+      orders.set(order.id, order);
+      if (card.vault_id) {
+        if (renewalOutcome === 'transient') return Response.json({ name: 'INTERNAL_SERVER_ERROR' }, { status: 500 });
+        if (renewalOutcome === 'decline') return Response.json({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'INSTRUMENT_DECLINED' }] }, { status: 422 });
+        captureOrder(order, renewalOutcome);
+      }
+      if (requestId) requestResults.set(requestId, order);
+      return Response.json(order);
+    }
+    const orderMatch = url.pathname.match(/^\/v2\/checkout\/orders\/([A-Z0-9]+)(\/capture)?$/);
+    if (orderMatch) {
+      const order = orders.get(orderMatch[1]);
+      if (!order) return Response.json({ name: 'RESOURCE_NOT_FOUND' }, { status: 404 });
+      if (!orderMatch[2]) return Response.json(authResult ? { ...order, payment_source: { card: { authentication_result: authResult } } } : order);
+      if (order.status === 'COMPLETED') return Response.json({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'ORDER_ALREADY_CAPTURED' }] }, { status: 422 });
+      if (captureOutcome === 'decline') return Response.json({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'INSTRUMENT_DECLINED' }] }, { status: 422 });
+      captureOrder(order, captureOutcome);
+      requestResults.set(requestId, order);
+      if (loseCaptureResponse) { loseCaptureResponse = false; throw new Error('Simulated lost response'); }
+      return Response.json(order);
+    }
+    const captureMatch = url.pathname.match(/^\/v2\/payments\/captures\/([A-Z0-9]+)$/);
+    if (captureMatch) return Response.json(captures.get(captureMatch[1]));
+    throw new Error(`Unexpected PayPal operation ${method} ${url.pathname}`);
   });
   // Initialize the real table DDL without exercising valid account creation.
   await create(post(attempt()), {});
@@ -86,100 +112,173 @@ beforeEach(async () => {
   await db.exec('TRUNCATE users CASCADE');
   await db.query(`INSERT INTO users (user_id, email, owner_name, phone, password_hash, email_verified_at, status)
     VALUES ($1,$2,$3,$4,$5,NOW(),'verified')`, [userId, profile.email, profile.owner_name, profile.phone, hash]);
-  subscriptions.clear(); requests.clear(); calls.length = 0;
-  signatureValid = true; loseCreateResponse = false; failProvider = false; badPlan = false;
+  orders.clear(); captures.clear(); requestResults.clear(); calls.length = 0;
+  signatureValid = true; failProvider = false; captureOutcome = 'complete'; renewalOutcome = 'complete';
+  authResult = undefined; loseCaptureResponse = false; wrongCaptureAmount = false;
   delete globalThis.__paypalTestStripe;
   delete process.env.STRIPE_SECRET_KEY;
 });
 after(async () => { await db.close(); mock.restoreAll(); });
 
-for (const [market, currency] of [['us', 'USD'], ['uk', 'GBP']]) {
-  test(`${market}: server owns subscription pricing, currency, and return route`, async () => {
-    const body = { ...attempt(market), amount: '1.00', plan_id: 'P-ATTACKER' };
-    const response = await create(post(body), {});
-    assert.equal(response.status, 200);
-    const data = await response.json();
-    assert.equal(data.currency, currency); assert.equal(data.status, 'approval_pending');
-    const request = calls.find(c => c.path === '/v1/billing/subscriptions');
-    assert.equal(request.body.plan_id, market === 'uk' ? 'P-UKFIXTURE' : 'P-USFIXTURE');
-    assert.equal(request.body.custom_id, body.checkoutId);
-    assert.equal(request.body.application_context.return_url, `https://checkout.example.invalid/${market === 'uk' ? 'uk-paypal' : 'paypal'}?paypal_return=1&checkout_id=${body.checkoutId}`);
-    assert.equal(request.requestId, body.checkoutId);
-    const saved = (await db.query('SELECT * FROM paypal_checkouts')).rows[0];
+async function startCheckout(plan = 'us') {
+  const body = attempt(plan);
+  const opened = await json(await create(post(body), {}));
+  return { body, opened };
+}
+async function orderFor(body) {
+  const response = await cardOrder(post({ ...credentials(body), action: 'create' }), {});
+  assert.equal(response.status, 200);
+  return (await json(response)).orderId;
+}
+const capture = (body, orderId) => cardOrder(post({ ...credentials(body), action: 'capture', orderId }), {});
+async function paidCheckout(plan = 'us') {
+  const { body } = await startCheckout(plan);
+  const result = await json(await capture(body, await orderFor(body)));
+  assert.equal(result.status, 'succeeded');
+  return body;
+}
+const row = async body => (await db.query('SELECT * FROM paypal_checkouts WHERE checkout_id = $1', [body.checkoutId])).rows[0];
+
+for (const [market, currency, symbolValue] of [['us', 'USD', '316.00'], ['uk', 'GBP', '316.00']]) {
+  test(`${market}: card order uses server pricing and saves the card, with no PayPal login or plan`, async () => {
+    const { body, opened } = await startCheckout(market);
+    assert.equal(opened.status, 'payment_required'); assert.equal(opened.currency, currency);
+    const orderId = await (async () => {
+      const response = await cardOrder(post({ ...credentials(body), action: 'create', amount: '1.00', currency: 'EUR' }), {});
+      return (await json(response)).orderId;
+    })();
+    const request = calls.find(c => c.path === '/v2/checkout/orders' && c.method === 'POST').body;
+    const unit = request.purchase_units[0];
+    assert.equal(unit.amount.value, symbolValue); assert.equal(unit.amount.currency_code, currency);
+    assert.deepEqual(unit.items.map(item => item.unit_amount.value), ['119.00', '197.00']);
+    assert.equal(unit.custom_id, body.checkoutId);
+    assert.deepEqual(request.payment_source.card.attributes, { vault: { store_in_vault: 'ON_SUCCESS' }, verification: { method: 'SCA_WHEN_REQUIRED' } });
+    assert(!('paypal' in request.payment_source), 'No PayPal wallet payment source');
+    const result = await json(await capture(body, orderId));
+    assert.equal(result.status, 'succeeded'); assert.equal(result.profile.email, profile.email);
+    assert.deepEqual(result.card, { brand: 'VISA', last4: '4242' });
+    const saved = await row(body);
+    assert.equal(saved.vault_id, 'VAULT-4242'); assert.equal(saved.cycles_paid, 1); assert.equal(saved.status, 'ACTIVE');
+    const nextBilling = new Date(saved.next_billing_time), paidAt = new Date(saved.paid_at);
+    assert.equal((nextBilling.getUTCMonth() - paidAt.getUTCMonth() + 12) % 12, 1);
     assert(!JSON.stringify(saved).includes(password)); assert.notEqual(saved.token_hash, body.checkoutToken);
-    assert(!JSON.stringify(data).includes('fixture-secret'));
+    assert(!JSON.stringify(result).includes('fixture-secret'));
   });
 }
-test('Wrong password, unverified accounts, invalid plans, and malformed request bodies are rejected', async () => {
+test('Wrong password, unverified accounts, invalid markets, and malformed request bodies are rejected', async () => {
   assert.equal((await create(post({ ...attempt(), password: 'wrong-password' }), {})).status, 401);
   assert.equal((await create(post({ ...attempt(), plan: 'eu' }), {})).status, 400);
   assert.equal((await create(post(null), {})).status, 400);
   assert.equal((await create(new Request('https://checkout.example.invalid'), {})).status, 405);
+  assert.equal((await cardOrder(post({ checkoutId: randomUUID(), checkoutToken: 'ab'.repeat(32), action: 'create' }), {})).status, 403);
   await db.query('UPDATE users SET email_verified_at = NULL, status = $1', ['pending_verification']);
   assert.equal((await create(post(attempt()), {})).status, 403);
-  assert.equal(subscriptions.size, 0);
+  assert.equal(orders.size, 0);
 });
-test('A misconfigured PayPal plan cannot charge an amount different from the page', async () => {
-  badPlan = true;
-  assert.equal((await create(post(attempt()), {})).status, 503);
-  assert.equal(subscriptions.size, 0);
+test('A declined card can be retried with another card on a fresh order', async () => {
+  const { body } = await startCheckout();
+  captureOutcome = 'decline';
+  const declined = await capture(body, await orderFor(body));
+  assert.equal(declined.status, 402); assert.match((await json(declined)).error, /declined/);
+  assert.equal((await json(await verify(post(credentials(body)), {}))).status, 'payment_required');
+  captureOutcome = 'complete';
+  assert.equal((await json(await capture(body, await orderFor(body)))).status, 'succeeded');
 });
-test('Retry and reload resume one subscription without saving the account password', async () => {
-  const body = attempt();
-  const first = await (await create(post(body), {})).json();
-  const second = await (await create(post({ ...body, password: undefined, email: 'changed@example.invalid' }), {})).json();
-  assert.equal(first.subscriptionId, second.subscriptionId);
-  assert.equal(subscriptions.size, 1);
-  assert.equal(calls.filter(c => c.path === '/v1/billing/subscriptions').length, 1);
+test('Failed 3-D Secure authentication is not captured', async () => {
+  const { body } = await startCheckout('uk');
+  authResult = { liability_shift: 'NO', three_d_secure: { enrollment_status: 'Y', authentication_status: 'N' } };
+  const response = await capture(body, await orderFor(body));
+  assert.equal(response.status, 402);
+  assert.equal(calls.filter(c => c.path.endsWith('/capture')).length, 0);
+  authResult = { liability_shift: 'POSSIBLE', three_d_secure: { enrollment_status: 'Y', authentication_status: 'Y' } };
+  assert.equal((await json(await capture(body, await orderFor(body)))).status, 'succeeded');
 });
-test('Lost creation responses retry the same PayPal request ID and body', async () => {
-  const body = attempt(); loseCreateResponse = true;
-  assert.equal((await create(post(body), {})).status, 503);
-  assert.equal((await create(post(body), {})).status, 200);
-  assert.equal(subscriptions.size, 1);
-  const creates = calls.filter(c => c.path === '/v1/billing/subscriptions');
-  assert.equal(creates.length, 2); assert.deepEqual(creates[0], creates[1]);
+test('Only the latest order of the owning checkout can be captured, and only once', async () => {
+  const { body } = await startCheckout();
+  const stale = await orderFor(body);
+  const latest = await orderFor(body);
+  assert.equal((await json(await capture(body, stale))).status, 'payment_required');
+  assert.equal(calls.filter(c => c.path.endsWith('/capture')).length, 0);
+  assert.equal((await capture({ ...body, checkoutToken: 'cd'.repeat(32) }, latest)).status, 403);
+  const other = (await startCheckout()).body;
+  assert.equal((await json(await capture(other, latest))).status, 'payment_required');
+  assert.equal((await json(await capture(body, latest))).status, 'succeeded');
+  assert.equal((await json(await capture(body, latest))).status, 'succeeded');
+  assert.equal(calls.filter(c => c.path.endsWith('/capture')).length, 1);
+  assert.equal((await cardOrder(post({ ...credentials(body), action: 'create' }), {})).status, 409);
+  assert.equal((await create(post(attempt()), {})).status, 409, 'A second subscription for the same plan is refused');
 });
-test('Checkout capabilities prevent another browser from claiming a payment', async () => {
-  const body = attempt(); await create(post(body), {});
-  const wrong = { ...body, checkoutToken: 'cd'.repeat(32) };
-  assert.equal((await verify(post(wrong), {})).status, 403);
-  assert.equal((await create(post(wrong), {})).status, 403);
-  assert.equal((await create(post({ ...body, plan: 'uk' }), {})).status, 403);
+test('A lost capture response is reconciled without charging again', async () => {
+  const { body } = await startCheckout();
+  const orderId = await orderFor(body);
+  loseCaptureResponse = true;
+  assert.equal((await capture(body, orderId)).status, 503);
+  assert.equal((await row(body)).status, 'CAPTURING');
+  const result = await json(await verify(post(credentials(body)), {}));
+  assert.equal(result.status, 'succeeded');
+  assert.equal(calls.filter(c => c.path.endsWith('/capture')).length, 1);
 });
-test('Approval or activation does not grant onboarding without both settled initial payments', async () => {
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'ACTIVE';
-  for (const transactions of [[], [payment('119.00')], [payment('197.00')], [payment('316.00', 'GBP')],
-    [payment('316.00', 'USD', 'pending', 'PENDING')], [payment('315.00')]]) {
-    subscription.transactions = transactions;
-    const result = await (await verify(post(body), {})).json();
-    assert.equal(result.status, 'processing'); assert.equal(result.profile, undefined);
+test('A pending card payment grants onboarding only after it completes', async () => {
+  const { body } = await startCheckout();
+  captureOutcome = 'pending';
+  const pending = await json(await capture(body, await orderFor(body)));
+  assert.equal(pending.status, 'processing'); assert.equal(pending.profile, undefined);
+  assert.equal((await json(await verify(post(credentials(body)), {}))).status, 'processing');
+  const saved = await row(body);
+  captures.get(saved.capture_id).status = 'COMPLETED';
+  const done = await json(await verify(post(credentials(body)), {}));
+  assert.equal(done.status, 'succeeded'); assert(done.paidAt);
+});
+test('A capture for the wrong amount never grants access', async () => {
+  const { body } = await startCheckout();
+  wrongCaptureAmount = true;
+  assert.equal((await capture(body, await orderFor(body))).status, 503);
+  const saved = await row(body);
+  assert.equal(saved.paid_at, null);
+});
+test('Monthly renewal charges the saved card once per cycle as a merchant-initiated payment', async () => {
+  const body = await paidCheckout('uk');
+  const initial = await row(body);
+  await renewals();
+  assert.equal(calls.filter(c => c.body?.payment_source?.card?.vault_id).length, 0, 'Nothing is due yet');
+  await db.query("UPDATE paypal_checkouts SET next_billing_time = NOW() - INTERVAL '1 minute' WHERE checkout_id = $1", [body.checkoutId]);
+  await renewals();
+  await renewals();
+  const renewalsSent = calls.filter(c => c.body?.payment_source?.card?.vault_id);
+  assert.equal(renewalsSent.length, 1);
+  const request = renewalsSent[0].body;
+  assert.equal(request.purchase_units[0].amount.value, '197.00'); assert.equal(request.purchase_units[0].amount.currency_code, 'GBP');
+  assert.deepEqual(request.payment_source.card, { vault_id: 'VAULT-4242', stored_credential: {
+    payment_initiator: 'MERCHANT', payment_type: 'RECURRING', usage: 'SUBSEQUENT', previous_transaction_reference: initial.capture_id } });
+  const renewed = await row(body);
+  assert.equal(renewed.cycles_paid, 2); assert.equal(renewed.status, 'ACTIVE');
+  const months = (new Date(renewed.next_billing_time).getUTCFullYear() - new Date(renewed.paid_at).getUTCFullYear()) * 12
+    + new Date(renewed.next_billing_time).getUTCMonth() - new Date(renewed.paid_at).getUTCMonth();
+  assert.equal(months, 2);
+});
+test('Declined renewals retry on a new request each attempt, then suspend', async () => {
+  const body = await paidCheckout();
+  renewalOutcome = 'decline';
+  for (const expected of ['PAST_DUE', 'PAST_DUE', 'SUSPENDED']) {
+    await db.query("UPDATE paypal_checkouts SET next_billing_time = NOW() - INTERVAL '1 minute', retry_at = NULL WHERE checkout_id = $1", [body.checkoutId]);
+    await renewals();
+    assert.equal((await row(body)).status, expected);
   }
-  subscription.transactions = [payment('119.00'), payment('197.00')];
-  const result = await (await verify(post(body), {})).json();
-  assert.equal(result.status, 'succeeded'); assert.equal(result.profile.email, profile.email); assert(result.paidAt);
+  const ids = calls.filter(c => c.body?.payment_source?.card?.vault_id).map(c => c.requestId);
+  assert.equal(new Set(ids).size, 3);
+  assert.equal((await json(await verify(post(credentials(body)), {}))).status, 'stopped');
 });
-test('Duplicate transaction IDs do not count twice toward the initial payment', async () => {
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'ACTIVE';
-  const transaction = payment('197.00'); subscription.transactions = [transaction, transaction];
-  assert.equal((await (await verify(post(body), {})).json()).status, 'processing');
-});
-test('A subscription with a mismatched plan or checkout association cannot grant access', async () => {
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'ACTIVE'; subscription.transactions = [payment('316.00')];
-  subscription.custom_id = randomUUID();
-  assert.equal((await verify(post(body), {})).status, 503);
-  subscription.custom_id = body.checkoutId; subscription.plan_id = 'P-WRONG';
-  assert.equal((await verify(post(body), {})).status, 503);
-});
-test('Expired unrecorded attempts and duplicate active subscriptions cannot create another subscription', async () => {
-  const body = attempt(); loseCreateResponse = true; await create(post(body), {});
-  await db.query("UPDATE paypal_checkouts SET created_at = NOW() - INTERVAL '3 days'");
-  assert.equal((await create(post(body), {})).status, 409);
-  await db.query("UPDATE paypal_checkouts SET status = 'ACTIVE'");
-  assert.equal((await create(post(attempt()), {})).status, 409);
+test('Provider outages during renewal retry the same request without counting a decline', async () => {
+  const body = await paidCheckout();
+  await db.query("UPDATE paypal_checkouts SET next_billing_time = NOW() - INTERVAL '1 minute' WHERE checkout_id = $1", [body.checkoutId]);
+  renewalOutcome = 'transient';
+  await renewals();
+  assert.equal((await row(body)).renewal_attempts, 0);
+  renewalOutcome = 'complete';
+  await renewals();
+  const ids = calls.filter(c => c.body?.payment_source?.card?.vault_id).map(c => c.requestId);
+  assert.equal(ids.length, 2); assert.equal(ids[0], ids[1]);
+  assert.equal((await row(body)).cycles_paid, 2);
 });
 function webhookRequest(event, signed = true) {
   const req = post(event);
@@ -187,49 +286,53 @@ function webhookRequest(event, signed = true) {
   return req;
 }
 test('Webhooks reject missing or invalid signatures before changing payment state', async () => {
-  const event = { id: 'WH-FIXTURE', event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id: 'I-FIXTURE' } };
+  const event = { id: 'WH-FIXTURE', event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'CAPFIXTURE0001' } };
   assert.equal((await webhook(webhookRequest(event, false), {})).status, 400);
   signatureValid = false;
   assert.equal((await webhook(webhookRequest(event), {})).status, 400);
 });
-test('Verified webhook redelivery uses current provider state and reports retryable API failures', async () => {
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'CANCELLED';
-  const event = { id: 'WH-FIXTURE', event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id: data.subscriptionId, status: 'ACTIVE' } };
+test('Verified webhooks apply current capture state and report retryable API failures', async () => {
+  const { body } = await startCheckout();
+  captureOutcome = 'pending';
+  await capture(body, await orderFor(body));
+  const { capture_id: captureId } = await row(body);
+  // The event claims COMPLETED but PayPal still reports PENDING: stay pending.
+  const event = { id: 'WH-FIXTURE', event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: captureId, status: 'COMPLETED' } };
+  assert.equal((await webhook(webhookRequest(event), {})).status, 200);
+  assert.equal((await row(body)).status, 'PENDING');
+  captures.get(captureId).status = 'COMPLETED';
   assert.equal((await webhook(webhookRequest(event), {})).status, 200);
   assert.equal((await webhook(webhookRequest(event), {})).status, 200);
-  assert.equal((await (await verify(post(body), {})).json()).status, 'stopped');
+  assert.equal((await row(body)).status, 'ACTIVE');
   failProvider = true;
   const response = await webhook(webhookRequest(event), {});
   assert.equal(response.status, 503);
   const text = await response.text(); assert(!text.includes('fixture-secret')); assert(!text.includes('fixture-access-token'));
 });
-test('Dashboard membership recognizes a paid PayPal subscription without calling Stripe', async () => {
+test('Dashboard membership recognizes a paid card subscription without calling Stripe', async () => {
   process.env.STRIPE_SECRET_KEY = 'fixture-stripe';
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'ACTIVE'; subscription.transactions = [payment('316.00')];
-  subscription.billing_info = { next_billing_time: '2026-11-01T00:00:00Z' };
-  await verify(post(body), {});
-  const loggedIn = await (await auth(post({ action: 'login', email: profile.email, password }), {})).json();
+  const body = await paidCheckout();
+  const saved = await row(body);
+  const loggedIn = await json(await auth(post({ action: 'login', email: profile.email, password }), {}));
   const response = await auth(post({ action: 'me', token: loggedIn.token }), {});
   assert.equal(response.status, 200);
-  const result = await response.json(); assert.equal(result.membership.active, true); assert.match(result.membership.plan, /PayPal/);
-  assert.equal(result.membership.current_period_end, '2026-11-01T00:00:00.000Z');
+  const result = await json(response); assert.equal(result.membership.active, true); assert.match(result.membership.plan, /PayPal/);
+  assert.equal(result.membership.current_period_end, new Date(saved.next_billing_time).toISOString());
 });
-
-test('A canceled PayPal subscription does not hide an active Stripe membership', async () => {
-  const body = attempt(); const data = await (await create(post(body), {})).json();
-  const subscription = subscriptions.get(data.subscriptionId); subscription.status = 'ACTIVE'; subscription.transactions = [payment('316.00')];
-  await verify(post(body), {}); subscription.status = 'CANCELLED'; await verify(post(body), {});
+test('A canceled card subscription does not hide an active Stripe membership', async () => {
+  const body = await paidCheckout();
+  await db.query("UPDATE paypal_checkouts SET status = 'CANCELLED' WHERE checkout_id = $1", [body.checkoutId]);
   process.env.STRIPE_SECRET_KEY = 'fixture-stripe';
   globalThis.__paypalTestStripe = {
     customers: { list: async () => ({ data: [{ id: 'cus_fixture' }] }) },
     subscriptions: { list: async () => ({ data: [{ status: 'active', current_period_end: 1793491200, items: { data: [{ price: { nickname: 'Stripe membership' } }] } }] }) },
   };
-  const loggedIn = await (await auth(post({ action: 'login', email: profile.email, password }), {})).json();
-  const result = await (await auth(post({ action: 'me', token: loggedIn.token }), {})).json();
+  const loggedIn = await json(await auth(post({ action: 'login', email: profile.email, password }), {}));
+  const result = await json(await auth(post({ action: 'me', token: loggedIn.token }), {}));
   assert.equal(result.membership.active, true); assert.equal(result.membership.plan, 'Stripe membership');
   delete process.env.STRIPE_SECRET_KEY;
-  const canceled = await (await auth(post({ action: 'me', token: loggedIn.token }), {})).json();
+  const canceled = await json(await auth(post({ action: 'me', token: loggedIn.token }), {}));
   assert.equal(canceled.membership.active, false); assert.equal(canceled.membership.status, 'cancelled');
+  await renewals();
+  assert.equal(calls.filter(c => c.body?.payment_source?.card?.vault_id).length, 0, 'Canceled subscriptions are never charged');
 });

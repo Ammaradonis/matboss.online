@@ -54,7 +54,7 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
         paypal_subscription_id: state.subscriptionId || undefined, payment_completed_at: state.paidAt });
       navigate('/onboarding?payment_status=success&source=paypal', { replace: true });
     }
-    if (state.status === 'stopped') setNotice('This PayPal subscription is canceled, suspended, or expired. Contact support if you need help restoring it.');
+    if (state.status === 'stopped') setNotice('This subscription is canceled or suspended. Contact support if you need help restoring it.');
     if (state.status === 'succeeded' || state.status === 'stopped') setPolling(false);
   }, [navigate, pricing.currency]);
 
@@ -70,17 +70,13 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
   }, [attempt, applyCheckout]);
 
   useEffect(() => {
-    if (!attempt) {
-      if (new URLSearchParams(location.search).has('paypal_return')) setError('We could not restore this checkout. Return to the original browser tab to check your payment, or contact support.');
-      return;
-    }
-    // Resume the same server-side subscription after reload or PayPal redirect.
+    if (!attempt) return;
+    // Resume the same server-side checkout after a reload.
     void checkStatus().then(result => {
-      if (result?.status === 'processing' || (result?.status === 'approval_pending' && new URLSearchParams(location.search).has('paypal_return'))) {
-        pollCount.current = 0; setPolling(true);
-      }
+      if (result?.status === 'processing') { pollCount.current = 0; setPolling(true); }
     });
-  }, [attempt, checkStatus]);
+    // Only on mount: later attempts are started by submit().
+  }, []);
 
   useEffect(() => {
     if (!polling) return;
@@ -91,13 +87,13 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
     return () => window.clearInterval(timer);
   }, [polling, checkStatus]);
 
-  const onApproved = useCallback(async () => {
-    const result = await checkStatus();
-    if (result?.status === 'processing' || result?.status === 'approval_pending') {
-      setNotice('PayPal is confirming your subscription and first payments. We will continue once both payments have cleared.');
+  const onPaymentResult = useCallback((state: PayPalCheckoutState) => {
+    applyCheckout(state);
+    if (state.status === 'processing') {
+      setNotice('Your card payment is being confirmed. Onboarding starts as soon as it clears.');
       pollCount.current = 0; setPolling(true);
     }
-  }, [checkStatus]);
+  }, [applyCheckout]);
 
   const change = (name: keyof PayPalProfile, value: string) => {
     setProfile(previous => ({ ...previous, [name]: value }));
@@ -141,7 +137,7 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
       setAttempt(current);
       const result = await paypalApi('create-paypal-subscription', { ...profile, ...current, plan: market, password });
       applyCheckout(result); setPassword('');
-      setNotice('Your account is ready. Approve your subscription with PayPal below.');
+      setNotice('Your account is ready. Enter your card details below.');
       window.setTimeout(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (err) { setError(err instanceof Error ? err.message : 'Checkout could not be started. Please try again.'); }
     finally { inFlight.current = false; setBusy(false); setRestoring(false); }
@@ -178,7 +174,7 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
                 </div>
               </div>
               <form onSubmit={submit} className="space-y-4 px-4 py-5 sm:px-6 sm:py-6" noValidate>
-                <div className="rounded-2xl border border-white/5 bg-dojo-carbon/35 p-4 text-xs leading-relaxed text-gray-400">Enter your academy details first, then approve your subscription securely with PayPal.</div>
+                <div className="rounded-2xl border border-white/5 bg-dojo-carbon/35 p-4 text-xs leading-relaxed text-gray-400">Enter your academy details first, then pay securely by credit or debit card.</div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{field('school_name', 'School Name', pricing.schoolPlaceholder)}{field('owner_name', 'Owner Name', 'Full name')}</div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{field('email', 'Email', 'you@yourdojo.com', 'email')}{field('phone', 'Phone', pricing.phonePlaceholder, 'tel')}</div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{field('num_students', 'Current Students', 'e.g. 80', 'number')}{field('current_software', 'Current Software', pricing.softwarePlaceholder)}</div>
@@ -202,30 +198,30 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
                 )}
                 {notice && <p role="status" className="text-sm text-gray-300">{notice}</p>}
                 {error && <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
-                {restoring && <p role="status" className="text-sm text-gray-400">Restoring your PayPal checkout…</p>}
+                {restoring && <p role="status" className="text-sm text-gray-400">Restoring your checkout…</p>}
                 {!locked && <button type="submit" disabled={busy || restoring} className="w-full rounded-xl bg-dojo-red py-3.5 text-lg font-heading tracking-wider text-white transition-all hover:bg-dojo-crimson disabled:opacity-50">
-                  {busy ? 'Preparing checkout…' : accountState === 'otp' ? 'Verify Email' : accountState === 'ready' ? 'Continue to PayPal' : 'Create Account'}</button>}
+                  {busy ? 'Preparing checkout…' : accountState === 'otp' ? 'Verify Email' : accountState === 'ready' ? 'Continue to Payment' : 'Create Account'}</button>}
               </form>
-              {checkout?.subscriptionId && <div ref={panel} className="px-4 pb-6 sm:px-6" id="paypal-payment">
-                <div className="border-t border-white/5 pt-6"><p className="mb-4 text-xs font-mono uppercase tracking-widest text-dojo-gold">Secure PayPal Subscription</p>
-                  {checkout.status === 'approval_pending' && <PayPalPaymentForm checkout={checkout} symbol={pricing.symbol} onApproved={onApproved} />}
+              {checkout?.subscriptionId && attempt && <div ref={panel} className="px-4 pb-6 sm:px-6" id="paypal-payment">
+                <div className="border-t border-white/5 pt-6"><p className="mb-4 text-xs font-mono uppercase tracking-widest text-dojo-gold">Secure Card Payment</p>
+                  {checkout.status === 'payment_required' && <PayPalPaymentForm checkout={checkout} attempt={attempt} symbol={pricing.symbol} onResult={onPaymentResult} />}
                   {checkout.status === 'processing' && <div role="status" className="rounded-xl border border-dojo-gold/30 bg-dojo-gold/10 p-4 text-sm leading-relaxed text-gray-300">
-                    PayPal is confirming your first payments. Your setup fee and first month must both clear before onboarding starts. You can check again here without starting another subscription.
+                    Your card payment is being confirmed. Onboarding starts as soon as the {pricing.symbol}316 payment clears. You can check again here without being charged twice.
                   </div>}
-                  {checkout.status !== 'succeeded' && <button type="button" disabled={busy} onClick={() => { void checkStatus(); }} className="mt-4 w-full rounded-xl border border-white/10 px-4 py-3 text-sm text-white hover:bg-white/5 disabled:opacity-50">{busy ? 'Checking payment…' : 'Check payment status'}</button>}
+                  {checkout.status === 'processing' && <button type="button" disabled={busy} onClick={() => { void checkStatus(); }} className="mt-4 w-full rounded-xl border border-white/10 px-4 py-3 text-sm text-white hover:bg-white/5 disabled:opacity-50">{busy ? 'Checking payment…' : 'Check payment status'}</button>}
                 </div>
               </div>}
             </div>
           </div>
           <aside className="order-1 space-y-4 lg:order-2 lg:sticky lg:top-24">
             <div className="rounded-2xl border border-dojo-red/15 bg-dojo-dark/80 p-5"><p className="mb-3 text-xs font-mono uppercase tracking-widest text-dojo-gold">Smooth Deployment</p>
-              <ul className="space-y-3 text-sm leading-relaxed text-gray-300">{['Complete the academy profile once.', 'Approve your subscription securely with PayPal.', 'We start mapping your enrollment leaks within 24 hours of payment clearing.'].map(step => <li key={step} className="flex gap-3"><span className="text-dojo-red">✓</span>{step}</li>)}</ul></div>
+              <ul className="space-y-3 text-sm leading-relaxed text-gray-300">{['Complete the academy profile once.', 'Pay securely by credit or debit card. No PayPal account needed.', 'We start mapping your enrollment leaks within 24 hours of payment clearing.'].map(step => <li key={step} className="flex gap-3"><span className="text-dojo-red">✓</span>{step}</li>)}</ul></div>
             <div className="rounded-2xl border border-white/5 bg-dojo-dark/80 p-5"><p className="mb-3 text-xs font-mono uppercase tracking-widest text-gray-500">Order Summary</p>
               <div className="mb-2 flex justify-between text-sm"><span className="text-gray-400">First month</span><span className="font-mono text-white">{pricing.symbol}197</span></div>
               <div className="mb-2 flex justify-between text-sm"><span className="text-gray-400">Setup</span><span className="font-mono text-white">{pricing.symbol}119</span></div>
               <div className="mt-3 border-t border-white/5 pt-3"><div className="flex items-center justify-between"><span className="text-sm font-semibold text-white">Due today</span><span className="font-heading text-xl text-dojo-red">{pricing.symbol}316</span></div>
-                <p className="mt-2 text-[11px] leading-relaxed text-gray-500">After checkout, billing continues at {pricing.symbol}197/month through PayPal until canceled.</p></div></div>
-            <div className="rounded-2xl border border-white/5 bg-dojo-dark/80 p-5"><div className="flex flex-wrap gap-2">{['Secure PayPal Checkout', 'No Long-Term Contracts', 'Live Within 72 Hours'].map(signal => <span key={signal} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-gray-400">{signal}</span>)}</div></div>
+                <p className="mt-2 text-[11px] leading-relaxed text-gray-500">After checkout, the same card is charged {pricing.symbol}197/month until canceled.</p></div></div>
+            <div className="rounded-2xl border border-white/5 bg-dojo-dark/80 p-5"><div className="flex flex-wrap gap-2">{['Secure Card Checkout', 'No Long-Term Contracts', 'Live Within 72 Hours'].map(signal => <span key={signal} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-gray-400">{signal}</span>)}</div></div>
           </aside>
         </div>
       </div>

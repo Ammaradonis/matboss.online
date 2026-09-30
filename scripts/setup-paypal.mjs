@@ -53,14 +53,12 @@ if (!clientId || !clientSecret) {
   process.exit(1);
 }
 
-// Ignore resource IDs until env.txt explicitly identifies them as Live. This
-// prevents old sandbox product, plan, and webhook IDs from being reused.
+// Ignore the webhook ID until env.txt explicitly identifies it as Live. This
+// prevents an old sandbox webhook ID from being reused.
 process.env.PAYPAL_MODE = 'live';
 process.env.PAYPAL_CLIENT_ID = clientId;
 process.env.PAYPAL_CLIENT_SECRET = clientSecret;
-for (const key of ['PAYPAL_PRODUCT_ID', 'PAYPAL_US_PLAN_ID', 'PAYPAL_UK_PLAN_ID', 'PAYPAL_WEBHOOK_ID']) {
-  process.env[key] = hasLiveResourceIds ? source.get(key) || '' : '';
-}
+process.env.PAYPAL_WEBHOOK_ID = hasLiveResourceIds ? source.get('PAYPAL_WEBHOOK_ID') || '' : '';
 const local = readEnv(localEnvPath);
 process.env.PAYPAL_SITE_URL = source.get('PAYPAL_SITE_URL') || local.get('PAYPAL_SITE_URL') || 'https://matboss.online';
 
@@ -73,59 +71,41 @@ const save = (name, value) => {
   writeEnv(localEnvPath, name, value);
 };
 
+// Card checkout needs capture events only; billing plans and PayPal
+// subscriptions are no longer used (the renewal job charges the saved card).
+const WEBHOOK_EVENTS = ['PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.PENDING',
+  'PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED'];
+
 try {
-  const config = api.paypalConfig();
-  // Confirm Live authentication and catalog access before creating anything.
-  await api.paypalRequest('/v1/catalogs/products?page_size=1&page=1');
-  if (!hasLiveResourceIds) {
-    for (const key of ['PAYPAL_PRODUCT_ID', 'PAYPAL_US_PLAN_ID', 'PAYPAL_UK_PLAN_ID', 'PAYPAL_WEBHOOK_ID']) save(key, '');
-  }
+  api.paypalConfig();
+  // Confirm Live authentication before changing anything.
+  await api.paypalRequest('/v1/notifications/webhooks-event-types');
   save('PAYPAL_MODE', 'live');
   save('PAYPAL_CLIENT_ID', clientId);
   save('PAYPAL_CLIENT_SECRET', clientSecret);
   removeEnv(envPath, 'PAYPAL_CLIENT_SECRECT');
   removeEnv(localEnvPath, 'PAYPAL_CLIENT_SECRECT');
 
-  let productId = process.env.PAYPAL_PRODUCT_ID;
-  if (!productId) {
-    const product = await api.paypalRequest('/v1/catalogs/products', {
-      method: 'POST', requestId: requestId('matboss-product-v1'),
-      body: { name: 'MatBoss Enrollment Engine', description: 'Enrollment automation for martial arts schools', type: 'SERVICE', category: 'SOFTWARE', home_url: 'https://matboss.online' },
-    });
-    productId = product.id;
-    save('PAYPAL_PRODUCT_ID', productId);
-  }
-
-  for (const market of ['us', 'uk']) {
-    const key = api.PAYPAL_MARKETS[market].planEnv;
-    let planId = process.env[key];
-    if (!planId) {
-      const plan = await api.paypalRequest('/v1/billing/plans', {
-        method: 'POST', requestId: requestId(`matboss-plan-${market}-v1`),
-        body: api.paypalPlanBody(productId, market),
-      });
-      planId = plan.id;
-      save(key, planId);
-    }
-    api.validatePayPalPlan(await api.paypalRequest(`/v1/billing/plans/${planId}`), market);
-    console.log(`PayPal Live ${market.toUpperCase()} plan configured and pricing verified.`);
-  }
-
   const webhookUrl = `${api.paypalSiteOrigin()}/.netlify/functions/paypal-webhook`;
   const existing = await api.paypalRequest('/v1/notifications/webhooks');
   let webhook = existing.webhooks?.find(item => item.url === webhookUrl);
   if (!webhook) {
     webhook = await api.paypalRequest('/v1/notifications/webhooks', {
-      method: 'POST', requestId: requestId('matboss-webhook-v1'),
-      body: { url: webhookUrl, event_types: [
-        'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED',
-        'BILLING.SUBSCRIPTION.EXPIRED', 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.COMPLETED',
-      ].map(name => ({ name })) },
+      method: 'POST', requestId: requestId('matboss-webhook-card-v1'),
+      body: { url: webhookUrl, event_types: WEBHOOK_EVENTS.map(name => ({ name })) },
     });
+  } else {
+    const current = new Set((webhook.event_types || []).map(event => event.name));
+    if (WEBHOOK_EVENTS.some(name => !current.has(name)) || current.size !== WEBHOOK_EVENTS.length) {
+      await api.paypalRequest(`/v1/notifications/webhooks/${encodeURIComponent(webhook.id)}`, {
+        method: 'PATCH', body: [{ op: 'replace', path: '/event_types', value: WEBHOOK_EVENTS.map(name => ({ name })) }],
+      });
+    }
   }
   save('PAYPAL_WEBHOOK_ID', webhook.id);
-  console.log('PayPal Live webhook registered and saved.');
-  console.log(`PayPal Live setup complete. Configuration saved to ignored env.txt and .env.`);
+  console.log('PayPal Live webhook registered for card capture events and saved.');
+  console.log('PayPal Live setup complete. Configuration saved to ignored env.txt and .env.');
+  console.log('Card checkout also requires Advanced Credit and Debit Card Payments (with card vaulting) enabled on the PayPal business account.');
 } catch (error) {
   console.error('PayPal Live setup failed:', error instanceof api.PayPalError ? error.code : 'SETUP_ERROR');
   process.exitCode = 1;

@@ -7,25 +7,14 @@ import SectionAutopsy from '../components/pricing/SectionAutopsy';
 import SectionDirtySecret from '../components/pricing/SectionDirtySecret';
 import SectionBombshell from '../components/pricing/SectionBombshell';
 import SectionDetonation from '../components/pricing/SectionDetonation';
-import SectionCheckout from '../components/pricing/SectionCheckout';
+import PayPalCheckout from '../components/paypal/PayPalCheckout';
 import Footer from '../components/Footer';
+import type { PayPalMarket } from '../lib/paypal';
 
-type Market = 'us' | 'uk';
-
-export default function PayPalPricingPage({ market }: { market: Market }) {
+// Card-only checkout processed by PayPal: no Stripe, no PayPal login button.
+export default function PayPalPricingPage({ market }: { market: PayPalMarket }) {
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const returning =
-      params.has('payment_return') ||
-      params.has('payment_intent_client_secret') ||
-      params.get('payment_status') === 'success';
-    if (returning) {
-      setTimeout(() => {
-        document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth' });
-      }, 300);
-    } else {
-      window.scrollTo(0, 0);
-    }
+    window.scrollTo(0, 0);
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -76,7 +65,7 @@ export default function PayPalPricingPage({ market }: { market: Market }) {
           <div className="section-divider" />
         </>
       )}
-      <SectionCheckout plan={market} />
+      <PayPalCheckout key={market} market={market} />
       <div className="section-divider" />
       <Footer />
     </div>
