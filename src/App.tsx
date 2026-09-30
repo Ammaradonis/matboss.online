@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import HomePage from './pages/HomePage';
-import PayPalPricingPage from './pages/PayPalPricingPage';
 import OnboardingPage from './pages/OnboardingPage';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
@@ -13,13 +12,13 @@ import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 
-// Load the Stripe checkout bundles only on their routes. Dedicated PayPal
-// pages never initialize Stripe Elements or offer a Stripe fallback.
+// Load the Stripe checkout bundles only on their routes.
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const UkPricingPage = lazy(() => import('./pages/UkPricingPage'));
 const AuPricingPage = lazy(() => import('./pages/AuPricingPage'));
 const CaPricingPage = lazy(() => import('./pages/CaPricingPage'));
 const EuPricingPage = lazy(() => import('./pages/EuPricingPage'));
+const PayPalPricingPage = lazy(() => import('./pages/PayPalPricingPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const BankTransferPage = lazy(() => import('./pages/BankTransferPage'));
 
