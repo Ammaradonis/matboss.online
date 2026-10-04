@@ -67,6 +67,9 @@ before(async () => {
   adminAvailability = (await load('netlify/functions/admin-availability.ts')).default;
 });
 beforeEach(async () => {
+  if ((await db.query("SELECT to_regclass('call_reservations') AS name")).rows[0].name) {
+    await db.exec('DELETE FROM call_reserved_minutes; DELETE FROM call_reservations;');
+  }
   await db.exec(`CREATE TABLE IF NOT EXISTS availability_config (id SMALLINT PRIMARY KEY CHECK (id = 1), config JSONB NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()); DELETE FROM availability_config;`);
   advanceCache();
@@ -196,4 +199,26 @@ test('Saving requires the admin password and a valid schedule', async () => {
   const bad = await adminAvailability(post({ password, action: 'save', config: schedule({ timezone: 'Nowhere' }) }), {});
   assert.equal(bad.status, 400);
   assert.match((await bad.json()).error, /time zone/);
+});
+
+test('Only one concurrent request can reserve a slot and booked availability is accurate', async () => {
+  const now = new Date();
+  const year = now.getUTCFullYear(), month = now.getUTCMonth() + 1;
+  const initial = await slotsFor(year, month);
+  const slot = initial.slots[0];
+  assert(slot);
+  const responses = await Promise.all([bookSlot(post(booking(slot)), {}), bookSlot(post(booking(slot)), {})]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+  const confirmation = await responses.find(response => response.status === 201).json();
+  assert(confirmation.booking_id.length <= 20, 'Compatible with the legacy booking ID column');
+  const updated = await slotsFor(year, month);
+  const reserved = updated.slots.find(s => s.id === slot.id);
+  assert.equal(reserved.is_booked, true);
+  assert(Number.isFinite(Date.parse(reserved.booked_at)));
+  assert.equal((await db.query('SELECT COUNT(*)::int AS count FROM call_reservations')).rows[0].count, 1);
+  const activity = (await load('netlify/functions/booking-activity.ts')).default;
+  const feed = await (await activity(new Request('https://example.invalid'), {})).json();
+  assert.equal(feed.schools_last_week, 1);
+  assert(feed.latest_booking_at);
+  assert.deepEqual(Object.keys(feed).sort(), ['calls_next_12_hours', 'latest_booking_at', 'schools_last_week']);
 });

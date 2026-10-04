@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { TimeSlot } from '../types';
 import { slotEndsAt, slotStartsAt } from './bookingRules';
 import { fetchVisitorGeo } from './visitorGeo';
-import { getZonedParts, isValidTimeZone } from './zonedTime';
+import { formatUtcOffset, getZonedParts, isValidTimeZone } from './zonedTime';
 
 export { formatUtcOffset, getZonedParts, isValidTimeZone, zonedTimeToDate, type ZonedParts } from './zonedTime';
 
@@ -29,6 +29,14 @@ export const COMMON_TIME_ZONES = [
   'America/Denver',
   'America/Chicago',
   'America/New_York',
+  'America/Indiana/Indianapolis',
+  'America/Indiana/Knox',
+  'America/Detroit',
+  'America/Menominee',
+  'America/Kentucky/Louisville',
+  'America/Boise',
+  'America/North_Dakota/Beulah',
+  'America/Adak',
   'America/Halifax',
   'America/Sao_Paulo',
   'Europe/London',
@@ -147,9 +155,22 @@ function writeOverride(value: string | null): void {
   }
 }
 
+// Same clock if the UTC offsets match now and half a year from now (covers both DST seasons).
+function sameClock(a: string, b: string): boolean {
+  const later = new Date(Date.now() + 182 * 86_400_000);
+  return [new Date(), later].every((date) => formatUtcOffset(date, a) === formatUtcOffset(date, b));
+}
+
 async function fetchIpTimeZone(): Promise<string | null> {
-  const zone = (await fetchVisitorGeo())?.timezone;
-  return isValidTimeZone(zone) ? zone : null;
+  const geo = await fetchVisitorGeo();
+  const zone = geo?.timezone;
+  if (!isValidTimeZone(zone)) return null;
+  // In a state that spans several zones, an IP can land on the wrong side of the line;
+  // the device's own clock knows which side the visitor is on.
+  const browserZone = getBrowserTimeZone();
+  const zones = Array.isArray(geo?.stateZones) ? geo.stateZones.filter(isValidTimeZone) : [];
+  if (browserZone && !sameClock(browserZone, zone) && zones.some((z) => sameClock(z, browserZone))) return browserZone;
+  return zone;
 }
 
 let detection: Promise<VisitorTimeZone> | null = null;

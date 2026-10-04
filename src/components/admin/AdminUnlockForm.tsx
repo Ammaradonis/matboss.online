@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { unlockAdmin } from '../../lib/adminSession';
+import { isInstalledAdmin } from '../../lib/installedAdmin';
 
 const inputClass =
   'w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-dojo-red';
 const buttonClass =
   'inline-flex items-center justify-center rounded-2xl border border-dojo-red/30 bg-dojo-red px-5 py-3 font-heading text-lg tracking-wider text-white transition-all hover:border-dojo-red hover:bg-dojo-crimson disabled:cursor-not-allowed disabled:opacity-60';
 
-/** Unlocks every admin page for 12 hours (or until the tab or app closes). */
+/** The installed phone app remembers this device; browser sessions end with the tab. */
 export default function AdminUnlockForm() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,11 @@ export default function AdminUnlockForm() {
           </button>
         </div>
       </label>
+      <p className="mt-3 text-xs text-gray-400">
+        {isInstalledAdmin()
+          ? 'This installed app stays signed in on this device. Use Lock to sign out. After 90 days without use, unlock again.'
+          : 'This browser tab requires your password. Install the Admin app to stay signed in on your phone.'}
+      </p>
       <div className="mt-3 min-h-6 text-sm text-red-300">{error}</div>
     </form>
   );

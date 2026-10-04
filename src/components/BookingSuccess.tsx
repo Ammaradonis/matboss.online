@@ -25,7 +25,7 @@ export default function BookingSuccess({ confirmation, timezone, onReset }: Prop
     day: 'numeric',
     year: 'numeric',
   });
-  const timeDisplay = `${formatClock(start.time24)} – ${formatClock(end.time24)} ${describeTimeZone(timezone, startsAt).shortName}`;
+  const timeDisplay = `${formatClock(start.time24)} ${describeTimeZone(timezone, startsAt).shortName} – ${formatClock(end.time24)} ${describeTimeZone(timezone, endsAt).shortName}`;
 
   // Generate .ics calendar content. UTC timestamps land at the right hour in any calendar app.
   function downloadCalendarInvite() {

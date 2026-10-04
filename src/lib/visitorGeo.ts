@@ -6,6 +6,8 @@ const GEO_TIMEOUT_MS = 2500;
 export interface VisitorGeo {
   timezone: unknown;
   country: unknown;
+  /** Zones of the visitor's US state when it spans more than one (from the school-address index). */
+  stateZones: unknown;
 }
 
 async function loadVisitorGeo(): Promise<VisitorGeo | null> {
@@ -19,8 +21,8 @@ async function loadVisitorGeo(): Promise<VisitorGeo | null> {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { timezone?: unknown; country?: unknown };
-    return { timezone: data.timezone, country: data.country };
+    const data = (await res.json()) as { timezone?: unknown; country?: unknown; stateZones?: unknown };
+    return { timezone: data.timezone, country: data.country, stateZones: data.stateZones };
   } catch {
     return null;
   } finally {

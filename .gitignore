@@ -7,3 +7,5 @@ dist
 !.env.example
 .DS_Store
 /env.txt
+/test-results/
+/playwright-report/

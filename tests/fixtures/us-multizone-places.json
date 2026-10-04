@@ -1,0 +1,1437 @@
+[
+ {
+  "state": "AL",
+  "zip": "36870",
+  "lat": 32.4982,
+  "lng": -85.0562,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "AL",
+  "zip": "36856",
+  "lat": 32.3612,
+  "lng": -85.0314,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "AL",
+  "zip": "36830",
+  "lat": 32.61,
+  "lng": -85.4443,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "AL",
+  "zip": "36830",
+  "lat": 32.6113,
+  "lng": -85.4279,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "AL",
+  "zip": "36830",
+  "lat": 32.6083,
+  "lng": -85.466,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "AL",
+  "zip": "36801",
+  "lat": 32.6417,
+  "lng": -85.3916,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "AL",
+  "zip": "36801",
+  "lat": 32.6501,
+  "lng": -85.3525,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "AZ",
+  "zip": "86505",
+  "lat": 35.7886,
+  "lng": -109.5188,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "AZ",
+  "zip": "86314",
+  "lat": 34.5808,
+  "lng": -112.3496,
+  "zone": "America/Phoenix"
+ },
+ {
+  "state": "AZ",
+  "zip": "86301",
+  "lat": 34.5447,
+  "lng": -112.4726,
+  "zone": "America/Phoenix"
+ },
+ {
+  "state": "AZ",
+  "zip": "86301",
+  "lat": 34.5422,
+  "lng": -112.4683,
+  "zone": "America/Phoenix"
+ },
+ {
+  "state": "AZ",
+  "zip": "86303",
+  "lat": 34.5466,
+  "lng": -112.4077,
+  "zone": "America/Phoenix"
+ },
+ {
+  "state": "AZ",
+  "zip": "86323",
+  "lat": 34.7885,
+  "lng": -112.4513,
+  "zone": "America/Phoenix"
+ },
+ {
+  "state": "FL",
+  "zip": "32446",
+  "lat": 30.7747,
+  "lng": -85.2289,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32446",
+  "lat": 30.783,
+  "lng": -85.2449,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32425",
+  "lat": 30.7926,
+  "lng": -85.6795,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32440",
+  "lat": 30.9458,
+  "lng": -85.518,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32439",
+  "lat": 30.4999,
+  "lng": -86.1411,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32439",
+  "lat": 30.5387,
+  "lng": -86.1193,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32428",
+  "lat": 30.7811,
+  "lng": -85.5389,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32428",
+  "lat": 30.7811,
+  "lng": -85.5384,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32444",
+  "lat": 30.2296,
+  "lng": -85.6574,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32459",
+  "lat": 30.3755,
+  "lng": -86.2533,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32578",
+  "lat": 30.5139,
+  "lng": -86.4643,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32547",
+  "lat": 30.4383,
+  "lng": -86.6391,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32533",
+  "lat": 30.5885,
+  "lng": -87.3051,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32563",
+  "lat": 30.3875,
+  "lng": -87.0782,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32563",
+  "lat": 30.3957,
+  "lng": -87.0303,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "FL",
+  "zip": "32174",
+  "lat": 29.2858,
+  "lng": -81.0639,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "FL",
+  "zip": "32129",
+  "lat": 29.1292,
+  "lng": -81.0243,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "FL",
+  "zip": "32174",
+  "lat": 29.2822,
+  "lng": -81.0662,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "FL",
+  "zip": "32127",
+  "lat": 29.1249,
+  "lng": -81.0058,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "FL",
+  "zip": "32725",
+  "lat": 28.8978,
+  "lng": -81.271,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "ID",
+  "zip": "83815",
+  "lat": 47.7013,
+  "lng": -116.7831,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83536",
+  "lat": 46.2033,
+  "lng": -116.0071,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83835",
+  "lat": 47.7476,
+  "lng": -116.7979,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83501",
+  "lat": 46.3702,
+  "lng": -116.9618,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83835",
+  "lat": 47.7646,
+  "lng": -116.79,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83544",
+  "lat": 46.4792,
+  "lng": -116.2534,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83854",
+  "lat": 47.7065,
+  "lng": -117.0069,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83814",
+  "lat": 47.6948,
+  "lng": -116.8021,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83815",
+  "lat": 47.7036,
+  "lng": -116.7925,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83815",
+  "lat": 47.7415,
+  "lng": -116.7861,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83501",
+  "lat": 46.3807,
+  "lng": -117.0003,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83501",
+  "lat": 46.3747,
+  "lng": -116.9679,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83864",
+  "lat": 48.2872,
+  "lng": -116.5686,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83843",
+  "lat": 46.7313,
+  "lng": -117.0003,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83854",
+  "lat": 47.7173,
+  "lng": -116.8922,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "ID",
+  "zip": "83333",
+  "lat": 43.519,
+  "lng": -114.3152,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "ID",
+  "zip": "83333",
+  "lat": 43.5198,
+  "lng": -114.316,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "ID",
+  "zip": "83333",
+  "lat": 43.5066,
+  "lng": -114.2911,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "ID",
+  "zip": "83641",
+  "lat": 43.3718,
+  "lng": -116.5332,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "ID",
+  "zip": "83301",
+  "lat": 42.5544,
+  "lng": -114.4706,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "IN",
+  "zip": "46375",
+  "lat": 41.4849,
+  "lng": -87.3955,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "47670",
+  "lat": 38.3781,
+  "lng": -87.589,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "47630",
+  "lat": 37.9778,
+  "lng": -87.3935,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "47601",
+  "lat": 38.0502,
+  "lng": -87.2753,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "47715",
+  "lat": 37.9792,
+  "lng": -87.4886,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46341",
+  "lat": 41.2889,
+  "lng": -87.2983,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46356",
+  "lat": 41.2913,
+  "lng": -87.4187,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46307",
+  "lat": 41.4219,
+  "lng": -87.2403,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46368",
+  "lat": 41.5785,
+  "lng": -87.1775,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46342",
+  "lat": 41.5512,
+  "lng": -87.2356,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46410",
+  "lat": 41.4689,
+  "lng": -87.3719,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46307",
+  "lat": 41.4379,
+  "lng": -87.3634,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46321",
+  "lat": 41.5364,
+  "lng": -87.485,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46375",
+  "lat": 41.4802,
+  "lng": -87.4327,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46307",
+  "lat": 41.4196,
+  "lng": -87.226,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "IN",
+  "zip": "46755",
+  "lat": 41.441,
+  "lng": -85.2657,
+  "zone": "America/Indiana/Indianapolis"
+ },
+ {
+  "state": "IN",
+  "zip": "46767",
+  "lat": 41.4678,
+  "lng": -85.595,
+  "zone": "America/Indiana/Indianapolis"
+ },
+ {
+  "state": "IN",
+  "zip": "46555",
+  "lat": 41.3253,
+  "lng": -85.698,
+  "zone": "America/Indiana/Indianapolis"
+ },
+ {
+  "state": "IN",
+  "zip": "46761",
+  "lat": 41.643,
+  "lng": -85.4256,
+  "zone": "America/Indiana/Indianapolis"
+ },
+ {
+  "state": "IN",
+  "zip": "46706",
+  "lat": 41.3628,
+  "lng": -85.0741,
+  "zone": "America/Indiana/Indianapolis"
+ },
+ {
+  "state": "KS",
+  "zip": "67735",
+  "lat": 39.3468,
+  "lng": -101.7115,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "KS",
+  "zip": "67735",
+  "lat": 39.3528,
+  "lng": -101.7078,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "KS",
+  "zip": "67735",
+  "lat": 39.3509,
+  "lng": -101.712,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "KS",
+  "zip": "67735",
+  "lat": 39.3509,
+  "lng": -101.712,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "KS",
+  "zip": "66502",
+  "lat": 39.174,
+  "lng": -96.5627,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KS",
+  "zip": "66502",
+  "lat": 39.1786,
+  "lng": -96.5622,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KS",
+  "zip": "66502",
+  "lat": 39.171,
+  "lng": -96.5963,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KS",
+  "zip": "66502",
+  "lat": 39.1843,
+  "lng": -96.5746,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KS",
+  "zip": "66441",
+  "lat": 39.0313,
+  "lng": -96.8297,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42029",
+  "lat": 37.0229,
+  "lng": -88.3397,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42754",
+  "lat": 37.6022,
+  "lng": -86.376,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42141",
+  "lat": 37.0122,
+  "lng": -85.9334,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42240",
+  "lat": 36.8477,
+  "lng": -87.4739,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42029",
+  "lat": 37.0229,
+  "lng": -88.3397,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42001",
+  "lat": 37.0634,
+  "lng": -88.6966,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42064",
+  "lat": 37.3422,
+  "lng": -88.0757,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42001",
+  "lat": 37.0852,
+  "lng": -88.6183,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42025",
+  "lat": 36.857,
+  "lng": -88.3485,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42303",
+  "lat": 37.7328,
+  "lng": -87.123,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42303",
+  "lat": 37.7664,
+  "lng": -87.0983,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42301",
+  "lat": 37.7373,
+  "lng": -87.1209,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42303",
+  "lat": 37.7515,
+  "lng": -87.0663,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42303",
+  "lat": 37.7725,
+  "lng": -87.1044,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "42303",
+  "lat": 37.7514,
+  "lng": -87.0663,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "KY",
+  "zip": "40422",
+  "lat": 37.6461,
+  "lng": -84.7682,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "KY",
+  "zip": "42501",
+  "lat": 37.0764,
+  "lng": -84.6204,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "KY",
+  "zip": "40422",
+  "lat": 37.644,
+  "lng": -84.7657,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "KY",
+  "zip": "41042",
+  "lat": 38.9791,
+  "lng": -84.6551,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "KY",
+  "zip": "40422",
+  "lat": 37.6681,
+  "lng": -84.7739,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "MI",
+  "zip": "49802",
+  "lat": 45.8025,
+  "lng": -88.0728,
+  "zone": "America/Menominee"
+ },
+ {
+  "state": "MI",
+  "zip": "49858",
+  "lat": 45.1075,
+  "lng": -87.6235,
+  "zone": "America/Menominee"
+ },
+ {
+  "state": "MI",
+  "zip": "49802",
+  "lat": 45.7973,
+  "lng": -88.082,
+  "zone": "America/Menominee"
+ },
+ {
+  "state": "MI",
+  "zip": "49858",
+  "lat": 45.1058,
+  "lng": -87.619,
+  "zone": "America/Menominee"
+ },
+ {
+  "state": "MI",
+  "zip": "49887",
+  "lat": 45.4217,
+  "lng": -87.6193,
+  "zone": "America/Menominee"
+ },
+ {
+  "state": "MI",
+  "zip": "49010",
+  "lat": 42.5366,
+  "lng": -85.8755,
+  "zone": "America/Detroit"
+ },
+ {
+  "state": "MI",
+  "zip": "49080",
+  "lat": 42.4635,
+  "lng": -85.6414,
+  "zone": "America/Detroit"
+ },
+ {
+  "state": "MI",
+  "zip": "49323",
+  "lat": 42.7261,
+  "lng": -85.7169,
+  "zone": "America/Detroit"
+ },
+ {
+  "state": "MI",
+  "zip": "49423",
+  "lat": 42.7913,
+  "lng": -86.082,
+  "zone": "America/Detroit"
+ },
+ {
+  "state": "MI",
+  "zip": "49419",
+  "lat": 42.6823,
+  "lng": -86.0117,
+  "zone": "America/Detroit"
+ },
+ {
+  "state": "ND",
+  "zip": "58601",
+  "lat": 46.8554,
+  "lng": -102.7885,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "ND",
+  "zip": "58601",
+  "lat": 46.8768,
+  "lng": -102.7625,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "ND",
+  "zip": "58601",
+  "lat": 46.89,
+  "lng": -102.8056,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "ND",
+  "zip": "58601",
+  "lat": 46.909,
+  "lng": -102.7804,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "ND",
+  "zip": "58601",
+  "lat": 46.8864,
+  "lng": -102.7856,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "ND",
+  "zip": "58503",
+  "lat": 46.8693,
+  "lng": -100.7903,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "ND",
+  "zip": "58504",
+  "lat": 46.7896,
+  "lng": -100.7452,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "ND",
+  "zip": "58501",
+  "lat": 46.8064,
+  "lng": -100.7639,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "ND",
+  "zip": "58504",
+  "lat": 46.7875,
+  "lng": -100.7642,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "ND",
+  "zip": "58554",
+  "lat": 46.8499,
+  "lng": -100.9178,
+  "zone": "America/North_Dakota/New_Salem"
+ },
+ {
+  "state": "NE",
+  "zip": "69145",
+  "lat": 41.238,
+  "lng": -103.6627,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69341",
+  "lat": 41.8238,
+  "lng": -103.6614,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69361",
+  "lat": 41.853,
+  "lng": -103.666,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69153",
+  "lat": 41.1292,
+  "lng": -101.7179,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69030",
+  "lat": 40.0136,
+  "lng": -101.9406,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69361",
+  "lat": 41.855,
+  "lng": -103.6733,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69127",
+  "lat": 41.0977,
+  "lng": -101.8884,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69162",
+  "lat": 41.0636,
+  "lng": -103.1612,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69162",
+  "lat": 41.1398,
+  "lng": -102.9913,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "69153",
+  "lat": 41.1231,
+  "lng": -101.7298,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "NE",
+  "zip": "68333",
+  "lat": 40.6255,
+  "lng": -96.9626,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "NE",
+  "zip": "68526",
+  "lat": 40.7521,
+  "lng": -96.6042,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "NE",
+  "zip": "68801",
+  "lat": 40.9244,
+  "lng": -98.341,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "NE",
+  "zip": "68847",
+  "lat": 40.6984,
+  "lng": -99.0814,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "NE",
+  "zip": "68949",
+  "lat": 40.438,
+  "lng": -99.372,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "OR",
+  "zip": "97913",
+  "lat": 43.8769,
+  "lng": -116.9946,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "OR",
+  "zip": "97914",
+  "lat": 44.0238,
+  "lng": -116.9563,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "OR",
+  "zip": "97914",
+  "lat": 44.0232,
+  "lng": -116.9574,
+  "zone": "America/Boise"
+ },
+ {
+  "state": "OR",
+  "zip": "97103",
+  "lat": 46.1858,
+  "lng": -123.8281,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "OR",
+  "zip": "97138",
+  "lat": 45.9838,
+  "lng": -123.9251,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "OR",
+  "zip": "97103",
+  "lat": 46.1858,
+  "lng": -123.8281,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "OR",
+  "zip": "97103",
+  "lat": 46.1858,
+  "lng": -123.8281,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "OR",
+  "zip": "97136",
+  "lat": 45.6146,
+  "lng": -123.9434,
+  "zone": "America/Los_Angeles"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.1054,
+  "lng": -103.2707,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57702",
+  "lat": 44.0818,
+  "lng": -103.2747,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57719",
+  "lat": 44.1287,
+  "lng": -103.0677,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57718",
+  "lat": 44.1495,
+  "lng": -103.3083,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0826,
+  "lng": -103.2414,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.1072,
+  "lng": -103.214,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0949,
+  "lng": -103.2236,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0673,
+  "lng": -103.2111,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0265,
+  "lng": -103.2499,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57702",
+  "lat": 44.0824,
+  "lng": -103.2684,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0841,
+  "lng": -103.2168,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.079,
+  "lng": -103.2292,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57701",
+  "lat": 44.0795,
+  "lng": -103.2097,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57783",
+  "lat": 44.4749,
+  "lng": -103.8192,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57703",
+  "lat": 44.0862,
+  "lng": -103.1894,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "SD",
+  "zip": "57006",
+  "lat": 44.3118,
+  "lng": -96.7991,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "SD",
+  "zip": "57106",
+  "lat": 43.4994,
+  "lng": -96.7897,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "SD",
+  "zip": "57108",
+  "lat": 43.4976,
+  "lng": -96.7087,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "SD",
+  "zip": "57064",
+  "lat": 43.4334,
+  "lng": -96.8029,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "SD",
+  "zip": "57401",
+  "lat": 45.4616,
+  "lng": -98.4419,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TN",
+  "zip": "37321",
+  "lat": 35.4758,
+  "lng": -85.0273,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37303",
+  "lat": 35.4481,
+  "lng": -84.6044,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37354",
+  "lat": 35.5064,
+  "lng": -84.3689,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37757",
+  "lat": 36.335,
+  "lng": -84.1817,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37321",
+  "lat": 35.4924,
+  "lng": -85.0137,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37303",
+  "lat": 35.4434,
+  "lng": -84.5928,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37748",
+  "lat": 35.9334,
+  "lng": -84.551,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37745",
+  "lat": 36.1737,
+  "lng": -82.8206,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37821",
+  "lat": 35.8916,
+  "lng": -83.2208,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37813",
+  "lat": 36.2139,
+  "lng": -83.2897,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37725",
+  "lat": 36.031,
+  "lng": -83.3931,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37813",
+  "lat": 36.2133,
+  "lng": -83.2874,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37814",
+  "lat": 36.2356,
+  "lng": -83.2853,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37814",
+  "lat": 36.2045,
+  "lng": -83.322,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37760",
+  "lat": 36.1264,
+  "lng": -83.4963,
+  "zone": "America/New_York"
+ },
+ {
+  "state": "TN",
+  "zip": "37055",
+  "lat": 36.0845,
+  "lng": -87.386,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TN",
+  "zip": "37055",
+  "lat": 36.0074,
+  "lng": -87.3302,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TN",
+  "zip": "37055",
+  "lat": 36.0766,
+  "lng": -87.3908,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TN",
+  "zip": "37083",
+  "lat": 36.5118,
+  "lng": -86.0189,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TN",
+  "zip": "37166",
+  "lat": 35.9645,
+  "lng": -85.8453,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TX",
+  "zip": "79936",
+  "lat": 31.739,
+  "lng": -106.3148,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79935",
+  "lat": 31.7508,
+  "lng": -106.3197,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79924",
+  "lat": 31.8954,
+  "lng": -106.4124,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79938",
+  "lat": 31.7827,
+  "lng": -106.2411,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79935",
+  "lat": 31.7709,
+  "lng": -106.3307,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79936",
+  "lat": 31.7455,
+  "lng": -106.2868,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79938",
+  "lat": 31.7944,
+  "lng": -106.2312,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79938",
+  "lat": 31.7733,
+  "lng": -106.2547,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79928",
+  "lat": 31.6986,
+  "lng": -106.2107,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79902",
+  "lat": 31.7752,
+  "lng": -106.501,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79936",
+  "lat": 31.7392,
+  "lng": -106.2666,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79935",
+  "lat": 31.773,
+  "lng": -106.3377,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79932",
+  "lat": 31.8886,
+  "lng": -106.596,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79924",
+  "lat": 31.9227,
+  "lng": -106.4377,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "79936",
+  "lat": 31.7437,
+  "lng": -106.3171,
+  "zone": "America/Denver"
+ },
+ {
+  "state": "TX",
+  "zip": "75076",
+  "lat": 33.7625,
+  "lng": -96.6558,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TX",
+  "zip": "75020",
+  "lat": 33.751,
+  "lng": -96.5424,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TX",
+  "zip": "75092",
+  "lat": 33.6308,
+  "lng": -96.6326,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TX",
+  "zip": "75491",
+  "lat": 33.5131,
+  "lng": -96.3954,
+  "zone": "America/Chicago"
+ },
+ {
+  "state": "TX",
+  "zip": "75090",
+  "lat": 33.6716,
+  "lng": -96.5969,
+  "zone": "America/Chicago"
+ }
+]

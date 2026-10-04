@@ -60,7 +60,10 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["pg", "stripe", "nodemailer"]
+  external_node_modules = ["pg", "stripe", "nodemailer", "geo-tz"]
+
+[functions."visitor-timezone"]
+  included_files = ["node_modules/geo-tz/data/**"]
 
 # Security headers
 [[headers]]

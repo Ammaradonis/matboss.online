@@ -4,6 +4,7 @@ import { isWithinPolicy, slotPolicyError } from '../../src/lib/availability';
 import { findSlotById, slotInstantFromId, wireZone } from './slotGenerator';
 import { bookingAlert, notifyAdmin } from './lib/admin-alerts';
 import { DEFAULT_AVAILABILITY, loadAvailability } from './lib/availability-store';
+import { existingReservation, reserveCall } from './lib/booking-store';
 
 const PHONE_PATTERN = /^\d{10}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +55,16 @@ export default async (req: Request, _context: Context) => {
       ? body.request_id.toLowerCase()
       : randomUUID();
 
+    const existing = await existingReservation(requestId, String(email));
+    if (existing) {
+      const start = slotInstantFromId(Number(`${existing.slot_date.replace(/-/g, '')}${existing.start_time.replace(':', '')}`), zone);
+      if (!start) return json(400, { error: 'Invalid slot' });
+      const { config } = await loadAvailability();
+      const alerted = await notifyAdmin(bookingAlert({ key: requestId, owner_name: existing.owner_name,
+        school_name: existing.school_name, start, timeZone: config.timezone }));
+      return body.recovered === true ? json(202, { recorded: true, alerted }) : json(200, { ...existing, alerted });
+    }
+
     if (body.recovered === true) {
       const start = slotInstantFromId(Number(slot_id), zone);
       if (!start) return json(400, { error: 'Invalid slot' });
@@ -69,22 +80,16 @@ export default async (req: Request, _context: Context) => {
     if (!match) return json(404, { error: 'Slot not found' });
     if (!isWithinPolicy(match.start, config)) return json(409, { error: slotPolicyError(config) });
 
-    const dateStr = match.slot.slot_date.replace(/-/g, '');
-    const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-    const bookingId = `MAT-${dateStr}-${rand}`;
+    const reservation = await reserveCall({ requestId, start: match.start, duration: config.slot_duration_minutes,
+      email: String(email), school: String(school_name), owner: String(owner_name), slot: match.slot });
+    if (reservation.conflict) return json(409, { error: 'This time has just been booked. Please choose another slot.' });
 
     const alerted = await notifyAdmin(bookingAlert({
       key: requestId, owner_name, school_name, start: match.start, timeZone: config.timezone,
     }));
 
     return json(201, {
-      booking_id: bookingId,
-      slot_date: match.slot.slot_date,
-      start_time: match.slot.start_time,
-      end_time: match.slot.end_time,
-      owner_name,
-      school_name,
-      email,
+      ...reservation.confirmation,
       alerted,
     });
   } catch (err: any) {

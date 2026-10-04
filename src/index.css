@@ -322,3 +322,17 @@
     transform: none;
   }
 }
+@keyframes booking-enter-right {
+  from { opacity: 0; transform: translateX(3rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes booking-enter-left {
+  from { opacity: 0; transform: translateX(-3rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.booking-details-step:not([hidden]) { animation: booking-enter-right 300ms ease-out; }
+.booking-calendar-step:not([hidden]) { animation: booking-enter-left 300ms ease-out; }
+.calendar-day.booked-date { color: #9ca3af; text-decoration: line-through; border: 1px solid #374151; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .booking-details-step, .booking-calendar-step { animation: none !important; }
+}

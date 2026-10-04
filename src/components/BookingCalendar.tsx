@@ -8,6 +8,7 @@ import {
   formatClock,
   formatDateLabel,
   formatZonedClock,
+  formatUtcOffset,
   getBrowserTimeZone,
   getZonedParts,
   resetVisitorTimeZone,
@@ -19,6 +20,7 @@ import {
 } from '../lib/timezone';
 import BookingModal from './BookingModal';
 import BookingSuccess from './BookingSuccess';
+import BookingActivity, { timeAgo } from './BookingActivity';
 
 const DAYS = [
   { mobile: 'MO', desktop: 'MON' },
@@ -65,6 +67,7 @@ export default function BookingCalendar() {
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const selectedTimesRef = useRef<HTMLDivElement>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
   const monthCache = useRef(new Map<string, Promise<Availability>>());
 
   // "Today" and the booking window (set at /admin/availability-config) are measured in the visitor's zone.
@@ -83,6 +86,17 @@ export default function BookingCalendar() {
     }, 30_000);
 
     return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      monthCache.current.clear();
+      setReloadKey(key => key + 1);
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
 
   // A different zone moves slots across days, so the picker starts over.
@@ -161,6 +175,15 @@ export default function BookingCalendar() {
   }, [monthSlots, selectedSlot]);
 
   // Build calendar grid
+  const bookedByDate = useMemo(() => {
+    const counts = new Map<string, number>();
+    rawSlots.filter(slot => slot.is_booked).forEach(slot => {
+      const date = toVisitorSlot(slot, tz.timeZone).localDate;
+      counts.set(date, (counts.get(date) ?? 0) + 1);
+    });
+    return counts;
+  }, [rawSlots, tz.timeZone]);
+
   const calendarDays: CalendarDay[] = useMemo(() => {
     const days: CalendarDay[] = [];
     const padDay = (d: Date): CalendarDay => ({
@@ -192,6 +215,7 @@ export default function BookingCalendar() {
         isToday: dateStr === today.dateStr,
         hasSlots: slotCount > 0 && dateStr >= today.dateStr,
         slotCount,
+        bookedCount: bookedByDate.get(dateStr) ?? 0,
       });
     }
 
@@ -201,9 +225,12 @@ export default function BookingCalendar() {
     }
 
     return days;
-  }, [year, month, slotsByDate, today.dateStr]);
+  }, [year, month, slotsByDate, bookedByDate, today.dateStr]);
 
   const selectedDateSlots = selectedDate ? slotsByDate.get(selectedDate) ?? [] : [];
+  const selectedBookedSlots = selectedDate ? rawSlots.filter(slot => slot.is_booked)
+    .map(slot => toVisitorSlot(slot, tz.timeZone)).filter(slot => slot.localDate === selectedDate)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()) : [];
 
   useEffect(() => {
     if (!selectedDate || typeof window === 'undefined' || window.innerWidth >= 640) return;
@@ -225,7 +252,7 @@ export default function BookingCalendar() {
   }
 
   function handleDayClick(day: CalendarDay) {
-    if (!day.isCurrentMonth || !day.hasSlots) return;
+    if (!day.isCurrentMonth || (!day.hasSlots && !day.bookedCount)) return;
     setSelectedDate(day.dateStr);
     setSelectedSlot(null);
   }
@@ -236,6 +263,8 @@ export default function BookingCalendar() {
   }
 
   function handleBookingComplete(conf: BookingConfirmation) {
+    monthCache.current.clear();
+    setReloadKey(key => key + 1);
     setShowModal(false);
     setConfirmation(conf);
   }
@@ -261,6 +290,8 @@ export default function BookingCalendar() {
 
   return (
     <div id="booking" className="w-full max-w-lg mx-auto scroll-mt-32">
+      <BookingActivity />
+      <div hidden={showModal} ref={calendarRef} tabIndex={-1} className="booking-calendar-step outline-none">
       {/* Calendar Card */}
       <div className="bg-dojo-dark/80 backdrop-blur-sm border border-dojo-red/20 rounded-[1.75rem] p-4 sm:p-5 md:p-6 red-glow">
         {/* Month Navigation */}
@@ -340,6 +371,7 @@ export default function BookingCalendar() {
                 let cls = 'calendar-day';
                 if (!day.isCurrentMonth) cls += ' other-month';
                 else if (day.hasSlots) cls += ' available';
+                else if (day.bookedCount) cls += ' booked-date';
                 else cls += ' unavailable';
                 if (isSelected) cls += ' selected';
                 if (day.isToday) cls += ' today';
@@ -349,12 +381,12 @@ export default function BookingCalendar() {
                     <button
                       className={cls}
                       onClick={() => handleDayClick(day)}
-                      disabled={!day.isCurrentMonth || !day.hasSlots}
+                      disabled={!day.isCurrentMonth || (!day.hasSlots && !day.bookedCount)}
                       aria-label={`${day.date.toLocaleDateString('en-US', {
                         weekday: 'long',
                         month: 'long',
                         day: 'numeric',
-                      })}${day.hasSlots ? `, ${day.slotCount} slots available` : ', unavailable'}`}
+                      })}${day.hasSlots ? `, ${day.slotCount} slots available` : day.bookedCount ? ', fully booked' : ', unavailable'}`}
                     >
                       {day.date.getDate()}
                     </button>
@@ -391,7 +423,7 @@ export default function BookingCalendar() {
             )}
           </div>
           {tz.detected && (
-            <p className="mt-1 pl-5 text-[10px] text-gray-600">{SOURCE_LABEL[tz.source]}.</p>
+            <p className="mt-1 pl-5 text-[10px] text-gray-500">{SOURCE_LABEL[tz.source]}. Clock changes are applied to each appointment date. Check your zone if using a VPN.</p>
           )}
           {pickerOpen && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -453,23 +485,46 @@ export default function BookingCalendar() {
                     onClick={() => handleSlotClick(slot)}
                   >
                     {formatClock(slot.localStart)}
+                    <span className="mt-1 block text-[10px] font-normal text-gray-400">
+                      {describeTimeZone(tz.timeZone, slot.startsAt).shortName} · UTC{formatUtcOffset(slot.startsAt, tz.timeZone)}
+                    </span>
+                    <span className="mt-1 block text-[10px] text-emerald-400">Available · {Math.round((slot.endsAt.getTime() - slot.startsAt.getTime()) / 60000)} min</span>
                   </button>
                 ))}
               </div>
             )}
-            <p className="mt-3 text-[10px] text-gray-600">All times in {zone.shortName}.</p>
+            {selectedBookedSlots.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {selectedBookedSlots.map(slot => <button type="button" key={slot.id} disabled className="time-slot opacity-50 cursor-not-allowed">
+                <span className="line-through">{formatClock(slot.localStart)}</span>
+                <span className="mt-1 block text-[10px]">{describeTimeZone(tz.timeZone, slot.startsAt).shortName}</span>
+                <span className="mt-1 block text-[10px]">Booked{slot.booked_at ? ` ${timeAgo(slot.booked_at, now.getTime())}` : ''}</span>
+              </button>)}
+            </div>}
+            <p className="mt-3 text-[10px] text-gray-500">Each time shows the offset on that date, including seasonal clock changes.</p>
           </div>
         </div>
       )}
 
-      {/* Booking Modal */}
-      {showModal && selectedSlot && (
+      <button type="button" className="mt-4 text-sm text-gray-400 hover:text-white disabled:opacity-40"
+        disabled={!selectedDate && monthOffset === 0}
+        onClick={() => selectedDate ? setSelectedDate(null) : navigateMonth(-1)}>
+        <span aria-hidden="true">←</span> Back{selectedDate ? ' to dates' : ' to previous month'}
+      </button>
+      </div>
+      {/* Inline details step, entering from the right. Keep the draft when going back. */}
+      {selectedSlot && (
+        <div hidden={!showModal} className="booking-details-step">
         <BookingModal
+          active={showModal}
           slot={selectedSlot}
           timezone={tz.timeZone}
-          onClose={() => setShowModal(false)}
+          onClose={() => {
+            setShowModal(false);
+            window.setTimeout(() => calendarRef.current?.focus(), 0);
+          }}
           onComplete={handleBookingComplete}
         />
+        </div>
       )}
     </div>
   );

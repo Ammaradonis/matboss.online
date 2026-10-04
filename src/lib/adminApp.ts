@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { adminRequest } from './adminSession';
+import { isInstalledAdmin } from './installedAdmin';
 
 // The installable admin app (scope /admin only): service worker, Chrome's
 // install prompt, and push alerts for bookings and payments.
@@ -43,7 +44,7 @@ export function pushSupported(): boolean {
 }
 
 export function isInstalledApp(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches;
+  return isInstalledAdmin();
 }
 
 // ─── Service worker + install prompt ─────────────────────────────────────────

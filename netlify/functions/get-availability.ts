@@ -1,6 +1,8 @@
 import type { Context } from '@netlify/functions';
 import { loadAvailability } from './lib/availability-store';
 import { bookableSlotsForMonth, wireZone } from './slotGenerator';
+import { reservedCalls } from './lib/booking-store';
+import { slotStartsAt, slotEndsAt } from '../../src/lib/bookingRules';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
@@ -18,8 +20,15 @@ export default async (req: Request, _context: Context) => {
   try {
     const { config } = await loadAvailability();
     const zone = wireZone(url.searchParams.get('format'));
+    const slots = bookableSlotsForMonth(config, year, month, zone);
+    const reservations = slots.length ? await reservedCalls(slotStartsAt(slots[0], zone), slotEndsAt(slots[slots.length - 1], zone)) : [];
     return new Response(JSON.stringify({
-      slots: bookableSlotsForMonth(config, year, month, zone),
+      slots: slots.map(slot => {
+        const start = slotStartsAt(slot, zone).getTime();
+        const end = slotEndsAt(slot, zone).getTime();
+        const reservation = reservations.find(row => new Date(row.starts_at).getTime() < end && new Date(row.ends_at).getTime() > start);
+        return reservation ? { ...slot, is_booked: true, booked_at: new Date(reservation.created_at).toISOString() } : slot;
+      }),
       timezone: zone,
       policy: { min_notice_hours: config.min_notice_hours, booking_window_days: config.booking_window_days },
     }), { status: 200, headers });

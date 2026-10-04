@@ -7,13 +7,14 @@ import { describeTimeZone, formatClock, formatDateLabel, type VisitorSlot } from
 const PHONE_PATTERN = /^\d{10}$/;
 
 interface Props {
+  active: boolean;
   slot: VisitorSlot;
   timezone: string;
   onClose: () => void;
   onComplete: (confirmation: BookingConfirmation) => void;
 }
 
-export default function BookingModal({ slot, timezone, onClose, onComplete }: Props) {
+export default function BookingModal({ active, slot, timezone, onClose, onComplete }: Props) {
   const [form, setForm] = useState<BookingFormData>({
     school_name: '',
     owner_name: '',
@@ -31,18 +32,15 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
   const schoolNameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
+    if (!active) return;
     const timeoutId = window.setTimeout(() => {
       schoolNameRef.current?.focus();
-    }, 120);
+    }, 320);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.clearTimeout(timeoutId);
     };
-  }, []);
+  }, [active]);
 
   function update(field: keyof BookingFormData, value: string | number | boolean) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -86,21 +84,27 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
   });
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bg-dojo-dark border border-dojo-red/30 rounded-[1.75rem] w-full max-w-lg max-h-[92vh] sm:max-h-[48rem] overflow-y-auto red-glow animate-fade-in">
+    <section aria-label="Booking details">
+      <div className="bg-dojo-dark border border-dojo-red/30 rounded-[1.75rem] w-full red-glow">
         {/* Header */}
         <div className="sticky top-0 z-10 border-b border-white/5 bg-dojo-dark/95 p-4 backdrop-blur-sm sm:p-5">
+          <button type="button" disabled={submitting} onClick={onClose} className="mb-4 text-sm text-gray-300 hover:text-white disabled:opacity-50">
+            <span aria-hidden="true">←</span> Back to calendar
+          </button>
           <div className="mb-3 flex items-start justify-between gap-3">
             <h3 className="font-heading text-xl tracking-wider text-white">
               Book Your Leakage Diagnosis
             </h3>
             <button
+              type="button"
+              aria-label="Back to calendar"
+              disabled={submitting}
               onClick={onClose}
               className="w-8 h-8 flex items-center justify-center rounded-full
                          text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
             </button>
           </div>
@@ -109,7 +113,7 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
               {dateDisplay}
             </span>
             <span className="text-gray-400 font-mono">
-              {formatClock(slot.localStart)} – {formatClock(slot.localEnd)} {describeTimeZone(timezone, slot.startsAt).shortName}
+              {formatClock(slot.localStart)} {describeTimeZone(timezone, slot.startsAt).shortName} – {formatClock(slot.localEnd)} {describeTimeZone(timezone, slot.endsAt).shortName}
             </span>
           </div>
         </div>
@@ -345,9 +349,12 @@ export default function BookingModal({ slot, timezone, onClose, onComplete }: Pr
             <p className="mt-3 text-center text-[10px] text-gray-600 sm:text-[11px]">
               Free 30-minute call with Ammar Alkheder, Founder of MatBoss. No obligation. No sales pitch.
             </p>
+            <button type="button" disabled={submitting} onClick={onClose} className="mt-4 w-full text-sm text-gray-400 hover:text-white disabled:opacity-50">
+              <span aria-hidden="true">←</span> Back to calendar
+            </button>
           </div>
         </form>
       </div>
-    </div>
+    </section>
   );
 }

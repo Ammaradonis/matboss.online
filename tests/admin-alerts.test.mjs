@@ -126,6 +126,9 @@ before(async () => {
 beforeEach(async () => {
   await alerts.ensureAdminAlertTables();
   await db.exec('DELETE FROM admin_push_devices; DELETE FROM admin_alerts;');
+  if ((await db.query("SELECT to_regclass('call_reservations') AS name")).rows[0].name) {
+    await db.exec('DELETE FROM call_reserved_minutes; DELETE FROM call_reservations;');
+  }
   pushes.length = 0;
   pushStatus.clear();
   browsers.clear();
@@ -166,6 +169,29 @@ test('The VAPID key pair is generated once and kept', async () => {
   assert.equal(Buffer.from(first.publicKey, 'base64url').length, 65);
   assert.equal(first.publicKey, second.publicKey);
   assert.deepEqual(first.devices, []);
+});
+
+test('Installed-device refresh requires both the secure cookie and matching device key', async () => {
+  const deviceKey = 'a'.repeat(64);
+  const login = await adminSession(post({ password, remember: true, deviceKey }), {});
+  assert.equal(login.status, 200);
+  const setCookie = login.headers.get('set-cookie');
+  assert.match(setCookie, /HttpOnly; Secure; SameSite=Strict; Max-Age=7776000/);
+  const Cookie = setCookie.split(';')[0];
+  const refreshToken = Cookie.slice(Cookie.indexOf('=') + 1);
+  assert.equal((await adminPush(post({ action: 'status' }, { Authorization: `Bearer ${refreshToken}` }), {})).status, 401);
+  assert.equal((await adminSession(post({ action: 'refresh', deviceKey }), {})).status, 401);
+  assert.equal((await adminSession(post({ action: 'refresh', deviceKey: 'b'.repeat(64) }, { Cookie }), {})).status, 401);
+  const refreshed = await adminSession(post({ action: 'refresh', deviceKey }, { Cookie }), {});
+  assert.equal(refreshed.status, 200);
+  const { token } = await refreshed.json();
+  assert.equal((await adminPush(post({ action: 'status' }, { Authorization: `Bearer ${token}` }), {})).status, 200);
+  assert.equal((await adminSession(post({ action: 'refresh', deviceKey }, { Cookie, Origin: 'https://evil.example.invalid' }), {})).status, 403);
+  const logout = await adminSession(post({ action: 'logout' }, { Cookie }), {});
+  assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  process.env.PASSWORD = 'rotated-device-password';
+  try { assert.equal((await adminSession(post({ action: 'refresh', deviceKey }, { Cookie }), {})).status, 401); }
+  finally { process.env.PASSWORD = password; }
 });
 
 test('Malformed or non-HTTPS subscriptions are refused', async () => {
@@ -211,8 +237,11 @@ test('A booked call alerts the admin with who booked and when, in the schedule z
 test('Retries of the same booking request alert once', async () => {
   await subscribe('phone');
   const request = booking(await bookableSlot(), { request_id: randomUUID() });
-  assert.equal((await bookSlot(post(request), {})).status, 201);
-  assert.equal((await bookSlot(post(request), {})).status, 201);
+  const first = await bookSlot(post(request), {});
+  assert.equal(first.status, 201);
+  const retried = await bookSlot(post(request), {});
+  assert.equal(retried.status, 200);
+  assert.equal((await retried.json()).booking_id, (await first.json()).booking_id);
   assert.equal((await bookSlot(post({ ...request, recovered: true }), {})).status, 202);
   assert.equal(pushes.length, 1);
 });

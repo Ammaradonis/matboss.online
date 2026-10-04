@@ -56,7 +56,7 @@ export async function fetchAvailability(year: number, month: number): Promise<Av
   if (!res?.ok) throw new Error('Open times could not be loaded.');
   const data = await res.json();
   currentPolicy = data.policy ?? DEFAULT_BOOKING_POLICY;
-  return { slots: filterBookableSlots(data.slots, new Date(), currentPolicy), policy: currentPolicy };
+  return { slots: data.slots, policy: currentPolicy };
 }
 
 function newRequestId(): string {
@@ -68,6 +68,8 @@ function newRequestId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+const bookingRequests = new Map<string, string>();
+
 export async function bookSlot(
   slot: TimeSlot,
   formData: BookingFormData,
@@ -78,7 +80,10 @@ export async function bookSlot(
   }
 
   // One id per booking, so retries (and late re-sends) alert the admin once.
-  const request = { slot_id: slot.id, slot_format: 'utc', request_id: newRequestId(), ...formData, timezone };
+  const attemptKey = JSON.stringify([slot.id, formData.email.trim().toLowerCase(), formData.school_name]);
+  const requestId = bookingRequests.get(attemptKey) ?? newRequestId();
+  bookingRequests.set(attemptKey, requestId);
+  const request = { slot_id: slot.id, slot_format: 'utc', request_id: requestId, ...formData, timezone };
   const res = await withRetries(() => fetchWithTimeout(`${API_BASE}/book-slot`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -110,22 +115,7 @@ export async function bookSlot(
     throw new Error(err.error || 'Booking failed. Please try again.');
   }
 
-  // The server could not be reached: confirm locally, keep the email automation,
-  // and deliver the admin's phone alert once the server answers again.
-  const dateStr = slot.slot_date.replace(/-/g, '');
-  const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-  const confirmation: BookingConfirmation = {
-    booking_id: `MAT-${dateStr}-${rand}`,
-    slot_date: slot.slot_date,
-    start_time: slot.start_time,
-    end_time: slot.end_time,
-    owner_name: formData.owner_name,
-    school_name: formData.school_name,
-    email: formData.email,
-  };
-  sendToWebhook(formData, confirmation, slot, timezone);
-  enqueueBookingAlert({ ...request, booking_id: confirmation.booking_id });
-  return confirmation;
+  throw new Error('We could not confirm your booking. Check your connection and try again; your request will not be booked twice.');
 }
 
 const WEBHOOK_URL = 'https://hook.eu1.make.com/yibfibqog07hbmut2jizf71k9u1jsqxy';
@@ -171,7 +161,7 @@ function sendToWebhook(
       // Pacific fields keep the existing automation working unchanged.
       slot_date: `${start.dateStr}T00:00:00`,
       start_time: `${start.dateStr}T${start.time24}:00`,
-      end_time: `${start.dateStr}T${end.time24}:00`,
+      end_time: `${end.dateStr}T${end.time24}:00`,
       timezone: 'Pacific',
       'date-time': formatScheduleDateTime(start.dateStr, start.time24),
       Make_timestamp: `${start.dateStr}T${start.time24}:00${formatUtcOffset(startsAt, MAKE_TIMEZONE)}`,

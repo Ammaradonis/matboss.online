@@ -69,11 +69,18 @@ function offsetMs(date: Date, timeZone: string): number {
   return asUtc - (date.getTime() - date.getUTCMilliseconds());
 }
 
-/** Wall-clock time in `timeZone` → the actual instant. Two passes handle DST changes. */
+/** Repeated wall times use their earlier occurrence; nonexistent times round-trip differently. */
 export function zonedTimeToDate(dateStr: string, time24: string, timeZone: string): Date {
   const [y, mo, d] = dateStr.split('-').map(Number);
   const [h, mi] = time24.split(':').map(Number);
   const guess = Date.UTC(y, mo - 1, d, h, mi);
+  // Probe both sides of a transition rather than assuming today's UTC offset.
+  const offsets = new Set([-1, 0, 1].map(days => offsetMs(new Date(guess + days * 86_400_000), timeZone)));
+  const matches = [...offsets].map(offset => new Date(guess - offset)).filter(date => {
+    const parts = getZonedParts(date, timeZone);
+    return parts.dateStr === dateStr && parts.time24 === time24;
+  }).sort((a, b) => a.getTime() - b.getTime());
+  if (matches.length) return matches[0];
   const first = guess - offsetMs(new Date(guess), timeZone);
   return new Date(guess - offsetMs(new Date(first), timeZone));
 }

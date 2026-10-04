@@ -4,6 +4,7 @@ export interface TimeSlot {
   start_time: string;
   end_time: string;
   is_booked: boolean;
+  booked_at?: string;
 }
 
 export interface DayAvailability {
@@ -41,4 +42,5 @@ export interface CalendarDay {
   isToday: boolean;
   hasSlots: boolean;
   slotCount: number;
+  bookedCount?: number;
 }
