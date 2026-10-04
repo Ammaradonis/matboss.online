@@ -27,11 +27,15 @@ import BookingSuccess from './BookingSuccess';
 import BookingActivity, { timeAgo } from './BookingActivity';
 import FomoBanner from './FomoBanner';
 import SyntheticProofTicker from './SyntheticProofTicker';
+import SlotStateBadge from './booking/SlotStateBadge';
+import BookingExpired from './booking/BookingExpired';
+import { useBookingCountdown } from './booking/BookingCountdown';
+import { useVisitorProfile } from '../lib/visitorProfile';
+import { fogSlotsByDay, type SlotFogState } from '../lib/slotFog';
 import {
   SYNTHETIC_ROTATE_MS,
   sessionSeed,
   syntheticProofMessages,
-  syntheticSlotLabels,
 } from '../lib/syntheticProof';
 
 const DAYS = [
@@ -115,6 +119,9 @@ export default function BookingCalendar() {
   // Advances every 1.5s while the FOMO layer is on: the persona's name and the
   // activity lines are rebuilt each tick, so they visibly change as the visitor reads.
   const [proofTick, setProofTick] = useState(0);
+  // Slots this visitor ran out of time on. Locked for the rest of the session.
+  const [tooLate, setTooLate] = useState<Set<number>>(() => new Set());
+  const [expired, setExpired] = useState(false);
   const [leaving, setLeaving] = useState<'calendar' | 'details' | null>(null);
   const [sliding, setSliding] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -123,6 +130,9 @@ export default function BookingCalendar() {
   const monthCache = useRef(new Map<string, Promise<Availability>>());
   const activity = useBookingActivity();
   const visitor = useVisitorPlace();
+  // This address's FOMO identity. null until it arrives, and `tracked: false` for an
+  // exempt address (the built-in one, or one added on /admin), which gets no fog.
+  const profile = useVisitorProfile();
   const fomo = style === 'fomo';
 
   // "Today" and the booking window (set at /admin/availability-config) are measured in the visitor's zone.
@@ -219,6 +229,33 @@ export default function BookingCalendar() {
     [rawSlots, now, policy, tz.timeZone, monthPrefix]
   );
 
+  /**
+   * The presented state of every slot: real, booked, or fogged to booked/viewing.
+   *
+   * Depends on the visitor's identity (which re-rolls when the address changes),
+   * their zone (a different zone moves slots to different days) and the epoch (which
+   * re-rolls every 180 days). Changing the zone deliberately does NOT re-roll: the
+   * profile is unchanged, so the same slots stay taken and only the clock times
+   * relabel, which is what "the live booking activity must stay as is" requires.
+   */
+  const fog = useMemo(() => {
+    if (!fomo || !profile.tracked || !profile.token) return null;
+    const byDate: Record<string, number[]> = {};
+    for (const slot of monthSlots) (byDate[slot.localDate] ??= []).push(slot.id);
+    const states = fogSlotsByDay(byDate, { visitorKey: profile.token, epoch: profile.epoch });
+    const merged: Record<number, SlotFogState> = {};
+    for (const slot of monthSlots) {
+      // A real reservation always wins over the fog.
+      merged[slot.id] = slot.is_booked ? 'booked' : (states[slot.localDate]?.[slot.id] ?? 'available');
+    }
+    return merged;
+  }, [fomo, profile.tracked, profile.token, profile.epoch, monthSlots]);
+
+  const unbookedThatDay = useMemo(
+    () => (selectedDate ? monthSlots.filter((slot) => slot.localDate === selectedDate && !slot.is_booked) : []),
+    [monthSlots, selectedDate]
+  );
+
   const slotsByDate = useMemo(() => {
     const byDate = new Map<string, VisitorSlot[]>();
     for (const slot of monthSlots) {
@@ -292,10 +329,16 @@ export default function BookingCalendar() {
     return days;
   }, [year, month, slotsByDate, bookedByDate, today.dateStr]);
 
-  const selectedDateSlots = selectedDate ? slotsByDate.get(selectedDate) ?? [] : [];
   const selectedBookedSlots = selectedDate ? rawSlots.filter(slot => slot.is_booked)
     .map(slot => toVisitorSlot(slot, tz.timeZone)).filter(slot => slot.localDate === selectedDate)
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()) : [];
+  // Nothing fogged and nothing already run out of time is clickable.
+  const selectedDateSlots = selectedDate
+    ? unbookedThatDay.filter((slot) => !tooLate.has(slot.id) && (fog ? fog[slot.id] === 'available' : true))
+    : [];
+  const selectedUnavailable = selectedDate
+    ? unbookedThatDay.filter((slot) => tooLate.has(slot.id) || (fog ? fog[slot.id] !== 'available' : false))
+    : [];
 
   // ── FOMO style: built only from confirmed bookings, live presence and the open schedule ──
   const presence = useCalendarPresence(
@@ -338,7 +381,10 @@ export default function BookingCalendar() {
   // fallback whenever the synthetic layer is switched off.
   const fomoSeed = useRef(sessionSeed());
   const synthetic = fomo && syntheticProof
-    ? syntheticProofMessages({ place: visitor, seed: fomoSeed.current, tick: proofTick, now, bookingCount: sessionBookings })
+    ? syntheticProofMessages({
+        place: visitor, seed: fomoSeed.current, tick: proofTick, now, bookingCount: sessionBookings,
+        areaName: profile.area?.name ?? null, afterHours: profile.afterHours,
+      })
     : [];
   const bannerProof = synthetic.length ? synthetic : proof;
 
@@ -391,8 +437,26 @@ export default function BookingCalendar() {
 
   function handleSlotClick(slot: VisitorSlot) {
     if (leaving) return;
+    // Fogged, already booked, or run out of time: never openable.
+    if (tooLate.has(slot.id) || slot.is_booked) return;
+    if (fog && fog[slot.id] !== 'available') return;
+    setExpired(false);
     setSelectedSlot(slot);
     slide('calendar', () => setShowModal(true));
+  }
+
+  // The countdown runs on the details step only, and restarts for a different slot.
+  const countdown = useBookingCountdown(showModal && Boolean(selectedSlot) && !expired, selectedSlot?.id ?? null, () => {
+    if (selectedSlot) setTooLate((current) => new Set(current).add(selectedSlot.id));
+    setExpired(true);
+  });
+
+  /** Back to the day they were on, with the expired slot locked and marked "Too late". */
+  function handlePickAnother() {
+    setExpired(false);
+    setSelectedSlot(null);
+    setShowModal(false);
+    window.setTimeout(() => selectedTimesRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' }), 60);
   }
 
   function handleBack() {
@@ -624,9 +688,9 @@ export default function BookingCalendar() {
                 {selectedDateSlots.length} {selectedDateSlots.length === 1 ? 'slot' : 'slots'} open
               </span>
             </div>
-            {fomo && selectedBookedSlots.length > 0 && (
+            {fomo && selectedUnavailable.length + selectedBookedSlots.length > 0 && (
               <p className="-mt-2 mb-4 text-xs font-medium text-amber-300">
-                {selectedBookedSlots.length} of {selectedBookedSlots.length + selectedDateSlots.length} times on this day {selectedBookedSlots.length === 1 ? 'is' : 'are'} already booked.
+                {selectedUnavailable.length + selectedBookedSlots.length} of {selectedUnavailable.length + selectedBookedSlots.length + selectedDateSlots.length} times on this day {selectedUnavailable.length + selectedBookedSlots.length === 1 ? 'is' : 'are'} already gone.
               </p>
             )}
 
@@ -645,24 +709,43 @@ export default function BookingCalendar() {
                       {describeTimeZone(tz.timeZone, slot.startsAt).shortName} · UTC{formatUtcOffset(slot.startsAt, tz.timeZone)}
                     </span>
                     <span className="mt-1 block text-[10px] text-emerald-400">Available · {Math.round((slot.endsAt.getTime() - slot.startsAt.getTime()) / 60000)} min</span>
-                    {fomo && (synthetic.length
-                      // FOMO style: invented per-slot demand, on top of the real scarcity.
-                      ? [...syntheticSlotLabels(slot.id, fomoSeed.current),
-                          ...slotLabels({ slotId: slot.id, openThatDay: selectedDateSlots.length, bookedThatDay: selectedBookedSlots.length, isSoonest: openStarts[0]?.getTime() === slot.startsAt.getTime(), popularHour, hour: Number(slot.localStart.slice(0, 2)), presence })].slice(0, 2)
-                      : slotLabels({
-                        slotId: slot.id,
-                        openThatDay: selectedDateSlots.length,
-                        bookedThatDay: selectedBookedSlots.length,
-                        isSoonest: openStarts[0]?.getTime() === slot.startsAt.getTime(),
-                        popularHour,
-                        hour: Number(slot.localStart.slice(0, 2)),
-                        presence,
-                      })
-                    ).map((label) => (
+                    {fomo && slotLabels({
+                      slotId: slot.id,
+                      openThatDay: selectedDateSlots.length,
+                      bookedThatDay: selectedBookedSlots.length + selectedUnavailable.length,
+                      isSoonest: openStarts[0]?.getTime() === slot.startsAt.getTime(),
+                      popularHour,
+                      hour: Number(slot.localStart.slice(0, 2)),
+                      presence,
+                    }).map((label) => (
                       <span key={label.text} className={`mt-1 block text-[10px] font-semibold ${LABEL_TONE[label.tone]}`}>{label.text}</span>
                     ))}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* Fogged and timed-out slots: shown, but never clickable. */}
+            {selectedUnavailable.length > 0 && (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Times already gone">
+                {selectedUnavailable.map((slot) => {
+                  const late = tooLate.has(slot.id);
+                  const state: SlotFogState = late ? 'booked' : (fog?.[slot.id] ?? 'booked');
+                  return (
+                    <div
+                      key={slot.id}
+                      aria-disabled="true"
+                      className="time-slot cursor-not-allowed opacity-60 line-through decoration-gray-500"
+                    >
+                      {formatClock(slot.localStart)}
+                      <span className="mt-1 block text-[10px] no-underline">{describeTimeZone(tz.timeZone, slot.startsAt).shortName}</span>
+                      <SlotStateBadge
+                        state={state}
+                        note={late ? 'Too late' : state === 'viewing' ? 'Being viewed' : 'Taken'}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
             {selectedBookedSlots.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -670,6 +753,7 @@ export default function BookingCalendar() {
                 <span className="line-through">{formatClock(slot.localStart)}</span>
                 <span className="mt-1 block text-[10px]">{describeTimeZone(tz.timeZone, slot.startsAt).shortName}</span>
                 <span className="mt-1 block text-[10px]">Booked{slot.booked_at ? ` ${timeAgo(slot.booked_at, now.getTime())}` : ''}</span>
+                <SlotStateBadge state="booked" note="Taken" />
                 {fomo && slot.booked_by && (() => {
                   const kind = disciplineLabel(slot.booked_by.discipline);
                   const where = placeLabel(slot.booked_by);
@@ -691,6 +775,30 @@ export default function BookingCalendar() {
       {/* Inline details step, entering from the right. Keep the draft when going back. */}
       {selectedSlot && (
         <div hidden={!showModal} className={`booking-details-step${leaving === 'details' ? ' is-leaving' : ''}`}>
+        {expired ? (
+          <BookingExpired
+            dateLabel={formatDateLabel(selectedSlot.localDate, { weekday: 'long', month: 'long', day: 'numeric' })}
+            timeLabel={formatClock(selectedSlot.localStart)}
+            onPickAnother={handlePickAnother}
+          />
+        ) : (
+        <>
+        {/* The deadline is a display effect: it ticks 2 seconds per real second. */}
+        <div
+          role="timer"
+          aria-label="Time left to confirm"
+          className="mb-3 overflow-hidden rounded-2xl border border-dojo-red/40 bg-dojo-red/10"
+        >
+          <div className="flex items-center justify-between px-4 py-2.5">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-dojo-red">Time to confirm</span>
+            <span className={`font-heading text-2xl tabular-nums tracking-wider ${countdown.remaining < 60 ? 'text-dojo-red' : 'text-white'}`}>
+              {countdown.label}
+            </span>
+          </div>
+          <div className="h-1 w-full bg-black/40">
+            <div className="h-full bg-dojo-red transition-[width] duration-200 ease-linear" style={{ width: `${Math.round(countdown.progress * 100)}%` }} />
+          </div>
+        </div>
         <BookingModal
           active={showModal}
           slot={selectedSlot}
@@ -716,6 +824,8 @@ export default function BookingCalendar() {
             );
           })() : undefined}
         />
+        </>
+        )}
         </div>
       )}
     </div>

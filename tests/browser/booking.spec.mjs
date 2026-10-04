@@ -71,7 +71,8 @@ test('FOMO style: every label comes from the mocked bookings, viewers and schedu
   const day = page.getByRole('button', { name: /Sunday, October 25/ });
   await expect(day).toContainText('Last');
   await day.click();
-  await expect(page.getByText('1 of 2 times on this day is already booked.')).toBeVisible();
+  // Fog off for this test, so the one real booking is the only thing counted.
+  await expect(page.getByText(/1 of 2 times on this day (is|are) already (booked|gone)\./)).toBeVisible();
   const slot = page.getByRole('button', { name: /3:00 PM/ });
   await expect(slot).toContainText('1 other viewing');
   await expect(slot).toContainText('Last open time this day');
@@ -123,9 +124,13 @@ test('FOMO style shows invented activity with a name that changes every 1.5s', a
   // ...and the pinned line stays put underneath it.
   await expect(ticker).toContainText(/will meet Ammar in the next 12 hours/);
 
-  // Fabricated slot labels appear on an otherwise empty grid.
+  // Slot labels now describe real scarcity: a slot is either open (and labelled
+  // from the real schedule) or fogged to booked/viewing and not clickable at all.
+  // The invented per-slot "booked N minutes ago" label is gone on purpose.
   await page.getByRole('button', { name: /Sunday, October 25/ }).click();
-  await expect(page.getByRole('button', { name: /3:00 PM/ })).toContainText(/Booked \d+ minutes ago|reserved this|booked this \d+ min ago|booking this now|Being booked right now/);
+  const slot = page.getByRole('button', { name: /3:00 PM/ });
+  await expect(slot).toContainText(/Last open time this day|Soonest available|Available/);
+  await expect(slot).not.toContainText(/Booked \d+ minutes ago|reserved this/);
 });
 
 test('Switching invented activity off leaves the honest calendar, still in FOMO style', async ({ page }) => {
@@ -134,6 +139,46 @@ test('Switching invented activity off leaves the honest calendar, still in FOMO 
   // "Booking activity" is a substring of "Live booking activity", so match exactly.
   await expect(page.getByRole('complementary', { name: 'Booking activity', exact: true })).toHaveCount(0);
   await expect(page.getByText(/on (his|her) way to|just booked a call|academies in .* booked in the last week/)).toHaveCount(0);
+});
+
+test('Running out of time locks the slot, says too late, and returns to the day', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-10-04T12:00:00Z') });
+  await page.route('**/.netlify/functions/visitor-timezone', route => route.fulfill({ json: { timezone: 'Europe/London', country: 'GB', region: 'ENG', city: 'Leeds' } }));
+  await page.route('**/.netlify/functions/booking-activity', route => route.fulfill({ json: FEED }));
+  await page.route('**/.netlify/functions/calendar-presence', route => route.fulfill({ json: { viewers: 0, same_region: 0, slot_viewers: {}, slot_in_form: [] } }));
+  // Exempt: no fog, so the one real slot is definitely clickable.
+  await page.route('**/.netlify/functions/visitor-profile', route => route.fulfill({
+    json: { tracked: false, reason: 'exempt', token: null, epoch: 0, visits: 0, afterHours: false, area: null },
+  }));
+  await page.route('**/.netlify/functions/get-availability?*', route => route.fulfill({
+    json: { policy: { booking_window_days: 91, min_notice_hours: 0 }, style: 'fomo', synthetic_proof: false,
+      slots: [{ id: 202610251500, slot_date: '2026-10-25', start_time: '15:00', end_time: '15:30', is_booked: false }] },
+  }));
+
+  await page.goto('/homepage', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Sunday, October 25/ }).click();
+  await page.getByRole('button', { name: /3:00 PM/ }).click();
+
+  // The details step opens with the countdown running.
+  const timer = page.getByRole('timer', { name: 'Time left to confirm' });
+  await expect(timer).toBeVisible();
+  await expect(timer).toContainText('5:5'); // 5:59 or 5:58 by the time it renders
+
+  // Let the 2x clock run out: ~3 real minutes, so ~90s of fast-forward covers it.
+  await page.clock.fastForward('03:30');
+
+  await expect(page.getByRole('alert')).toContainText('Sorry, you were too late');
+  await expect(page.getByRole('alert')).toContainText('3:00 PM');
+  await expect(page.getByText('Feel free to pick another slot')).toBeVisible();
+
+  // Back on the day, the slot is marked "Too late" and can never be reopened.
+  await page.getByRole('button', { name: 'Pick another time' }).click();
+  const late = page.locator('[aria-label="Times already gone"] .time-slot');
+  await expect(late).toHaveCount(1);
+  await expect(late.first()).toContainText('Too late');
+  await expect(late.first()).toHaveAttribute('aria-disabled', 'true');
+  // It is no longer offered as a bookable time.
+  await expect(page.getByRole('button', { name: /3:00 PM/ })).toHaveCount(0);
 });
 
 test('Normal admin tabs do not restore the installed app device', async ({ page }) => {
@@ -204,3 +249,4 @@ test('The admin guard waits for the remembered session before deciding', async (
   await expect(page.getByRole('heading', { name: 'Availability.' })).toBeVisible();
   expect(responses.length).toBeGreaterThan(0);
 });
+

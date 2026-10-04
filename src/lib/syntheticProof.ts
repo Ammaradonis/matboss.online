@@ -300,6 +300,16 @@ export interface SyntheticInput {
   now: Date;
   /** Filtered average of the session, shown only when the visitor completed one. */
   bookingCount?: number;
+  /**
+   * The visitor's subdivision, for the after-hours line: "Orange County", "Leeds".
+   * Null omits the place rather than guessing one.
+   */
+  areaName?: string | null;
+  /**
+   * True between 23:00 and 06:00 in the visitor's own zone, when nobody is plausibly
+   * on a call with Ammar. Replaces the live-call line with the after-hours line.
+   */
+  afterHours?: boolean;
 }
 
 function mulberry32(seed: number): () => number {
@@ -320,7 +330,7 @@ const choose = <T>(random: () => number, list: readonly T[]): T => list[Math.flo
  * The rotating FOMO lines. Every line is fabricated; see the file header.
  * Ordered strongest first, and rebuilt each tick so names change every 1.5s.
  */
-export function syntheticProofMessages({ place, seed, tick, bookingCount = 0 }: SyntheticInput): ProofMessage[] {
+export function syntheticProofMessages({ place, seed, tick, bookingCount = 0, areaName = null, afterHours = false }: SyntheticInput): ProofMessage[] {
   const random = mulberry32(seed);
   const city = nearestBigCity(place);
   const hub = regionalHub(place);
@@ -346,12 +356,28 @@ export function syntheticProofMessages({ place, seed, tick, bookingCount = 0 }: 
   const gymCount = pick(random, 2, 3);
   const viewerCount = pick(random, 2, 4);
 
-  const messages: ProofMessage[] = [
-    {
+  const messages: ProofMessage[] = [];
+
+  // Between 23:00 and 06:00 local, a live call is not believable, so the first line
+  // becomes the after-hours total instead. The area is named only when the IP
+  // resolved one; otherwise the sentence simply ends at "tonight".
+  if (afterHours) {
+    const calls = pick(random, 180, 340);
+    const trials = pick(random, 120, 240);
+    messages.push({
+      id: 'after-hours',
+      tone: 'live',
+      text: `MatBoss answered ${calls} after hours calls tonight and booked ${trials} trials in ${areaName ?? area}`,
+    });
+  } else {
+    messages.push({
       id: 'live-call',
       tone: 'live',
       text: `${callerName} from ${town} is on a call with Ammar now`,
-    },
+    });
+  }
+
+  messages.push(
     {
       id: 'on-way',
       tone: 'live',
@@ -384,7 +410,7 @@ export function syntheticProofMessages({ place, seed, tick, bookingCount = 0 }: 
       tone: 'booked',
       text: `${schoolCount} karate schools and ${gymCount} Muay Thai gyms will meet Ammar in the next 12 hours`,
     },
-  ];
+  );
 
   // Only shown to a visitor who has actually completed a booking this session.
   if (bookingCount > 0) {

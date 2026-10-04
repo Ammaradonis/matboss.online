@@ -4,6 +4,7 @@ import SEO from '../components/SEO';
 import AdminNav from '../components/admin/AdminNav';
 import AdminUnlockForm from '../components/admin/AdminUnlockForm';
 import PhoneAlertsPanel from '../components/admin/PhoneAlertsPanel';
+import VisitorExemptionsPanel from '../components/admin/VisitorExemptionsPanel';
 import { registerAdminApp } from '../lib/adminApp';
 import { adminRequest, useAdminSessionState } from '../lib/adminSession';
 
@@ -242,6 +243,7 @@ export default function AdminPage() {
         </section>
 
         {unlocked && <PhoneAlertsPanel />}
+        {unlocked && <VisitorExemptionsPanel />}
 
         <section className="mt-6 grid gap-4 md:grid-cols-3">
           <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">

@@ -81,6 +81,13 @@ export function zonedTimeInstants(dateStr: string, time24: string, timeZone: str
   const [y, mo, d] = dateStr.split('-').map(Number);
   const [h, mi] = time24.split(':').map(Number);
   const guess = Date.UTC(y, mo - 1, d, h, mi);
+  if (!Number.isFinite(guess)) {
+    // Handed a date or time we cannot read. Returning an Invalid Date would surface
+    // much later as "Invalid time value" from Intl, far from the real cause, so the
+    // bad input is reported here instead.
+    console.error(`zonedTimeInstants: unreadable date/time (${dateStr} ${time24} ${timeZone})`);
+    return [new Date(NaN)];
+  }
   // Probe both sides of a transition rather than assuming today's UTC offset.
   const offsets = new Set([-1, 0, 1].map(days => offsetMs(new Date(guess + days * 86_400_000), timeZone)));
   const matches = [...offsets].map(offset => new Date(guess - offset)).filter(date => {
@@ -89,7 +96,12 @@ export function zonedTimeInstants(dateStr: string, time24: string, timeZone: str
   }).sort((a, b) => a.getTime() - b.getTime());
   if (matches.length) return matches;
   const first = guess - offsetMs(new Date(guess), timeZone);
-  return [new Date(guess - offsetMs(new Date(first), timeZone))];
+  const resolved = new Date(guess - offsetMs(new Date(first), timeZone));
+  if (Number.isNaN(resolved.getTime())) {
+    console.error(`zonedTimeInstants: could not resolve (${dateStr} ${time24} ${timeZone})`);
+    return [new Date(guess)];
+  }
+  return [resolved];
 }
 
 /** Repeated wall times use their earlier occurrence; nonexistent times round-trip differently. */

@@ -93,36 +93,94 @@ Use either `DATABASE_URL` or the discrete `DB_*` variables. On Netlify, `DATABAS
 
 ---
 
-## 7. Invented Activity on the Homepage Calendar (read this)
+## 7. Which Times Look Free (the availability "fog")
 
-**Your FOMO calendar currently makes up its activity lines, and every visitor
-sees them.** Unless you have changed it, the homepage shows things like "Scott
-from Sacramento just booked a call", "booked 3 minutes ago", "2 MMA schools in
-Dallas are viewing this", and "6 BJJ academies in Miami booked in the last week".
+Your schedule really has about **8–10 open times a day** (10 on weekdays, 6 Saturday,
+4 Sunday), not 32. The calendar takes those real times and randomly presents some as
+**already taken** or **being viewed**, so an empty week reads as a busy one.
 
-None of it happened. There is no Scott, no booking and no academy. The names,
-times and school counts are generated in the visitor's browser. Their town and
-state are real, taken from their IP address, which is what makes the lines look
-convincing. The open time slots themselves are real.
+- Roughly **70% of each day's times look taken**, and **at least 3 stay genuinely
+  open** every day. That floor is deliberate: without it a day could show nothing
+  bookable, which looks like a broken page rather than a busy one.
+- The times and the booking are **real**. A time shown open is really bookable and
+  the server accepts it; nothing invents a time that does not exist.
+- Taken times show a **locker**; being-viewed times show an **eye**. Neither can be
+  clicked or reached by keyboard. Booked times show the locker too.
+- The pattern is fixed for a visitor until their address changes, and the whole grid
+  re-rolls every **180 days**, so a returning visitor sees something different.
+- Changing the time zone does **not** re-roll it: only the clock times relabel.
 
-**This is illegal in most of your markets.** Made-up demand is a deceptive
-practice under the FTC's rule on fake reviews and testimonials (16 CFR Part 465),
-and the UK's DMCC Act 2024 made fake reviews specifically unlawful. It only takes
-one competitor or one customer to screenshot it.
+### The countdown, and why it is dishonest
+
+When a visitor picks a time, the details step shows a **5:59** countdown. It counts
+**two seconds per real second**, so it reaches zero after about **three real minutes**
+while reading as six. That is deliberate and it is deception by design: the visitor is
+given half the time they believe they have.
+
+Nothing is actually reserved. If the countdown runs out the time is locked for that
+visitor with a "Too late" marker, they are told *"Sorry, you were too late"*, and they
+pick another. Nobody really beat them to it, because nothing was held.
+
+Both this and the fabricated activity below are deceptive-advertising risks under the
+FTC's rule on fake reviews and testimonials (16 CFR Part 465) and the UK's DMCC Act
+2024. That is a business decision you have made; this section exists so it is a
+recorded one.
+
+---
+
+## 8. Invented Activity on the Homepage Calendar
+
+**Your FOMO calendar makes up its activity lines, and every visitor sees them.**
+Unless you have changed it, the homepage shows things like "Scott from Sacramento just
+booked a call", "booked 3 minutes ago", "2 MMA schools in Dallas are viewing this",
+and "6 BJJ academies in Miami booked in the last week".
+
+None of it happened. There is no Scott, no booking and no academy. The names, times
+and school counts are generated in the visitor's browser. Their town and state are real,
+taken from their IP address, which is what makes the lines look convincing. The open
+time slots themselves are real.
+
+**Between 11:00 PM and 6:00 AM in the visitor's own time zone**, "someone is on a call
+with Ammar now" is replaced by
+`MatBoss answered <N> after hours calls tonight and booked <N> trials in <place>`,
+where the place is the visitor's **county** in the US (parish in Louisiana, borough or
+census area in Alaska) or their **council area / principal area / local government
+district** in the UK. Those names come from your
+`US GEOGRAPHIC TARGETING .txt` file. When the visitor's town cannot be matched to a
+real county, the line names their town instead of guessing a county at random.
 
 **To switch it off**, do either of these:
 
 - Netlify → Site Settings → Environment Variables → add
-  `MATBOSS_SYNTHETIC_PROOF` = `off`. This turns it off for everyone straight away
-  and needs no redeploy.
+  `MATBOSS_SYNTHETIC_PROOF` = `off`. Turns it off for everyone straight away, no redeploy.
 - Admin → Availability → Homepage calendar style → untick **Invented activity**.
 
-With it off, the FOMO calendar falls back to real bookings, real viewers and real
-open times. It says less on a quiet week, and all of it is true.
+With it off, the FOMO calendar falls back to real bookings, real viewers and real open
+times. It says less on a quiet week, and all of it is true.
 
 ---
 
-## 8. Quick Reference: Time Format
+## 9. Who Is Remembered, and Who Is Exempt
+
+To show a returning visitor something different, the site stores one row per visitor
+address: the **IP address**, its country/state/city, when it was first and last seen,
+and a rotation counter. No names, no emails, no browsing history.
+
+**Exempt addresses** never see any of it: no generated activity, no fogged times, and
+no stored row. `46.125.137.115` is built in and cannot be removed.
+
+Manage the list on **/admin → Visitor exemptions**:
+
+- **Exempt** adds an address (with an optional note). Good for your own connection,
+  your staff, or anyone who should see the honest calendar.
+- **Forget** deletes that address's stored row, so they are treated as brand new.
+- **Remove** takes an address off the list, putting it back into the generated pool.
+
+The table also shows how many visitors are currently being remembered.
+
+---
+
+## 10. Quick Reference: Time Format
 
 The availability page uses your phone's time picker. Stored times are **24-hour** in the **schedule time zone** you chose:
 - `07:00` = 7:00 AM
@@ -135,6 +193,6 @@ delete one thinking it is a duplicate.
 
 ---
 
-## 9. Need Help?
+## 11. Need Help?
 
 Contact: alkhederammar147@gmail.com
