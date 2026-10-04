@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { BookingFormData, BookingConfirmation } from '../types';
 import { bookSlot } from '../lib/api';
 import { describeTimeZone, formatClock, formatDateLabel, type VisitorSlot } from '../lib/timezone';
+import { DISCIPLINES } from '../lib/bookingProof';
 
 const PHONE_PATTERN = /^\d{10}$/;
 
@@ -12,11 +13,14 @@ interface Props {
   timezone: string;
   onClose: () => void;
   onComplete: (confirmation: BookingConfirmation) => void;
+  /** FOMO style: live demand for this slot, shown under the header. */
+  notice?: ReactNode;
 }
 
-export default function BookingModal({ active, slot, timezone, onClose, onComplete }: Props) {
+export default function BookingModal({ active, slot, timezone, onClose, onComplete, notice }: Props) {
   const [form, setForm] = useState<BookingFormData>({
     school_name: '',
+    discipline: '',
     owner_name: '',
     email: '',
     phone: '',
@@ -118,6 +122,8 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
           </div>
         </div>
 
+        {notice}
+
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-4 space-y-4 sm:p-5">
           <p className="text-[11px] leading-relaxed text-gray-500 sm:text-xs">
@@ -141,6 +147,24 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
                          transition-colors"
               required
             />
+          </div>
+
+          <div>
+            <label htmlFor="booking-discipline" className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+              Main Style <span className="font-normal normal-case tracking-normal text-gray-600">(optional)</span>
+            </label>
+            <select
+              id="booking-discipline"
+              value={form.discipline}
+              onChange={(e) => update('discipline', e.target.value)}
+              className="w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
+                         text-white text-sm
+                         focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30
+                         transition-colors"
+            >
+              <option value="">Choose your main style</option>
+              {Object.entries(DISCIPLINES).map(([key, words]) => <option key={key} value={key}>{words.option}</option>)}
+            </select>
           </div>
 
           <div>

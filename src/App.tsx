@@ -9,6 +9,7 @@ import NewsPage from './pages/NewsPage';
 import BlogPostPage from './pages/BlogPostPage';
 import DemoPage from './pages/DemoPage';
 import AdminPage from './pages/AdminPage';
+import RequireAdmin from './components/admin/RequireAdmin';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 
@@ -45,8 +46,8 @@ export default function App() {
       <Route path="/dmarc" element={<DmarcPolicyPage />} />
       <Route path="/news" element={<NewsPage />} />
       <Route path="/news/:category/:slug" element={<BlogPostPage />} />
-      <Route path="/admin" element={<AdminPage />} />
-      <Route path="/admin/availability-config" element={<AvailabilityConfigPage />} />
+      <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
+      <Route path="/admin/availability-config" element={<RequireAdmin><AvailabilityConfigPage /></RequireAdmin>} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
     </Routes>

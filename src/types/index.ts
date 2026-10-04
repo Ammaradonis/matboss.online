@@ -5,6 +5,8 @@ export interface TimeSlot {
   end_time: string;
   is_booked: boolean;
   booked_at?: string;
+  /** Anonymous profile of whoever booked it: style and IP-approximate place. */
+  booked_by?: { discipline: string | null; city: string | null; region: string | null; country: string | null };
 }
 
 export interface DayAvailability {
@@ -14,6 +16,8 @@ export interface DayAvailability {
 
 export interface BookingFormData {
   school_name: string;
+  /** Optional main style (a key of DISCIPLINES in lib/bookingProof). */
+  discipline?: string;
   owner_name: string;
   email: string;
   phone: string;

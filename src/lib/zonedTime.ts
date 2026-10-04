@@ -69,8 +69,15 @@ function offsetMs(date: Date, timeZone: string): number {
   return asUtc - (date.getTime() - date.getUTCMilliseconds());
 }
 
-/** Repeated wall times use their earlier occurrence; nonexistent times round-trip differently. */
-export function zonedTimeToDate(dateStr: string, time24: string, timeZone: string): Date {
+/**
+ * Every instant at which `time24` reads on the wall clock in `timeZone` on `dateStr`, earliest first.
+ *
+ * Normally one. On the autumn fall-back there are two: 01:30 happens once at the
+ * summer offset and again an hour later at the winter offset, so a 25-hour day has
+ * two separate 01:30 slots and both are real. On the spring-forward gap there are
+ * none, and the single candidate is returned so callers still get a usable instant.
+ */
+export function zonedTimeInstants(dateStr: string, time24: string, timeZone: string): Date[] {
   const [y, mo, d] = dateStr.split('-').map(Number);
   const [h, mi] = time24.split(':').map(Number);
   const guess = Date.UTC(y, mo - 1, d, h, mi);
@@ -80,9 +87,14 @@ export function zonedTimeToDate(dateStr: string, time24: string, timeZone: strin
     const parts = getZonedParts(date, timeZone);
     return parts.dateStr === dateStr && parts.time24 === time24;
   }).sort((a, b) => a.getTime() - b.getTime());
-  if (matches.length) return matches[0];
+  if (matches.length) return matches;
   const first = guess - offsetMs(new Date(guess), timeZone);
-  return new Date(guess - offsetMs(new Date(first), timeZone));
+  return [new Date(guess - offsetMs(new Date(first), timeZone))];
+}
+
+/** Repeated wall times use their earlier occurrence; nonexistent times round-trip differently. */
+export function zonedTimeToDate(dateStr: string, time24: string, timeZone: string): Date {
+  return zonedTimeInstants(dateStr, time24, timeZone)[0];
 }
 
 export function formatUtcOffset(date: Date, timeZone: string): string {

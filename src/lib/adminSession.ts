@@ -123,21 +123,44 @@ export async function adminRequest<T = Record<string, unknown>>(fn: string, body
 }
 
 export function useAdminUnlocked(): boolean {
-  const [unlocked, setUnlocked] = useState(isAdminUnlocked);
+  return useAdminSessionState() === 'unlocked';
+}
+
+export type AdminSessionState = 'checking' | 'locked' | 'unlocked';
+
+/**
+ * The admin session, after this device's remembered session has been tried.
+ *
+ * 'checking' only while restoreAdmin() is in flight. It matters because a phone
+ * running the installed app has no session token in sessionStorage when it opens:
+ * rendering on "not unlocked" before the refresh lands would flash the lock screen
+ * and drop the visitor out of a page they are entitled to see. Wait for the
+ * settled state before deciding.
+ */
+export function useAdminSessionState(): AdminSessionState {
+  const [state, setState] = useState<AdminSessionState>(() => (isAdminUnlocked() ? 'unlocked' : 'checking'));
+
   useEffect(() => {
-    listeners.add(setUnlocked);
-    setUnlocked(isAdminUnlocked());
+    let active = true;
+    const settle = (unlocked: boolean) => { if (active) setState(unlocked ? 'unlocked' : 'locked'); };
+
+    listeners.add(settle);
+    if (isAdminUnlocked()) settle(true);
+    else void restoreAdmin().then(settle, () => settle(false));
+
     const refresh = () => {
-      if (!isAdminUnlocked()) { setUnlocked(false); void restoreAdmin(); }
+      if (isAdminUnlocked()) settle(true);
+      else void restoreAdmin().then(settle, () => settle(false));
     };
-    refresh();
     window.addEventListener('focus', refresh);
     const timer = window.setInterval(refresh, 60_000);
     return () => {
-      listeners.delete(setUnlocked);
+      active = false;
+      listeners.delete(settle);
       window.removeEventListener('focus', refresh);
       window.clearInterval(timer);
     };
   }, []);
-  return unlocked;
+
+  return state;
 }

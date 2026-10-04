@@ -4,13 +4,30 @@ import { isWithinPolicy, slotPolicyError } from '../../src/lib/availability';
 import { findSlotById, slotInstantFromId, wireZone } from './slotGenerator';
 import { bookingAlert, notifyAdmin } from './lib/admin-alerts';
 import { DEFAULT_AVAILABILITY, loadAvailability } from './lib/availability-store';
-import { existingReservation, reserveCall } from './lib/booking-store';
+import { existingReservation, reserveCall, type BookerProfile } from './lib/booking-store';
+import { inferDiscipline, isDiscipline } from '../../src/lib/bookingProof';
 
 const PHONE_PATTERN = /^\d{10}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const headers = { 'Content-Type': 'application/json' };
 const json = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers });
+
+// The anonymous side of a booking, shown as calendar social proof: the style the owner
+// picked (or their school name states), the IP-approximate place, and the school size.
+function bookerProfile(body: Record<string, unknown>, context: Context | undefined): BookerProfile {
+  const geo = (context?.geo ?? {}) as { city?: unknown; subdivision?: { code?: unknown }; country?: { code?: unknown } };
+  const code = (value: unknown, pattern: RegExp) => (typeof value === 'string' && pattern.test(value.trim()) ? value.trim().toUpperCase() : null);
+  const city = typeof geo.city === 'string' && /^[\p{L}\p{M} .'’-]{1,60}$/u.test(geo.city.trim()) ? geo.city.trim() : null;
+  const students = Number(body.num_students);
+  return {
+    discipline: isDiscipline(body.discipline) ? body.discipline : inferDiscipline(body.school_name, body.website),
+    city,
+    region: code(geo.subdivision?.code, /^(US-)?[A-Z0-9]{1,3}$/i)?.replace(/^US-/, '') ?? null,
+    country: code(geo.country?.code, /^[A-Z]{2}$/i),
+    students: Number.isInteger(students) && students > 0 && students < 100_000 ? students : null,
+  };
+}
 
 // Books a slot from the saved schedule and alerts the admin's phone.
 //
@@ -19,7 +36,7 @@ const json = (status: number, body: Record<string, unknown>) => new Response(JSO
 // the visitor already saw confirmed, because the first attempt never reached
 // the server or its alert did not go out; it is only alerted, not re-validated.
 // `alerted: false` in a response tells the browser to keep re-sending.
-export default async (req: Request, _context: Context) => {
+export default async (req: Request, context: Context) => {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
   try {
@@ -81,7 +98,8 @@ export default async (req: Request, _context: Context) => {
     if (!isWithinPolicy(match.start, config)) return json(409, { error: slotPolicyError(config) });
 
     const reservation = await reserveCall({ requestId, start: match.start, duration: config.slot_duration_minutes,
-      email: String(email), school: String(school_name), owner: String(owner_name), slot: match.slot });
+      email: String(email), school: String(school_name), owner: String(owner_name), slot: match.slot,
+      profile: bookerProfile(body, context) });
     if (reservation.conflict) return json(409, { error: 'This time has just been booked. Please choose another slot.' });
 
     const alerted = await notifyAdmin(bookingAlert({

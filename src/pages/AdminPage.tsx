@@ -5,7 +5,7 @@ import AdminNav from '../components/admin/AdminNav';
 import AdminUnlockForm from '../components/admin/AdminUnlockForm';
 import PhoneAlertsPanel from '../components/admin/PhoneAlertsPanel';
 import { registerAdminApp } from '../lib/adminApp';
-import { adminRequest, useAdminUnlocked } from '../lib/adminSession';
+import { adminRequest, useAdminSessionState } from '../lib/adminSession';
 
 type Primitive = string | number | boolean | null;
 
@@ -151,7 +151,10 @@ function SubmissionCard({ submission }: { submission: AdminSubmission }) {
 }
 
 export default function AdminPage() {
-  const unlocked = useAdminUnlocked();
+  // Wait for the remembered-session check before deciding: the installed phone app
+  // holds no session token yet when it opens, and must not be shown the lock form.
+  const session = useAdminSessionState();
+  const unlocked = session === 'unlocked';
   const [requestState, setRequestState] = useState<RequestState>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [submissions, setSubmissions] = useState<AdminSubmission[]>([]);

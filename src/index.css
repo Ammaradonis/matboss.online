@@ -330,9 +330,33 @@
   from { opacity: 0; transform: translateX(-3rem); }
   to { opacity: 1; transform: translateX(0); }
 }
+@keyframes booking-exit-left {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-3rem); }
+}
+@keyframes booking-exit-right {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(3rem); }
+}
+/* Choosing a time moves the card to the right like a tab; Back moves it back. Durations match BookingCalendar's SLIDE_*_MS. */
 .booking-details-step:not([hidden]) { animation: booking-enter-right 300ms ease-out; }
 .booking-calendar-step:not([hidden]) { animation: booking-enter-left 300ms ease-out; }
+.booking-calendar-step.is-leaving { animation: booking-exit-left 220ms ease-in forwards; pointer-events: none; }
+.booking-details-step.is-leaving { animation: booking-exit-right 220ms ease-in forwards; pointer-events: none; }
 .calendar-day.booked-date { color: #9ca3af; text-decoration: line-through; border: 1px solid #374151; cursor: pointer; }
+/* FOMO style: open times left on a day, in the cell's top-right corner. */
+.day-scarcity {
+  @apply pointer-events-none absolute right-0.5 top-0.5 rounded px-[3px] font-mono text-[7px] font-bold uppercase leading-[11px] tracking-tight sm:text-[8px];
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.18);
+  text-decoration: none;
+}
+.calendar-day.selected .day-scarcity { color: #fff; background: rgba(0, 0, 0, 0.35); }
+@keyframes fomo-line-in {
+  from { opacity: 0; transform: translateY(0.4rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fomo-line { animation: fomo-line-in 350ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .booking-details-step, .booking-calendar-step { animation: none !important; }
+  .booking-details-step, .booking-calendar-step, .fomo-line { animation: none !important; }
 }

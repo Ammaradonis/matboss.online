@@ -6,8 +6,19 @@ import { slotStartsAt, slotEndsAt } from '../../src/lib/bookingRules';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
+// Site-wide kill switch for the fabricated social proof: MATBOSS_SYNTHETIC_PROOF=off.
+// The browser cannot read this environment variable, so the decision is made here
+// and sent with the schedule. Anything other than an explicit off/0/false/no keeps
+// the setting the admin chose.
+function syntheticProofEnabled(configured: boolean): boolean {
+  const raw = process.env.MATBOSS_SYNTHETIC_PROOF?.trim().toLowerCase();
+  if (!raw) return configured;
+  return !['off', '0', 'false', 'no', 'disabled'].includes(raw);
+}
+
 // Open slots for one month, read from the schedule saved in /admin/availability-config.
 // ?format=utc returns UTC slots plus the booking policy; older pages get Pacific slots.
+// Booked slots carry the anonymous booker profile (style, approximate place) for social proof.
 export default async (req: Request, _context: Context) => {
   const url = new URL(req.url);
   const year = parseInt(url.searchParams.get('year') || '');
@@ -27,10 +38,15 @@ export default async (req: Request, _context: Context) => {
         const start = slotStartsAt(slot, zone).getTime();
         const end = slotEndsAt(slot, zone).getTime();
         const reservation = reservations.find(row => new Date(row.starts_at).getTime() < end && new Date(row.ends_at).getTime() > start);
-        return reservation ? { ...slot, is_booked: true, booked_at: new Date(reservation.created_at).toISOString() } : slot;
+        if (!reservation) return slot;
+        const { discipline, city, region, country } = reservation;
+        return { ...slot, is_booked: true, booked_at: new Date(reservation.created_at).toISOString(),
+          booked_by: { discipline, city, region, country } };
       }),
       timezone: zone,
       policy: { min_notice_hours: config.min_notice_hours, booking_window_days: config.booking_window_days },
+      style: config.calendar_style,
+      synthetic_proof: syntheticProofEnabled(config.synthetic_proof),
     }), { status: 200, headers });
   } catch (err: any) {
     console.error('Error generating availability:', err?.message || err);

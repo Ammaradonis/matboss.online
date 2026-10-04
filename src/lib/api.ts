@@ -10,6 +10,7 @@ import {
 } from './bookingRules';
 import { enqueueBookingAlert } from './bookingOutbox';
 import { formatHumanDateTime, formatUtcOffset, getZonedParts } from './timezone';
+import type { CalendarStyle } from './availability';
 
 const API_BASE = '/.netlify/functions';
 const ATTEMPT_TIMEOUT_MS = 8000;
@@ -47,6 +48,10 @@ async function withRetries(send: () => Promise<Response>): Promise<Response | nu
 export interface Availability {
   slots: TimeSlot[];
   policy: BookingPolicy;
+  /** The calendar style chosen at /admin/availability-config. */
+  style: CalendarStyle;
+  /** FOMO style only: whether the invented activity lines may be shown. */
+  syntheticProof: boolean;
 }
 
 /** Open slots for one UTC month, from the schedule saved at /admin/availability-config. */
@@ -56,7 +61,13 @@ export async function fetchAvailability(year: number, month: number): Promise<Av
   if (!res?.ok) throw new Error('Open times could not be loaded.');
   const data = await res.json();
   currentPolicy = data.policy ?? DEFAULT_BOOKING_POLICY;
-  return { slots: data.slots, policy: currentPolicy };
+  return {
+    slots: data.slots,
+    policy: currentPolicy,
+    style: data.style === 'standard' ? 'standard' : 'fomo',
+    // Older deployments do not send the field; keep the FOMO behaviour they had.
+    syntheticProof: data.synthetic_proof !== false,
+  };
 }
 
 function newRequestId(): string {
@@ -148,6 +159,7 @@ function sendToWebhook(
     body: JSON.stringify({
       booking_id: confirmation.booking_id,
       school_name: formData.school_name,
+      discipline: formData.discipline || '',
       owner_name: formData.owner_name,
       email: formData.email,
       phone: formData.phone,

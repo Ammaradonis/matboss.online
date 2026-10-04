@@ -3,6 +3,9 @@
   "_instructions": "Weekly hours and blackout dates are read in `timezone`. Visitors always see slots converted to their own time zone. See ADMIN-GUIDE.md.",
 
   "timezone": "America/Los_Angeles",
+  "calendar_style": "fomo",
+  "_synthetic_proof": "FOMO style only. true shows invented activity lines and slot labels; false shows only real bookings and real viewers. MATBOSS_SYNTHETIC_PROOF=off overrides this site-wide. See src/lib/syntheticProof.ts.",
+  "synthetic_proof": true,
   "slot_duration_minutes": 30,
   "booking_window_days": 91,
   "min_notice_hours": 12,

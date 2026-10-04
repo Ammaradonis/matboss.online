@@ -38,6 +38,13 @@ interface GeoHeader {
 // (for the US, a spot in Kansas on Central time). In countries with several zones
 // that guess is wrong for most visitors, so the device's own zone is used instead.
 const MULTI_ZONE_COUNTRIES = new Set(['US', 'CA', 'MX', 'BR', 'AU', 'RU', 'ID', 'KZ', 'MN', 'CD', 'CL', 'ES', 'PT', 'EC', 'NZ']);
+// Every 'The Official UK' address is on the London clock; the Crown dependencies keep their own zone names.
+const ONE_ZONE_COUNTRIES: Record<string, string> = {
+  GB: 'Europe/London', JE: 'Europe/Jersey', GG: 'Europe/Guernsey', IM: 'Europe/Isle_of_Man', IE: 'Europe/Dublin',
+};
+
+// Only short plain place names are echoed back (they label "schools in your state" activity).
+const place = (value: unknown) => (typeof value === 'string' && /^[\p{L}\p{M} .'’-]{1,60}$/u.test(value.trim()) ? value.trim() : null);
 
 function coordinatesZone(geo: GeoHeader): string | null {
   const { latitude, longitude } = geo;
@@ -85,11 +92,21 @@ export default async (req: Request, context: Context) => {
 
   const timezone = (trustIp ? [geo.timezone, fromHeader.timezone].find(isValidTimeZone) : undefined)
     ?? (locality?.precise ? locality.zone : undefined)
-    ?? (trustIp ? coordinatesZone(geo) ?? coordinatesZone(fromHeader) : null);
+    ?? (trustIp ? coordinatesZone(geo) ?? coordinatesZone(fromHeader) : null)
+    ?? ONE_ZONE_COUNTRIES[country ?? ''] ?? null;
+  const regionCode = typeof region === 'string' && /^(US-)?[A-Z0-9]{1,3}$/i.test(region.trim())
+    ? region.trim().toUpperCase().replace(/^US-/, '') : null;
+  // Rounded to ~1 km: enough to pick the nearest big city, not a precise fix. Used
+  // only in the browser to name a nearby city; never stored or logged.
+  const coord = (value: unknown, limit: number) =>
+    (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit ? Math.round(value * 100) / 100 : null);
 
   return new Response(
     // stateZones lets the browser prefer its own zone when the visitor's state spans several.
-    JSON.stringify({ timezone, country, stateZones: country === 'US' ? stateZones(region) : [], source: timezone ? 'ip' : 'unavailable' }),
+    JSON.stringify({ timezone, country, region: regionCode, city: place(city),
+      latitude: coord(geo.latitude ?? fromHeader.latitude, 90),
+      longitude: coord(geo.longitude ?? fromHeader.longitude, 180),
+      stateZones: country === 'US' ? stateZones(region) : [], source: timezone ? 'ip' : 'unavailable' }),
     { status: 200, headers }
   );
 };

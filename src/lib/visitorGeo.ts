@@ -8,6 +8,12 @@ export interface VisitorGeo {
   country: unknown;
   /** Zones of the visitor's US state when it spans more than one (from the school-address index). */
   stateZones: unknown;
+  /** State/nation code ("TX", "ENG") and city, for "schools in your state" activity. */
+  region: unknown;
+  city: unknown;
+  /** IP coordinates rounded to ~1 km, used only to name the nearest big city. */
+  latitude: unknown;
+  longitude: unknown;
 }
 
 async function loadVisitorGeo(): Promise<VisitorGeo | null> {
@@ -21,8 +27,11 @@ async function loadVisitorGeo(): Promise<VisitorGeo | null> {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { timezone?: unknown; country?: unknown; stateZones?: unknown };
-    return { timezone: data.timezone, country: data.country, stateZones: data.stateZones };
+    const data = (await res.json()) as Partial<VisitorGeo>;
+    return {
+      timezone: data.timezone, country: data.country, stateZones: data.stateZones,
+      region: data.region, city: data.city, latitude: data.latitude, longitude: data.longitude,
+    };
   } catch {
     return null;
   } finally {

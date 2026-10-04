@@ -4,7 +4,7 @@ import SEO from '../components/SEO';
 import AdminNav from '../components/admin/AdminNav';
 import AdminUnlockForm from '../components/admin/AdminUnlockForm';
 import { registerAdminApp } from '../lib/adminApp';
-import { adminRequest, useAdminUnlocked } from '../lib/adminSession';
+import { adminRequest, useAdminSessionState } from '../lib/adminSession';
 import {
   bookableRange,
   convertSchedule,
@@ -16,6 +16,8 @@ import {
   type AvailabilityConfig,
   type DayKey,
   type TimeBlock,
+  CALENDAR_STYLES,
+  type CalendarStyle,
 } from '../lib/availability';
 import {
   COMMON_TIME_ZONES,
@@ -49,6 +51,17 @@ const WEEK: Array<{ key: DayKey; label: string }> = [
 
 const card = 'rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-6';
 const kicker = 'text-[11px] font-mono uppercase tracking-[0.3em]';
+
+const STYLE_COPY: Record<CalendarStyle, { title: string; body: string }> = {
+  fomo: {
+    title: 'FOMO',
+    body: 'Live demand on every visit: recent bookings by style and city, people viewing now, "someone is booking this time", last open times and a countdown to the next one. With invented proof on (below) it also shows generated names, bookings and viewers.',
+  },
+  standard: {
+    title: 'Standard',
+    body: 'Open times plus a short summary of confirmed bookings. Always honest, whatever the invented-proof setting says.',
+  },
+};
 const field =
   'rounded-xl border border-white/10 bg-dojo-carbon px-3 py-2 text-sm text-white outline-none transition-colors focus:border-dojo-red/60';
 const primaryButton =
@@ -81,7 +94,8 @@ function sameConfig(a: AvailabilityConfig, b: AvailabilityConfig): boolean {
 }
 
 export default function AvailabilityConfigPage() {
-  const unlocked = useAdminUnlocked();
+  const session = useAdminSessionState();
+  const unlocked = session === 'unlocked';
   const now = useNow(30_000);
   const [stored, setStored] = useState<StoredAvailability | null>(null);
   const [draft, setDraft] = useState<AvailabilityConfig | null>(null);
@@ -297,6 +311,58 @@ export default function AvailabilityConfigPage() {
                   />
                 </label>
               </div>
+            </section>
+
+            {/* Calendar style */}
+            <section className={card}>
+              <p className={`${kicker} text-gray-400`}>Homepage calendar style</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {CALENDAR_STYLES.map((style) => (
+                  <label
+                    key={style}
+                    className={`flex cursor-pointer gap-3 rounded-2xl border p-3 transition-colors ${draft.calendar_style === style ? 'border-dojo-red bg-dojo-red/10' : 'border-white/10 hover:border-white/20'}`}
+                  >
+                    <input
+                      type="radio" name="calendar-style" value={style}
+                      checked={draft.calendar_style === style}
+                      onChange={() => update((c) => ({ ...c, calendar_style: style }))}
+                      className="mt-1 h-4 w-4 shrink-0 accent-dojo-red"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-white">{STYLE_COPY[style].title}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-gray-400">{STYLE_COPY[style].body}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-gray-500">
+                Preview either style without saving: <span className="font-mono text-gray-400">/homepage?calendar=fomo</span> or{' '}
+                <span className="font-mono text-gray-400">?calendar=standard</span>.
+              </p>
+
+              {/* Invented proof. Off means the FOMO style shows only real activity. */}
+              <label className={`mt-4 flex cursor-pointer gap-3 rounded-2xl border p-3 transition-colors ${draft.synthetic_proof ? 'border-amber-400/40 bg-amber-400/5' : 'border-white/10 hover:border-white/20'}`}>
+                <input
+                  type="checkbox"
+                  checked={draft.synthetic_proof}
+                  onChange={(e) => update((c) => ({ ...c, synthetic_proof: e.target.checked }))}
+                  className="mt-1 h-4 w-4 shrink-0 accent-amber-400"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-white">Invented activity (FOMO style)</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-gray-400">
+                    Made up in the visitor&rsquo;s browser: names that change every 1.5 seconds, &ldquo;booked 3 minutes ago&rdquo;,
+                    &ldquo;2 MMA schools in Dallas are viewing this&rdquo;, schools that booked in the last week. Their town and
+                    state come from their IP, so the lines look local. <strong className="text-amber-200">None of it is real</strong>:
+                    no visitor, booking, school or call described exists.
+                  </span>
+                  <span className="mt-2 block text-xs leading-relaxed text-amber-200/90">
+                    Fake demand claims can be illegal advertising in the US (FTC 16 CFR Part 255) and the UK (CAP Code).
+                    Untick this, or set <span className="font-mono">MATBOSS_SYNTHETIC_PROOF=off</span> in the site environment,
+                    to show only real bookings and real viewers. Details in ADMIN-GUIDE.md.
+                  </span>
+                </span>
+              </label>
             </section>
 
             {/* Weekly hours */}

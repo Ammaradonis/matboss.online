@@ -18,9 +18,21 @@ import {
   type TimeZoneSource,
   type VisitorSlot,
 } from '../lib/timezone';
+import { slotStartsAt } from '../lib/bookingRules';
+import type { CalendarStyle } from '../lib/availability';
+import { disciplineLabel, placeLabel, proofMessages, slotLabels, withArticle, type ProofMessage } from '../lib/bookingProof';
+import { useBookingActivity, useCalendarPresence, useVisitorPlace } from '../lib/bookingLive';
 import BookingModal from './BookingModal';
 import BookingSuccess from './BookingSuccess';
 import BookingActivity, { timeAgo } from './BookingActivity';
+import FomoBanner from './FomoBanner';
+import SyntheticProofTicker from './SyntheticProofTicker';
+import {
+  SYNTHETIC_ROTATE_MS,
+  sessionSeed,
+  syntheticProofMessages,
+  syntheticSlotLabels,
+} from '../lib/syntheticProof';
 
 const DAYS = [
   { mobile: 'MO', desktop: 'MON' },
@@ -52,6 +64,35 @@ function toDateStr(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+// ?calendar=fomo or ?calendar=standard previews a style without changing the saved setting.
+function styleOverride(): CalendarStyle | null {
+  try {
+    const value = new URLSearchParams(window.location.search).get('calendar');
+    return value === 'fomo' || value === 'standard' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+// The leaving step slides out before the next one slides in (see .booking-*-step in index.css).
+const SLIDE_OUT_MS = 220;
+const SLIDE_IN_MS = 300;
+
+const LABEL_TONE: Record<ProofMessage['tone'], string> = {
+  live: 'text-dojo-red',
+  people: 'text-sky-300',
+  scarce: 'text-amber-300',
+  booked: 'text-emerald-300',
+};
+
 export default function BookingCalendar() {
   const tz = useVisitorTimeZone();
   const [now, setNow] = useState(() => new Date());
@@ -66,9 +107,23 @@ export default function BookingCalendar() {
   const [showModal, setShowModal] = useState(false);
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [style, setStyle] = useState<CalendarStyle | null>(styleOverride);
+  // Kill switch from get-availability (config + MATBOSS_SYNTHETIC_PROOF). FOMO only.
+  const [syntheticProof, setSyntheticProof] = useState(true);
+  // Bookings completed in this tab, so the FOMO count reflects a real one.
+  const [sessionBookings, setSessionBookings] = useState(0);
+  // Advances every 1.5s while the FOMO layer is on: the persona's name and the
+  // activity lines are rebuilt each tick, so they visibly change as the visitor reads.
+  const [proofTick, setProofTick] = useState(0);
+  const [leaving, setLeaving] = useState<'calendar' | 'details' | null>(null);
+  const [sliding, setSliding] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const selectedTimesRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
   const monthCache = useRef(new Map<string, Promise<Availability>>());
+  const activity = useBookingActivity();
+  const visitor = useVisitorPlace();
+  const fomo = style === 'fomo';
 
   // "Today" and the booking window (set at /admin/availability-config) are measured in the visitor's zone.
   const today = useMemo(() => getZonedParts(now, tz.timeZone), [now, tz.timeZone]);
@@ -87,6 +142,14 @@ export default function BookingCalendar() {
 
     return () => window.clearInterval(intervalId);
   }, []);
+
+  // The FOMO rotation clock. Stops under prefers-reduced-motion, where the ticker
+  // falls back to a static list instead of a line that keeps changing.
+  useEffect(() => {
+    if (!fomo || !syntheticProof || prefersReducedMotion()) return;
+    const timer = window.setInterval(() => setProofTick((value) => value + 1), SYNTHETIC_ROTATE_MS);
+    return () => window.clearInterval(timer);
+  }, [fomo, syntheticProof]);
 
   useEffect(() => {
     const refresh = () => {
@@ -133,6 +196,8 @@ export default function BookingCalendar() {
       results.forEach((result) => result.slots.forEach((slot) => byId.set(slot.id, slot)));
       setRawSlots([...byId.values()]);
       setPolicy(results[1].policy);
+      setStyle(styleOverride() ?? results[1].style);
+      setSyntheticProof(results[1].syntheticProof);
       setLoadingSlots(false);
     }, () => {
       if (cancelled) return;
@@ -232,6 +297,51 @@ export default function BookingCalendar() {
     .map(slot => toVisitorSlot(slot, tz.timeZone)).filter(slot => slot.localDate === selectedDate)
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()) : [];
 
+  // ── FOMO style: built only from confirmed bookings, live presence and the open schedule ──
+  const presence = useCalendarPresence(
+    fomo,
+    fomo ? selectedDateSlots.map((slot) => slot.id) : [],
+    fomo && showModal && selectedSlot ? selectedSlot.id : null,
+  );
+  const bookedSlots = useMemo(
+    () => rawSlots.filter((slot) => slot.is_booked).map((slot) => toVisitorSlot(slot, tz.timeZone)),
+    [rawSlots, tz.timeZone]
+  );
+  // Upcoming open times are only complete while the current month is among the loaded ones.
+  const nearLoaded = monthOffset <= 1;
+  const openStarts = useMemo(
+    () => (nearLoaded ? filterBookableSlots(rawSlots, now, policy).map((slot) => slotStartsAt(slot)).sort((a, b) => a.getTime() - b.getTime()) : []),
+    [nearLoaded, rawSlots, now, policy]
+  );
+  const bookedSoon = bookedSlots.some((slot) => slot.startsAt > now && slot.startsAt.getTime() - now.getTime() < 7 * 86_400_000);
+  // The visitor-local hour real bookings land on most, once at least two agree.
+  const popularHour = useMemo(() => {
+    const counts = new Map<number, number>();
+    bookedSlots.forEach((slot) => {
+      const hour = Number(slot.localStart.slice(0, 2));
+      counts.set(hour, (counts.get(hour) ?? 0) + 1);
+    });
+    const [hour, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+    return count >= 2 ? hour : null;
+  }, [bookedSlots]);
+  const formatStart = (date: Date) => {
+    const day = getZonedParts(date, tz.timeZone).dateStr;
+    const tomorrow = getZonedParts(new Date(now.getTime() + 86_400_000), tz.timeZone).dateStr;
+    const label = day === today.dateStr ? 'today' : day === tomorrow ? 'tomorrow'
+      : formatDateLabel(day, { weekday: 'short', month: 'short', day: 'numeric' });
+    return `${label} at ${formatZonedClock(date, tz.timeZone)}`;
+  };
+  const proof = fomo ? proofMessages({ activity, presence, visitor, openStarts, bookedSoon, now, formatStart }) : [];
+  // The FOMO layer: invented lines, stable for this visit but with names that change
+  // every 1.5s. See src/lib/syntheticProof.ts for what is fabricated and how to
+  // switch it off. Honest proof above is used for the standard style and as the
+  // fallback whenever the synthetic layer is switched off.
+  const fomoSeed = useRef(sessionSeed());
+  const synthetic = fomo && syntheticProof
+    ? syntheticProofMessages({ place: visitor, seed: fomoSeed.current, tick: proofTick, now, bookingCount: sessionBookings })
+    : [];
+  const bannerProof = synthetic.length ? synthetic : proof;
+
   useEffect(() => {
     if (!selectedDate || typeof window === 'undefined' || window.innerWidth >= 640) return;
 
@@ -257,9 +367,40 @@ export default function BookingCalendar() {
     setSelectedSlot(null);
   }
 
+  // Like switching tabs: the current step slides out, the next slides in, and the
+  // top of the booking card (with its back button) is brought into view.
+  function slide(from: 'calendar' | 'details', done: () => void) {
+    const reveal = () => {
+      const top = rootRef.current?.getBoundingClientRect().top;
+      if (top !== undefined && top < 0) rootRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    };
+    if (prefersReducedMotion()) {
+      done();
+      reveal();
+      return;
+    }
+    setSliding(true);
+    setLeaving(from);
+    window.setTimeout(() => {
+      setLeaving(null);
+      done();
+      reveal();
+      window.setTimeout(() => setSliding(false), SLIDE_IN_MS);
+    }, SLIDE_OUT_MS);
+  }
+
   function handleSlotClick(slot: VisitorSlot) {
+    if (leaving) return;
     setSelectedSlot(slot);
-    setShowModal(true);
+    slide('calendar', () => setShowModal(true));
+  }
+
+  function handleBack() {
+    if (leaving) return;
+    slide('details', () => {
+      setShowModal(false);
+      window.setTimeout(() => calendarRef.current?.focus({ preventScroll: true }), 0);
+    });
   }
 
   function handleBookingComplete(conf: BookingConfirmation) {
@@ -267,6 +408,7 @@ export default function BookingCalendar() {
     setReloadKey(key => key + 1);
     setShowModal(false);
     setConfirmation(conf);
+    setSessionBookings(count => count + 1);
   }
 
   if (confirmation) {
@@ -289,9 +431,12 @@ export default function BookingCalendar() {
     : null;
 
   return (
-    <div id="booking" className="w-full max-w-lg mx-auto scroll-mt-32">
-      <BookingActivity />
-      <div hidden={showModal} ref={calendarRef} tabIndex={-1} className="booking-calendar-step outline-none">
+    <div id="booking" ref={rootRef} data-calendar-style={style ?? undefined} className={`w-full max-w-lg mx-auto scroll-mt-32${sliding ? ' overflow-x-clip' : ''}`}>
+      {style === 'standard' && <BookingActivity activity={activity} />}
+      {fomo && (synthetic.length
+        ? <SyntheticProofTicker messages={synthetic} />
+        : <FomoBanner messages={proof} />)}
+      <div hidden={showModal} ref={calendarRef} tabIndex={-1} className={`booking-calendar-step outline-none${leaving === 'calendar' ? ' is-leaving' : ''}`}>
       {/* Calendar Card */}
       <div className="bg-dojo-dark/80 backdrop-blur-sm border border-dojo-red/20 rounded-[1.75rem] p-4 sm:p-5 md:p-6 red-glow">
         {/* Month Navigation */}
@@ -389,6 +534,12 @@ export default function BookingCalendar() {
                       })}${day.hasSlots ? `, ${day.slotCount} slots available` : day.bookedCount ? ', fully booked' : ', unavailable'}`}
                     >
                       {day.date.getDate()}
+                      {fomo && day.isCurrentMonth && day.hasSlots && day.slotCount <= 2 && (
+                        // "left" only once something on that day is actually booked.
+                        <span className="day-scarcity" aria-hidden="true">
+                          {day.bookedCount ? (day.slotCount === 1 ? 'Last' : `${day.slotCount} left`) : `${day.slotCount} only`}
+                        </span>
+                      )}
                     </button>
                   </div>
                 );
@@ -473,6 +624,11 @@ export default function BookingCalendar() {
                 {selectedDateSlots.length} {selectedDateSlots.length === 1 ? 'slot' : 'slots'} open
               </span>
             </div>
+            {fomo && selectedBookedSlots.length > 0 && (
+              <p className="-mt-2 mb-4 text-xs font-medium text-amber-300">
+                {selectedBookedSlots.length} of {selectedBookedSlots.length + selectedDateSlots.length} times on this day {selectedBookedSlots.length === 1 ? 'is' : 'are'} already booked.
+              </p>
+            )}
 
             {selectedDateSlots.length === 0 ? (
               <p className="text-sm text-gray-500 italic">No available slots for this date.</p>
@@ -489,6 +645,22 @@ export default function BookingCalendar() {
                       {describeTimeZone(tz.timeZone, slot.startsAt).shortName} · UTC{formatUtcOffset(slot.startsAt, tz.timeZone)}
                     </span>
                     <span className="mt-1 block text-[10px] text-emerald-400">Available · {Math.round((slot.endsAt.getTime() - slot.startsAt.getTime()) / 60000)} min</span>
+                    {fomo && (synthetic.length
+                      // FOMO style: invented per-slot demand, on top of the real scarcity.
+                      ? [...syntheticSlotLabels(slot.id, fomoSeed.current),
+                          ...slotLabels({ slotId: slot.id, openThatDay: selectedDateSlots.length, bookedThatDay: selectedBookedSlots.length, isSoonest: openStarts[0]?.getTime() === slot.startsAt.getTime(), popularHour, hour: Number(slot.localStart.slice(0, 2)), presence })].slice(0, 2)
+                      : slotLabels({
+                        slotId: slot.id,
+                        openThatDay: selectedDateSlots.length,
+                        bookedThatDay: selectedBookedSlots.length,
+                        isSoonest: openStarts[0]?.getTime() === slot.startsAt.getTime(),
+                        popularHour,
+                        hour: Number(slot.localStart.slice(0, 2)),
+                        presence,
+                      })
+                    ).map((label) => (
+                      <span key={label.text} className={`mt-1 block text-[10px] font-semibold ${LABEL_TONE[label.tone]}`}>{label.text}</span>
+                    ))}
                   </button>
                 ))}
               </div>
@@ -498,6 +670,11 @@ export default function BookingCalendar() {
                 <span className="line-through">{formatClock(slot.localStart)}</span>
                 <span className="mt-1 block text-[10px]">{describeTimeZone(tz.timeZone, slot.startsAt).shortName}</span>
                 <span className="mt-1 block text-[10px]">Booked{slot.booked_at ? ` ${timeAgo(slot.booked_at, now.getTime())}` : ''}</span>
+                {fomo && slot.booked_by && (() => {
+                  const kind = disciplineLabel(slot.booked_by.discipline);
+                  const where = placeLabel(slot.booked_by);
+                  return <span className="mt-1 block text-[10px] text-gray-300">by {withArticle(kind)}{where ? ` · ${where}` : ''}</span>;
+                })()}
               </button>)}
             </div>}
             <p className="mt-3 text-[10px] text-gray-500">Each time shows the offset on that date, including seasonal clock changes.</p>
@@ -513,16 +690,31 @@ export default function BookingCalendar() {
       </div>
       {/* Inline details step, entering from the right. Keep the draft when going back. */}
       {selectedSlot && (
-        <div hidden={!showModal} className="booking-details-step">
+        <div hidden={!showModal} className={`booking-details-step${leaving === 'details' ? ' is-leaving' : ''}`}>
         <BookingModal
           active={showModal}
           slot={selectedSlot}
           timezone={tz.timeZone}
-          onClose={() => {
-            setShowModal(false);
-            window.setTimeout(() => calendarRef.current?.focus(), 0);
-          }}
+          onClose={handleBack}
           onComplete={handleBookingComplete}
+          notice={fomo ? (() => {
+            const inForm = presence?.slot_in_form.includes(selectedSlot.id);
+            const watching = presence?.slot_viewers[String(selectedSlot.id)] ?? 0;
+            const sameDay = slotsByDate.get(selectedSlot.localDate) ?? [];
+            const bookedThatDay = bookedSlots.some((slot) => slot.localDate === selectedSlot.localDate);
+            const day = formatDateLabel(selectedSlot.localDate, { weekday: 'long' });
+            const lines = [
+              inForm ? 'Someone else has this exact time open in their booking form right now. It goes to whoever confirms first.'
+                : watching > 0 ? `${watching} other ${watching === 1 ? 'person is' : 'people are'} looking at this time right now.` : null,
+              sameDay.length === 1 || sameDay.length === 2 ? `${sameDay.length === 1 ? 'This is the only' : 'Only 2'} open time${sameDay.length === 1 ? '' : 's'}${bookedThatDay ? ' left' : ''} on ${day}.` : null,
+              'It isn’t reserved for you until you confirm.',
+            ].filter(Boolean);
+            return (
+              <div role="status" className={`mx-4 mt-4 rounded-xl border px-3 py-2.5 text-xs leading-relaxed sm:mx-5 ${inForm ? 'border-dojo-red/40 bg-dojo-red/10 text-white' : 'border-amber-400/25 bg-amber-400/5 text-amber-100'}`}>
+                {lines.map((line) => <p key={line}>{line}</p>)}
+              </div>
+            );
+          })() : undefined}
         />
         </div>
       )}

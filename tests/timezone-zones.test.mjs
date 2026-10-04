@@ -16,11 +16,12 @@ async function load(file) {
   return import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
 }
 
-let zt, rules, find;
+let zt, rules, availability, find;
 
 before(async () => {
   zt = await load('src/lib/zonedTime.ts');
   rules = await load('src/lib/bookingRules.ts');
+  availability = await load('src/lib/availability.ts');
   ({ find } = await import('geo-tz'));
 });
 
@@ -53,6 +54,71 @@ test('UK 2026 transitions: 12:00 London is 12:00 UTC in GMT and 11:00 UTC in BST
   assert.equal(iso('2026-03-30', '12:00', 'Europe/London'), '2026-03-30T11:00:00.000Z');
   assert.equal(iso('2026-10-24', '12:00', 'Europe/London'), '2026-10-24T11:00:00.000Z');
   assert.equal(iso('2026-10-26', '12:00', 'Europe/London'), '2026-10-26T12:00:00.000Z');
+});
+
+test('The autumn fall-back day is 25 hours long and its repeated hour is bookable twice', () => {
+  // 2026-11-01: 02:00 EDT falls back to 01:00 EST in New York, so the 01:00 hour
+  // happens twice. A naive generator emits it once and the day silently loses an hour.
+  const week = (blocks) => Object.fromEntries(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    .map((key) => [key, { enabled: key === 'sunday' || key === 'monday', blocks: key === 'sunday' || key === 'monday' ? blocks : [] }]));
+  const schedule = (blocks) => ({
+    timezone: 'America/New_York',
+    slot_duration_minutes: 30,
+    blackout_dates: [],
+    booking_window_days: 1,
+    min_notice_hours: 0,
+    weekly_schedule: week(blocks),
+  });
+
+  // A window that brackets the whole local day, 00:00 EDT through 00:00 EST.
+  const starts = availability.slotStartsBetween(
+    schedule([{ start: '00:00', end: '24:00' }]),
+    new Date('2026-11-01T00:00:00-04:00'),
+    new Date('2026-11-02T00:00:00-05:00'),
+  );
+
+  // 25 local hours of 30-minute slots.
+  assert.equal(starts.length, 50, 'a fall-back day has 25 hours of slots, not 24');
+  assert.equal(new Set(starts.map((d) => d.getTime())).size, starts.length, 'every slot is a distinct instant');
+
+  const oneThirty = starts.filter((d) => zt.getZonedParts(d, 'America/New_York').time24 === '01:30');
+  assert.equal(oneThirty.length, 2, '01:30 happens twice');
+  assert.equal(oneThirty[0].toISOString(), '2026-11-01T05:30:00.000Z', 'first occurrence is EDT');
+  assert.equal(oneThirty[1].toISOString(), '2026-11-01T06:30:00.000Z', 'second occurrence is EST');
+  assert.equal(oneThirty[1].getTime() - oneThirty[0].getTime(), 3_600_000, 'exactly an hour apart');
+
+  // Both instants are genuinely part of the schedule, so both can be booked.
+  const narrow = schedule([{ start: '01:00', end: '02:30' }]);
+  for (const instant of oneThirty) {
+    assert.equal(availability.isScheduledStart(narrow, instant), true, `${instant.toISOString()} is a scheduled start`);
+  }
+});
+
+test('The spring-forward gap emits no slot, so a 23-hour day has 23 hours of slots', () => {
+  const empty = Object.fromEntries(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    .map((key) => [key, { enabled: false, blocks: [] }]));
+  const config = {
+    timezone: 'America/New_York',
+    slot_duration_minutes: 30,
+    blackout_dates: [],
+    booking_window_days: 1,
+    min_notice_hours: 0,
+    weekly_schedule: { ...empty, sunday: { enabled: true, blocks: [{ start: '00:00', end: '24:00' }] } },
+  };
+  const starts = availability.slotStartsBetween(
+    config,
+    new Date('2026-03-08T00:00:00-05:00'),
+    new Date('2026-03-09T00:00:00-04:00'),
+  );
+  assert.equal(starts.length, 46, 'a spring-forward day has 23 hours of slots');
+  const times = starts.map((d) => zt.getZonedParts(d, 'America/New_York').time24);
+  assert.equal(times.includes('02:00'), false, '02:00 never happens');
+  assert.equal(times.includes('02:30'), false, '02:30 never happens');
+  assert.equal(times.includes('01:30'), true);
+  assert.equal(times.includes('03:00'), true);
+  // No wall time repeats on a spring day, and every slot is its own instant.
+  assert.equal(new Set(times).size, times.length, 'no wall time is emitted twice on a spring day');
+  assert.equal(new Set(starts.map((d) => d.getTime())).size, starts.length, 'every slot is a distinct instant');
 });
 
 test('Arizona stays at -07:00 all year; Denver moves, so their gap flips between 0 and 1 hour', () => {

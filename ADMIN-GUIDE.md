@@ -36,6 +36,17 @@ times stay the same. If you would rather keep the same clock times in the new zo
 Under **Blackout dates**, pick a date and tap **Add date**. No calls are offered on that whole day (in the schedule time zone).
 Tap ✕ on a date to reopen it, and **Remove past dates** to tidy up. Press **Save**.
 
+**Calendar style.** On the same page, choose how the homepage calendar sells the call, then **Save**:
+
+- **FOMO** (default): a live activity banner (recent bookings by style and city, calls in the next 12 hours,
+  bookings this week in the visitor's state, people viewing right now, next open time), "Last" badges on days,
+  labels on times ("1 other viewing", "Someone is booking this now", "Last open time this day"), and who booked
+  each taken slot ("by a karate school · Austin, TX").
+- **Standard**: open times plus a short summary of confirmed bookings.
+
+Both are built only from real bookings and visits. Names, schools and contact details are never shown, and a
+quiet week simply shows fewer lines. To compare without saving, open `/homepage?calendar=fomo` or `?calendar=standard`.
+
 ---
 
 ## 4. Phone Alerts for Bookings and Payments
@@ -75,20 +86,55 @@ Set these in **Netlify > Site Settings > Environment Variables**:
 | `DB_USER`     | `postgres` or your hosted database user |
 | `DB_PASSWORD` | Your database password       |
 | `DB_SSL`      | `true` for most remote DBs   |
+| `MATBOSS_SYNTHETIC_PROOF` | `off` to stop showing invented activity to visitors |
+| `PASSWORD`    | Your admin password (locks `/admin`) |
 
 Use either `DATABASE_URL` or the discrete `DB_*` variables. On Netlify, `DATABASE_URL` is usually the cleanest option.
 
 ---
 
-## 7. Quick Reference: Time Format
+## 7. Invented Activity on the Homepage Calendar (read this)
+
+**Your FOMO calendar currently makes up its activity lines, and every visitor
+sees them.** Unless you have changed it, the homepage shows things like "Scott
+from Sacramento just booked a call", "booked 3 minutes ago", "2 MMA schools in
+Dallas are viewing this", and "6 BJJ academies in Miami booked in the last week".
+
+None of it happened. There is no Scott, no booking and no academy. The names,
+times and school counts are generated in the visitor's browser. Their town and
+state are real, taken from their IP address, which is what makes the lines look
+convincing. The open time slots themselves are real.
+
+**This is illegal in most of your markets.** Made-up demand is a deceptive
+practice under the FTC's rule on fake reviews and testimonials (16 CFR Part 465),
+and the UK's DMCC Act 2024 made fake reviews specifically unlawful. It only takes
+one competitor or one customer to screenshot it.
+
+**To switch it off**, do either of these:
+
+- Netlify → Site Settings → Environment Variables → add
+  `MATBOSS_SYNTHETIC_PROOF` = `off`. This turns it off for everyone straight away
+  and needs no redeploy.
+- Admin → Availability → Homepage calendar style → untick **Invented activity**.
+
+With it off, the FOMO calendar falls back to real bookings, real viewers and real
+open times. It says less on a quiet week, and all of it is true.
+
+---
+
+## 8. Quick Reference: Time Format
 
 The availability page uses your phone's time picker. Stored times are **24-hour** in the **schedule time zone** you chose:
 - `07:00` = 7:00 AM
 - `13:00` = 1:00 PM
 - `24:00` = midnight (entered as `00:00` in an end time)
 
+Two notes for the autumn clock change: the day the clocks go back is 25 hours
+long and two slots can read the same time an hour apart. Both are real, so don't
+delete one thinking it is a duplicate.
+
 ---
 
-## 8. Need Help?
+## 9. Need Help?
 
 Contact: alkhederammar147@gmail.com

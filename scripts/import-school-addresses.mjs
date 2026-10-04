@@ -26,6 +26,11 @@ function serviceAccount() {
 }
 
 async function accessToken() {
+  // A token supplied by the caller wins: `GOOGLE_BEARER="$(gcloud auth print-access-token)"`,
+  // which is the same hook learn-locality-zones.mjs uses. Needs the Drive scope
+  // (`gcloud auth login --enable-gdrive-access`). Never printed.
+  const own = process.env.GOOGLE_BEARER?.trim();
+  if (own) return own;
   const account = serviceAccount();
   const scopes = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/spreadsheets.readonly';
   let body;

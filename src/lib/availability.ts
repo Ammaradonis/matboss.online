@@ -1,4 +1,4 @@
-import { getZonedParts, isValidTimeZone, zonedTimeToDate } from './zonedTime';
+import { getZonedParts, isValidTimeZone, zonedTimeInstants, zonedTimeToDate } from './zonedTime';
 
 // The booking schedule, edited at /admin/availability-config. Weekly hours and
 // blackout dates are written in the schedule's own time zone; slots are
@@ -23,8 +23,19 @@ export interface BookingPolicy {
   booking_window_days: number;
 }
 
+/** standard: open times and confirmed activity only. fomo: adds live demand, scarcity and anonymised recent bookings. */
+export type CalendarStyle = 'standard' | 'fomo';
+export const CALENDAR_STYLES: CalendarStyle[] = ['fomo', 'standard'];
+
 export interface AvailabilityConfig extends BookingPolicy {
   timezone: string;
+  calendar_style: CalendarStyle;
+  /**
+   * FOMO style only: show the fabricated social-proof lines and slot labels.
+   * They are invented in the visitor's browser, so this is the per-deployment
+   * switch for them; MATBOSS_SYNTHETIC_PROOF=off overrides it site-wide.
+   */
+  synthetic_proof: boolean;
   slot_duration_minutes: number;
   weekly_schedule: Record<DayKey, DaySchedule>;
   blackout_dates: string[]; // YYYY-MM-DD in the schedule's zone
@@ -117,6 +128,9 @@ export function parseAvailabilityConfig(input: unknown): Parsed {
     ok: true,
     config: {
       timezone: raw.timezone,
+      calendar_style: raw.calendar_style === 'standard' ? 'standard' : 'fomo',
+      // A schedule saved before this setting existed keeps the FOMO behaviour it had.
+      synthetic_proof: raw.synthetic_proof === undefined ? true : raw.synthetic_proof === true,
       slot_duration_minutes: duration,
       booking_window_days: window,
       min_notice_hours: notice,
@@ -144,11 +158,14 @@ export function slotStartsBetween(config: AvailabilityConfig, from: Date, to: Da
       const end = timeToMinutes(block.end);
       for (let m = timeToMinutes(block.start); m + duration <= end; m += duration) {
         const time = minutesToTime(m);
-        const start = zonedTimeToDate(day, time, zone);
-        // A spring-forward jump skips this wall-clock time; there is no such slot.
-        const actual = getZonedParts(start, zone);
-        if (actual.dateStr !== day || actual.time24 !== time) continue;
-        if (start >= from && start < to) starts.set(start.getTime(), start);
+        // On the autumn fall-back a wall time happens twice, an hour apart; both are
+        // real slots, so the 25-hour day keeps all of its hours. In spring a skipped
+        // wall time never round-trips and is dropped: there is no such slot.
+        for (const start of zonedTimeInstants(day, time, zone)) {
+          const actual = getZonedParts(start, zone);
+          if (actual.dateStr !== day || actual.time24 !== time) continue;
+          if (start >= from && start < to) starts.set(start.getTime(), start);
+        }
       }
     }
   }

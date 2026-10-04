@@ -85,7 +85,7 @@ test('Weekly hours are read in the schedule zone and produce exact instants', ()
     ['2027-07-05T08:00:00.000Z', '2027-07-05T08:30:00.000Z']);
 });
 
-test('Daylight-saving jumps skip missing times and never duplicate repeated ones', () => {
+test('Daylight-saving jumps skip missing times and keep both occurrences of a repeated one', () => {
   const config = availability.parseAvailabilityConfig(schedule({
     timezone: 'America/New_York', weekly_schedule: week([{ start: '01:00', end: '04:00' }], ['sunday']),
   })).config;
@@ -94,9 +94,17 @@ test('Daylight-saving jumps skip missing times and never duplicate repeated ones
     '2027-03-14T06:00:00.000Z', '2027-03-14T06:30:00.000Z', // 01:00, 01:30 EST
     '2027-03-14T07:00:00.000Z', '2027-03-14T07:30:00.000Z', // 03:00, 03:30 EDT (02:xx does not exist)
   ]);
+
+  // Fall-back: 02:00 EDT becomes 01:00 EST, so 01:00 and 01:30 each happen twice.
+  // Both are real bookable slots an hour apart, not duplicates to be collapsed.
   const fallBack = availability.slotStartsBetween(config, new Date('2026-11-01T00:00Z'), new Date('2026-11-02T00:00Z'));
-  assert.equal(fallBack.length, 6);
-  assert.equal(new Set(iso(fallBack)).size, 6);
+  assert.deepEqual(iso(fallBack), [
+    '2026-11-01T05:00:00.000Z', '2026-11-01T05:30:00.000Z', // 01:00, 01:30 EDT
+    '2026-11-01T06:00:00.000Z', '2026-11-01T06:30:00.000Z', // 01:00, 01:30 EST (the repeated hour)
+    '2026-11-01T07:00:00.000Z', '2026-11-01T07:30:00.000Z', // 02:00, 02:30 EST
+    '2026-11-01T08:00:00.000Z', '2026-11-01T08:30:00.000Z', // 03:00, 03:30 EST
+  ]);
+  assert.equal(new Set(iso(fallBack)).size, fallBack.length, 'no instant is emitted twice');
 });
 
 test('Blackout dates close whole days in the schedule zone', () => {
@@ -220,5 +228,44 @@ test('Only one concurrent request can reserve a slot and booked availability is 
   const feed = await (await activity(new Request('https://example.invalid'), {})).json();
   assert.equal(feed.schools_last_week, 1);
   assert(feed.latest_booking_at);
-  assert.deepEqual(Object.keys(feed).sort(), ['calls_next_12_hours', 'latest_booking_at', 'schools_last_week']);
+  // The public feed is anonymous: no school, owner, email or phone ever leaves the store.
+  assert.equal(feed.recent.length, 1);
+  assert.deepEqual(feed.recent[0], { discipline: null, city: null, region: null, country: null, students: 80, booked_at: feed.recent[0].booked_at });
+  for (const secret of ['QA Dojo', 'Quinn', 'owner@example', '5555550123']) assert(!JSON.stringify(feed).includes(secret), secret);
+});
+
+test('Bookings keep an anonymous profile (style, IP place, size) that slots and the activity feed show', async () => {
+  const now = new Date();
+  const next = now.getUTCMonth() === 11 ? [now.getUTCFullYear() + 1, 1] : [now.getUTCFullYear(), now.getUTCMonth() + 2];
+  const open = [...(await slotsFor(now.getUTCFullYear(), now.getUTCMonth() + 1)).slots, ...(await slotsFor(...next)).slots];
+  const [first, second, third] = open;
+  const austin = { geo: { city: 'Austin', subdivision: { code: 'TX' }, country: { code: 'US' } } };
+  const leeds = { geo: { city: 'Leeds', subdivision: { code: 'ENG' }, country: { code: 'GB' } } };
+  // The style comes from the form, else from the school's own name; junk is ignored, never stored.
+  assert.equal((await bookSlot(post(booking(first, { school_name: 'Iron Circle BJJ', email: 'a@example.invalid', num_students: 140 })), austin)).status, 201);
+  assert.equal((await bookSlot(post(booking(second, { school_name: 'Smith Academy', discipline: 'karate', email: 'b@example.invalid' })), leeds)).status, 201);
+  assert.equal((await bookSlot(post(booking(third, { school_name: 'Plain Gym', discipline: '<script>', email: 'c@example.invalid' })),
+    { geo: { city: '<b>Evil</b>', subdivision: { code: 'not a region' }, country: { code: 'USA' } } })).status, 201);
+  const stored = (await db.query('SELECT discipline, city, region, country, students FROM call_reservations ORDER BY school_name')).rows;
+  assert.deepEqual(stored, [
+    { discipline: 'bjj', city: 'Austin', region: 'TX', country: 'US', students: 140 },
+    { discipline: null, city: null, region: null, country: null, students: 80 },
+    { discipline: 'karate', city: 'Leeds', region: 'ENG', country: 'GB', students: 80 },
+  ]);
+
+  const month = Number(String(first.id).slice(4, 6));
+  const booked = (await slotsFor(Math.floor(first.id / 1e8), month)).slots.find(s => s.id === first.id);
+  assert.deepEqual(booked.booked_by, { discipline: 'bjj', city: 'Austin', region: 'TX', country: 'US' });
+
+  // A call running right now is reported, without who it is with.
+  await db.query(`INSERT INTO call_reservations (request_id, booking_id, starts_at, ends_at, email, school_name, owner_name, confirmation, discipline, city, region, country)
+    VALUES ('00000000-0000-4000-8000-000000000001', 'MAT-LIVE-1', NOW() - interval '10 minutes', NOW() + interval '20 minutes',
+      'd@example.invalid', 'Live MMA', 'Dana Live', '{}', 'mma', 'Denver', 'CO', 'US')`);
+  const activity = (await load('netlify/functions/booking-activity.ts')).default;
+  const feed = await (await activity(new Request('https://example.invalid'), {})).json();
+  assert.equal(feed.recent.length, 4);
+  assert.deepEqual(feed.week_by_discipline, { bjj: 1, karate: 1, mma: 1, unknown: 1 });
+  assert.deepEqual(feed.week_by_region, { 'US-TX': 1, 'GB-ENG': 1, 'US-CO': 1 });
+  assert.deepEqual(feed.in_progress, { discipline: 'mma', city: 'Denver', region: 'CO', country: 'US' });
+  for (const secret of ['Iron Circle', 'Smith', 'Quinn', 'Dana', '@example', '5555550123']) assert(!JSON.stringify(feed).includes(secret), secret);
 });
