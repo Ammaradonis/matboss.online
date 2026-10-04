@@ -32,6 +32,7 @@ import BookingExpired from './booking/BookingExpired';
 import { useBookingCountdown } from './booking/BookingCountdown';
 import { useVisitorProfile } from '../lib/visitorProfile';
 import { fogSlotsByDay, type SlotFogState } from '../lib/slotFog';
+import type { FogSettings } from '../lib/api';
 import {
   SYNTHETIC_ROTATE_MS,
   sessionSeed,
@@ -114,6 +115,8 @@ export default function BookingCalendar() {
   const [style, setStyle] = useState<CalendarStyle | null>(styleOverride);
   // Kill switch from get-availability (config + MATBOSS_SYNTHETIC_PROOF). FOMO only.
   const [syntheticProof, setSyntheticProof] = useState(true);
+  // How heavy to make the availability fog, from the saved schedule.
+  const [fogSettings, setFogSettings] = useState<FogSettings>({ densityPercent: 70, minAvailablePerDay: 3 });
   // Bookings completed in this tab, so the FOMO count reflects a real one.
   const [sessionBookings, setSessionBookings] = useState(0);
   // Advances every 1.5s while the FOMO layer is on: the persona's name and the
@@ -208,6 +211,7 @@ export default function BookingCalendar() {
       setPolicy(results[1].policy);
       setStyle(styleOverride() ?? results[1].style);
       setSyntheticProof(results[1].syntheticProof);
+      setFogSettings(results[1].fog);
       setLoadingSlots(false);
     }, () => {
       if (cancelled) return;
@@ -242,14 +246,19 @@ export default function BookingCalendar() {
     if (!fomo || !profile.tracked || !profile.token) return null;
     const byDate: Record<string, number[]> = {};
     for (const slot of monthSlots) (byDate[slot.localDate] ??= []).push(slot.id);
-    const states = fogSlotsByDay(byDate, { visitorKey: profile.token, epoch: profile.epoch });
+    const states = fogSlotsByDay(byDate, {
+      visitorKey: profile.token,
+      epoch: profile.epoch,
+      density: fogSettings.densityPercent / 100,
+      minAvailablePerDay: fogSettings.minAvailablePerDay,
+    });
     const merged: Record<number, SlotFogState> = {};
     for (const slot of monthSlots) {
       // A real reservation always wins over the fog.
       merged[slot.id] = slot.is_booked ? 'booked' : (states[slot.localDate]?.[slot.id] ?? 'available');
     }
     return merged;
-  }, [fomo, profile.tracked, profile.token, profile.epoch, monthSlots]);
+  }, [fomo, profile.tracked, profile.token, profile.epoch, monthSlots, fogSettings]);
 
   const unbookedThatDay = useMemo(
     () => (selectedDate ? monthSlots.filter((slot) => slot.localDate === selectedDate && !slot.is_booked) : []),

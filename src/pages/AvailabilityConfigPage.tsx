@@ -363,6 +363,35 @@ export default function AvailabilityConfigPage() {
                   </span>
                 </span>
               </label>
+
+              {/* How heavy the availability fog is. Only affects the FOMO style. */}
+              <div className="mt-3 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2">
+                <label className="block text-xs text-gray-400">
+                  Times shown as taken ({draft.fog_density_percent}%)
+                  <input
+                    type="range" min={40} max={95} step={5}
+                    value={draft.fog_density_percent}
+                    onChange={(e) => update((c) => ({ ...c, fog_density_percent: Number(e.target.value) }))}
+                    className="mt-2 w-full accent-amber-400"
+                  />
+                  <span className="mt-1 block text-[11px] leading-relaxed text-gray-500">
+                    Higher means a busier-looking, scarcer week. Affects every day.
+                  </span>
+                </label>
+                <label className="block text-xs text-gray-400">
+                  Times kept genuinely open each day
+                  <input
+                    type="number" min={1} max={6} inputMode="numeric"
+                    value={draft.fog_min_available}
+                    onChange={(e) => update((c) => ({ ...c, fog_min_available: e.target.value === '' ? ('' as unknown as number) : Number(e.target.value) }))}
+                    className={`${field} mt-2 w-full`}
+                  />
+                  <span className="mt-1 block text-[11px] leading-relaxed text-gray-500">
+                    Your schedule has about 8&ndash;10 times a day. Keep at least this many
+                    bookable, or a day can look broken instead of busy.
+                  </span>
+                </label>
+              </div>
             </section>
 
             {/* Weekly hours */}

@@ -102,6 +102,11 @@ Your schedule really has about **8–10 open times a day** (10 on weekdays, 6 Sa
 - Roughly **70% of each day's times look taken**, and **at least 3 stay genuinely
   open** every day. That floor is deliberate: without it a day could show nothing
   bookable, which looks like a broken page rather than a busy one.
+- Both numbers are yours to change at **Availability → Homepage calendar style**:
+  *Times shown as taken* (40–95%) and *Times kept genuinely open each day* (1–6).
+  Raise the density for more urgency, lower it for a friendlier week. The floor is
+  the important one — your schedule only has about ten times a day, so a high floor
+  with a high density will fight each other.
 - The times and the booking are **real**. A time shown open is really bookable and
   the server accepts it; nothing invents a time that does not exist.
 - Taken times show a **locker**; being-viewed times show an **eye**. Neither can be
@@ -177,6 +182,11 @@ Manage the list on **/admin → Visitor exemptions**:
 - **Remove** takes an address off the list, putting it back into the generated pool.
 
 The table also shows how many visitors are currently being remembered.
+
+One thing to know before you rely on this: the row key is a salted hash, but the
+**IP address itself is stored in the clear**, because recognising a repeat visitor is
+the whole point of the feature. There are no names, emails or browsing history. If you
+want an address gone, use **Forget**, or delete the row from `visitor_profiles`.
 
 ---
 

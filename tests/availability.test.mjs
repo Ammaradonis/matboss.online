@@ -107,6 +107,18 @@ test('Daylight-saving jumps skip missing times and keep both occurrences of a re
   assert.equal(new Set(iso(fallBack)).size, fallBack.length, 'no instant is emitted twice');
 });
 
+test('The fog settings default sensibly and survive a save', () => {
+  // A schedule saved before these existed must keep the shipped behaviour.
+  const legacy = availability.parseAvailabilityConfig(schedule({})).config;
+  assert.equal(legacy.fog_density_percent, 70);
+  assert.equal(legacy.fog_min_available, 3);
+  assert.equal(legacy.synthetic_proof, true);
+
+  const tuned = availability.parseAvailabilityConfig(schedule({ fog_density_percent: 85, fog_min_available: 2 })).config;
+  assert.equal(tuned.fog_density_percent, 85);
+  assert.equal(tuned.fog_min_available, 2);
+});
+
 test('Blackout dates close whole days in the schedule zone', () => {
   const config = availability.parseAvailabilityConfig(schedule({ blackout_dates: ['2027-01-04'] })).config;
   assert.deepEqual(availability.slotStartsBetween(config, new Date('2027-01-04T00:00Z'), new Date('2027-01-05T00:00Z')), []);
@@ -135,6 +147,11 @@ test('Invalid schedules are refused with a reason', () => {
     [schedule({ weekly_schedule: week([{ start: '09:00', end: '11:00' }, { start: '10:30', end: '12:00' }]) }), /overlaps/],
     [schedule({ weekly_schedule: week([{ start: '9am', end: '10:00' }]) }), /times like/],
     [schedule({ blackout_dates: ['2027-02-30'] }), /real dates/],
+    // The fog bounds keep a typo from fogging a day to nothing or leaving it wide open.
+    [schedule({ fog_density_percent: 10 }), /Fog density/],
+    [schedule({ fog_density_percent: 100 }), /Fog density/],
+    [schedule({ fog_min_available: 0 }), /Open slots per day/],
+    [schedule({ fog_min_available: 40 }), /Open slots per day/],
   ];
   for (const [config, reason] of cases) {
     const parsed = availability.parseAvailabilityConfig(config);

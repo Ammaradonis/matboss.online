@@ -47,6 +47,8 @@ export default async (req: Request, _context: Context) => {
       policy: { min_notice_hours: config.min_notice_hours, booking_window_days: config.booking_window_days },
       style: config.calendar_style,
       synthetic_proof: syntheticProofEnabled(config.synthetic_proof),
+      // The fog is a browser-side effect, so the browser is told how strong to make it.
+      fog: { densityPercent: config.fog_density_percent, minAvailablePerDay: config.fog_min_available },
     }), { status: 200, headers });
   } catch (err: any) {
     console.error('Error generating availability:', err?.message || err);

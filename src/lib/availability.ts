@@ -36,6 +36,19 @@ export interface AvailabilityConfig extends BookingPolicy {
    * switch for them; MATBOSS_SYNTHETIC_PROOF=off overrides it site-wide.
    */
   synthetic_proof: boolean;
+  /**
+   * FOMO style only: the share of each day's slots presented as taken, as a
+   * percentage. The schedule only yields about 8-10 slots a day, so this is what
+   * makes an empty week read as a busy one. Bounded, and always subject to
+   * fog_min_available below.
+   */
+  fog_density_percent: number;
+  /**
+   * FOMO style only: how many slots on a day must stay genuinely bookable. Without
+   * a floor a day can be fogged down to nothing clickable, which reads as a broken
+   * page rather than a busy one.
+   */
+  fog_min_available: number;
   slot_duration_minutes: number;
   weekly_schedule: Record<DayKey, DaySchedule>;
   blackout_dates: string[]; // YYYY-MM-DD in the schedule's zone
@@ -95,6 +108,13 @@ export function parseAvailabilityConfig(input: unknown): Parsed {
   const notice = wholeNumber(raw.min_notice_hours ?? 12, 0, 720);
   if (notice === null) return { ok: false, error: 'Minimum notice must be between 0 and 720 hours.' };
 
+  // Fog settings are bounded so a typo cannot fog a day to nothing or leave it
+  // wide open. Defaults match the shipped behaviour.
+  const fogDensity = wholeNumber(raw.fog_density_percent ?? 70, 40, 95);
+  if (fogDensity === null) return { ok: false, error: 'Fog density must be between 40 and 95 percent.' };
+  const fogMinAvailable = wholeNumber(raw.fog_min_available ?? 3, 1, 6);
+  if (fogMinAvailable === null) return { ok: false, error: 'Open slots per day must be between 1 and 6.' };
+
   const weekly = {} as Record<DayKey, DaySchedule>;
   for (const key of DAY_KEYS) {
     const day = raw.weekly_schedule?.[key];
@@ -131,6 +151,8 @@ export function parseAvailabilityConfig(input: unknown): Parsed {
       calendar_style: raw.calendar_style === 'standard' ? 'standard' : 'fomo',
       // A schedule saved before this setting existed keeps the FOMO behaviour it had.
       synthetic_proof: raw.synthetic_proof === undefined ? true : raw.synthetic_proof === true,
+      fog_density_percent: fogDensity,
+      fog_min_available: fogMinAvailable,
       slot_duration_minutes: duration,
       booking_window_days: window,
       min_notice_hours: notice,

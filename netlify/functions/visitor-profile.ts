@@ -21,7 +21,13 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 export const AFTER_HOURS_FROM = 23;
 export const AFTER_HOURS_TO = 6;
 
-const isAfterHours = (hour: number) => hour >= AFTER_HOURS_FROM || hour < AFTER_HOURS_TO;
+/**
+ * Strict about its input on purpose: `null < 6` is true in JavaScript, so a missing
+ * or unreadable hour would otherwise put every visitor on the after-hours line.
+ * An hour we do not know is treated as "not after hours".
+ */
+const isAfterHours = (hour: number | null): boolean =>
+  hour !== null && (hour >= AFTER_HOURS_FROM || hour < AFTER_HOURS_TO);
 
 export default async (req: Request, context: Context) => {
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed' });
@@ -40,27 +46,32 @@ export default async (req: Request, context: Context) => {
   // The after-hours decision needs the visitor's own clock. The browser knows its
   // zone; the server only marks whether it is currently the small hours there, so
   // the line is chosen from a real local hour rather than the server's.
-  const hourHeader = Number(req.headers.get('x-visitor-hour'));
-  const hour = Number.isInteger(hourHeader) && hourHeader >= 0 && hourHeader <= 23 ? hourHeader : null;
+  //
+  // The header must be tested before it is converted: Number(null) is 0, not NaN, so
+  // a missing header would otherwise read as midnight and put every header-less
+  // visitor on the after-hours line.
+  const rawHour = req.headers.get('x-visitor-hour');
+  const parsedHour = rawHour === null || rawHour.trim() === '' ? NaN : Number(rawHour);
+  const hour = Number.isInteger(parsedHour) && parsedHour >= 0 && parsedHour <= 23 ? parsedHour : null;
+  const afterHours = isAfterHours(hour);
 
-  if (!ip) {
-    return json(200, { tracked: false, reason: 'no_ip', area, afterHours: hour === null ? false : isAfterHours(hour) });
-  }
+  // An exempt or unidentified visitor gets no identity at all: no token to seed the
+  // grid with, and no invented lines. `token: null` is explicit so the browser never
+  // has to tell "absent" from "not sent".
+  const untracked = (reason: string) => json(200, {
+    tracked: false, reason, token: null, epoch: 0, visits: 0, area, afterHours,
+  });
+
+  if (!ip || !normaliseIp(ip)) return untracked('no_ip');
 
   try {
-    if (!normaliseIp(ip)) {
-      return json(200, { tracked: false, reason: 'no_ip', area, afterHours: hour === null ? false : isAfterHours(hour) });
-    }
     // Without a database there is nothing to remember, so the identity is derived
     // from the address instead; the grid still rotates, it just is not stored.
     const profile = hasDatabaseConfig()
       ? await rememberVisitor({ ip, country, region, city })
       : ephemeralProfile(ip);
 
-    if (!profile) {
-      // Exempt: no identity, no invented activity.
-      return json(200, { tracked: false, reason: 'exempt', area, afterHours: hour === null ? false : isAfterHours(hour) });
-    }
+    if (!profile) return untracked('exempt');
 
     return json(200, {
       tracked: true,
@@ -68,12 +79,12 @@ export default async (req: Request, context: Context) => {
       epoch: profile.epoch,
       visits: profile.visits,
       area,
-      afterHours: hour === null ? false : isAfterHours(hour),
+      afterHours,
     });
   } catch (error) {
     console.error('Visitor profile failed:', (error as Error)?.message);
     // Never block the calendar on this: fall back to untracked and let the honest
     // layer show.
-    return json(200, { tracked: false, reason: 'error', area, afterHours: hour === null ? false : isAfterHours(hour) });
+    return untracked('error');
   }
 };

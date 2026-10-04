@@ -87,6 +87,26 @@ test('The after-hours numbers are stable for one visitor and vary between them',
   assert.ok(seen.size > 1, 'different visitors should not all see identical numbers');
 });
 
+test('The after-hours window is 23:00-05:59 and an unknown hour is never after hours', () => {
+  // The bug this pins: Number(null) is 0, not NaN, so treating a missing hour as a
+  // number reads it as midnight and shows the after-hours line all day.
+  const at = (raw) => {
+    const parsed = raw === null || String(raw).trim() === '' ? NaN : Number(raw);
+    const hour = Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : null;
+    return hour !== null && (hour >= 23 || hour < 6);
+  };
+  for (const hour of [23, 0, 3, 5]) assert.equal(at(hour), true, `${hour}:00 is after hours`);
+  for (const hour of [6, 12, 18, 22]) assert.equal(at(hour), false, `${hour}:00 is not after hours`);
+
+  // Missing, empty, junk and out-of-range all mean "not after hours".
+  for (const raw of [null, '', '   ', 'abc', '-1', '24', '99', 'NaH']) {
+    assert.equal(at(raw), false, `${JSON.stringify(raw)} must not be after hours`);
+  }
+  // A numeric string still works, which is what the browser sends.
+  assert.equal(at('2'), true);
+  assert.equal(at('14'), false);
+});
+
 test('The countdown ticks twice per real second and reads 5:59 at the start', () => {
   assert.equal(countdown.HOLD_SECONDS, 359);
   assert.equal(countdown.TIMER_RATE, 2);

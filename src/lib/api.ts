@@ -45,6 +45,13 @@ async function withRetries(send: () => Promise<Response>): Promise<Response | nu
   }
 }
 
+export interface FogSettings {
+  /** Share of a day's slots to present as taken, 0..100. */
+  densityPercent: number;
+  /** Slots that must stay genuinely bookable each day. */
+  minAvailablePerDay: number;
+}
+
 export interface Availability {
   slots: TimeSlot[];
   policy: BookingPolicy;
@@ -52,7 +59,12 @@ export interface Availability {
   style: CalendarStyle;
   /** FOMO style only: whether the invented activity lines may be shown. */
   syntheticProof: boolean;
+  /** FOMO style only: how heavy to make the availability fog. */
+  fog: FogSettings;
 }
+
+// Shipped defaults; the server normally sends its own from the saved schedule.
+const DEFAULT_FOG: FogSettings = { densityPercent: 70, minAvailablePerDay: 3 };
 
 /** Open slots for one UTC month, from the schedule saved at /admin/availability-config. */
 export async function fetchAvailability(year: number, month: number): Promise<Availability> {
@@ -61,12 +73,18 @@ export async function fetchAvailability(year: number, month: number): Promise<Av
   if (!res?.ok) throw new Error('Open times could not be loaded.');
   const data = await res.json();
   currentPolicy = data.policy ?? DEFAULT_BOOKING_POLICY;
+  const density = Number(data.fog?.densityPercent);
+  const floor = Number(data.fog?.minAvailablePerDay);
   return {
     slots: data.slots,
     policy: currentPolicy,
     style: data.style === 'standard' ? 'standard' : 'fomo',
     // Older deployments do not send the field; keep the FOMO behaviour they had.
     syntheticProof: data.synthetic_proof !== false,
+    fog: {
+      densityPercent: Number.isFinite(density) ? Math.min(95, Math.max(40, density)) : DEFAULT_FOG.densityPercent,
+      minAvailablePerDay: Number.isFinite(floor) ? Math.min(6, Math.max(1, floor)) : DEFAULT_FOG.minAvailablePerDay,
+    },
   };
 }
 
