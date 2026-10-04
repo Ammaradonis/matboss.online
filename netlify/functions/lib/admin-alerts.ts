@@ -1,18 +1,23 @@
 import { randomUUID } from 'crypto';
 import pool from '../db';
+import { hasDatabaseConfig } from './database';
 import { generateVapidKeys, sendWebPush, type PushSubscriptionKeys, type VapidKeys } from './web-push';
 
-// Admin phone alerts: every booked call and successful payment is pushed to
-// each device the admin turned alerts on for in /admin. The alert key makes
-// each event notify once, however many times a webhook or retry reports it.
+export { hasDatabaseConfig } from './database';
+
+// Admin phone alerts: every booked call, checkout payment and renewal charge is
+// pushed to each device the admin turned alerts on for in the MatBoss Admin app.
+// The alert key makes each event alert once, however many times a webhook or a
+// retry reports it; an alert that reached no device is retried by the next report.
 //
 // The VAPID key pair is generated on first use and kept in the database, so
 // there is nothing to configure. Replacing it disconnects every device until
 // alerts are turned on again from /admin.
 
 const VAPID_SUBJECT = 'https://matboss.online/admin';
+const RETRY_AFTER_SECONDS = 30;
 
-export type AlertKind = 'booking' | 'payment' | 'test';
+export type AlertKind = 'booking' | 'payment' | 'renewal' | 'test';
 
 export interface AdminAlert {
   key: string;
@@ -26,16 +31,6 @@ export interface DeliveryResult {
   devices: number;
   delivered: number;
   failed: number;
-}
-
-export function hasDatabaseConfig(): boolean {
-  return Boolean(
-    process.env.DATABASE_URL
-    || process.env.DB_HOST
-    || process.env.DB_NAME
-    || process.env.DB_USER
-    || process.env.DB_PASSWORD,
-  );
 }
 
 let tablesPromise: Promise<void> | undefined;
@@ -63,9 +58,15 @@ export function ensureAdminAlertTables(): Promise<void> {
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       delivered INTEGER NOT NULL DEFAULT 0,
-      failed INTEGER NOT NULL DEFAULT 0
+      failed INTEGER NOT NULL DEFAULT 0,
+      needs_retry BOOLEAN NOT NULL DEFAULT FALSE
     )`);
+    // Retry tracking; the first deployed version of the table predates it.
+    await pool.query(`ALTER TABLE admin_alerts
+      ADD COLUMN IF NOT EXISTS attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ADD COLUMN IF NOT EXISTS needs_retry BOOLEAN NOT NULL DEFAULT FALSE`);
   })().catch(error => { tablesPromise = undefined; throw error; });
   return tablesPromise;
 }
@@ -110,7 +111,8 @@ export async function recentAlerts(limit = 25) {
     FROM admin_alerts ORDER BY created_at DESC LIMIT $1`, [limit])).rows;
 }
 
-async function deliver(alert: AdminAlert): Promise<DeliveryResult> {
+/** Sends the alert to every device. Returns false when no device got it and a retry could help. */
+async function deliver(alert: AdminAlert): Promise<DeliveryResult & { retry: boolean }> {
   const keys = await getVapidKeys();
   const devices = (await pool.query<PushSubscriptionKeys>('SELECT endpoint, p256dh, auth FROM admin_push_devices')).rows;
   const payload = JSON.stringify({
@@ -118,7 +120,7 @@ async function deliver(alert: AdminAlert): Promise<DeliveryResult> {
     url: alert.url ?? '/admin', sentAt: new Date().toISOString(),
   });
 
-  const outcomes = await Promise.all(devices.map(async (device) => {
+  const outcomes = await Promise.all(devices.map(async (device): Promise<'ok' | 'gone' | 'error'> => {
     let status = 0;
     try {
       status = await sendWebPush(device, payload, keys, VAPID_SUBJECT);
@@ -128,7 +130,7 @@ async function deliver(alert: AdminAlert): Promise<DeliveryResult> {
     if (status === 404 || status === 410) {
       // The browser dropped this subscription (app uninstalled, site data cleared).
       await pool.query('DELETE FROM admin_push_devices WHERE endpoint = $1', [device.endpoint]);
-      return false;
+      return 'gone';
     }
     const ok = status >= 200 && status < 300;
     await pool.query(`UPDATE admin_push_devices SET last_status = $2,
@@ -136,33 +138,39 @@ async function deliver(alert: AdminAlert): Promise<DeliveryResult> {
         last_failure_at = CASE WHEN $3::boolean THEN last_failure_at ELSE NOW() END
       WHERE endpoint = $1`, [device.endpoint, status, ok]);
     if (!ok) console.error('Admin push rejected', status, new URL(device.endpoint).host);
-    return ok;
+    return ok ? 'ok' : 'error';
   }));
 
-  const result = {
-    devices: devices.length,
-    delivered: outcomes.filter(Boolean).length,
-    failed: outcomes.filter(ok => !ok).length,
-  };
-  await pool.query('UPDATE admin_alerts SET delivered = $2, failed = $3 WHERE alert_key = $1',
-    [alert.key, result.delivered, result.failed]);
+  const delivered = outcomes.filter(o => o === 'ok').length;
+  const retry = delivered === 0 && outcomes.includes('error');
+  const result = { devices: devices.length, delivered, failed: outcomes.length - delivered, retry };
+  await pool.query('UPDATE admin_alerts SET delivered = $2, failed = $3, needs_retry = $4 WHERE alert_key = $1',
+    [alert.key, result.delivered, result.failed, retry]);
   return result;
 }
 
-async function recordAlert(alert: AdminAlert): Promise<boolean> {
-  await ensureAdminAlertTables();
-  const inserted = await pool.query(`INSERT INTO admin_alerts (alert_key, kind, title, body) VALUES ($1, $2, $3, $4)
-    ON CONFLICT (alert_key) DO NOTHING RETURNING alert_key`, [alert.key, alert.kind, alert.title, alert.body]);
-  return inserted.rows.length > 0;
-}
-
-/** Pushes the alert to every admin device, once per alert key. Never throws. */
-export async function notifyAdmin(alert: AdminAlert): Promise<void> {
-  if (!hasDatabaseConfig()) return;
+/**
+ * Pushes the alert to every admin device, once per alert key. Never throws.
+ * Returns false when the alert should be reported again later (it could not be
+ * recorded, or no device received it); true once it is delivered or nothing is left to do.
+ */
+export async function notifyAdmin(alert: AdminAlert): Promise<boolean> {
+  if (!hasDatabaseConfig()) return true;
   try {
-    if (await recordAlert(alert)) await deliver(alert);
+    await ensureAdminAlertTables();
+    // Claim the alert: a new key, or an earlier attempt that reached no device.
+    const claimed = await pool.query(`INSERT INTO admin_alerts (alert_key, kind, title, body) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (alert_key) DO UPDATE SET attempted_at = NOW()
+        WHERE admin_alerts.needs_retry AND admin_alerts.attempted_at < NOW() - make_interval(secs => $5::int)
+      RETURNING alert_key`, [alert.key, alert.kind, alert.title, alert.body, RETRY_AFTER_SECONDS]);
+    if (!claimed.rows.length) {
+      const existing = (await pool.query('SELECT needs_retry FROM admin_alerts WHERE alert_key = $1', [alert.key])).rows[0];
+      return !existing?.needs_retry;
+    }
+    return !(await deliver(alert)).retry;
   } catch (error) {
     console.error('Admin alert failed', alert.kind, error instanceof Error ? error.message : error);
+    return false;
   }
 }
 
@@ -173,8 +181,11 @@ export async function sendTestAlert(): Promise<DeliveryResult> {
     title: 'MatBoss alerts are on',
     body: 'Test alert. New bookings and payments will show up here.',
   };
-  await recordAlert(alert);
-  return deliver(alert);
+  await ensureAdminAlertTables();
+  await pool.query('INSERT INTO admin_alerts (alert_key, kind, title, body) VALUES ($1, $2, $3, $4)',
+    [alert.key, alert.kind, alert.title, alert.body]);
+  const { retry: _retry, ...result } = await deliver(alert);
+  return result;
 }
 
 // ─── Alert wording ────────────────────────────────────────────────────────────
@@ -194,31 +205,32 @@ export function formatMoney(minor: number, currency: string): string {
   }
 }
 
-/** Slot date (YYYY-MM-DD) and start (HH:MM) are in the Pacific booking schedule. */
+/** `key` identifies the booking request, so retries of the same booking alert once. */
 export function bookingAlert(booking: {
-  owner_name?: unknown; school_name?: unknown; slot_date: string; start_time: string;
+  key: string; owner_name?: unknown; school_name?: unknown; start: Date; timeZone: string; late?: boolean;
 }): AdminAlert {
-  const [hours, minutes] = booking.start_time.split(':').map(Number);
-  const day = new Date(`${booking.slot_date}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
-  });
-  const time = `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+  const when = new Intl.DateTimeFormat('en-US', {
+    timeZone: booking.timeZone, weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(booking.start);
   return {
-    key: `booking:${randomUUID()}`,
+    key: `booking:${booking.key}`,
     kind: 'booking',
     title: 'New call booked',
-    body: `${who(booking.owner_name, booking.school_name)}\n${day} · ${time} Pacific`,
+    body: `${who(booking.owner_name, booking.school_name)}\n${when}${booking.late ? '\nAlert delayed by a site error' : ''}`,
   };
 }
 
 export function paymentAlert(payment: {
   key: string; owner_name?: unknown; school_name?: unknown; amountMinor: number; currency: string; method?: string;
+  renewal?: boolean;
 }): AdminAlert {
   const method = clean(payment.method);
+  const label = payment.renewal ? 'Renewal paid' : 'Payment received';
   return {
     key: payment.key,
-    kind: 'payment',
-    title: `Payment received: ${formatMoney(payment.amountMinor, payment.currency)}`,
+    kind: payment.renewal ? 'renewal' : 'payment',
+    title: `${label}: ${formatMoney(payment.amountMinor, payment.currency)}`,
     body: `${who(payment.owner_name, payment.school_name)}${method ? `\nPaid by ${method}` : ''}`,
   };
 }

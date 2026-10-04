@@ -6,139 +6,59 @@ This guide is written for non-technical users. Follow each step exactly.
 
 ## 1. How Your Calendar Works
 
-Your booking calendar shows available 30-minute slots for the next 91 days.
-The schedule is stored in two places:
+The booking calendar on the homepage shows open Leakage Diagnosis call slots.
+You set them at **matboss.online/admin/availability-config** (unlock with the Netlify `PASSWORD`).
 
-- **Database** (`availability` table) — this is what the live site reads from
-- **Config file** (`availability-config.json`) — this defines your default schedule template
+- You pick the **schedule time zone** and enter your hours in it. Daylight saving in that zone is handled for you.
+- Every visitor sees the open slots **converted to their own time zone** (detected from their location; they can change it).
+- Changes reach the homepage within about **10 seconds** of pressing **Save**.
+- `availability-config.json` is only the factory default. It applies until the first save, or if the database is unavailable for saving.
 
 ---
 
 ## 2. Changing Your Weekly Schedule
 
-### Option A: Edit the Config File (Easiest)
+1. Open **Admin → Availability**.
+2. Under **Weekly hours**, tick the days you take calls and set one or more time blocks per day.
+   An end time of `00:00` means midnight. **Copy Monday to Tue–Fri** fills the weekdays in one tap.
+3. Under **Booking rules** set the call length, the minimum notice (hours), and how many days ahead people can book.
+4. Check **What visitors see**: pick any visitor time zone to preview the next 7 or 14 days exactly as the homepage will show them.
+5. Press **Save**.
 
-1. Open the file `availability-config.json` in the project root
-2. Find the `weekly_schedule` section
-3. Each day has `enabled` (true/false) and `blocks` (time ranges)
-
-**Example: Close Sundays completely**
-```json
-"sunday": { "enabled": false, "blocks": [] }
-```
-
-**Example: Add a lunch slot on Wednesdays**
-```json
-"wednesday": {
-  "enabled": true,
-  "blocks": [
-    {"start": "07:00", "end": "09:00"},
-    {"start": "12:00", "end": "13:00"},
-    {"start": "17:00", "end": "20:00"}
-  ]
-}
-```
-
-**Example: Change Saturday hours to 9 AM – 12 PM**
-```json
-"saturday": { "enabled": true, "blocks": [{"start": "09:00", "end": "12:00"}] }
-```
-
-4. After editing, re-run the seed script (see Section 4)
-
-### Option B: Edit the Database Directly
-
-Connect to your PostgreSQL database and run queries:
-
-**Block a specific date (e.g., holiday)**
-```sql
-UPDATE availability SET is_booked = TRUE
-WHERE slot_date = '2026-07-04';
-```
-
-**Add a one-off slot**
-```sql
-INSERT INTO availability (slot_date, start_time, end_time)
-VALUES ('2026-04-15', '14:00', '14:30');
-```
-
-**Remove a time from a specific day**
-```sql
-DELETE FROM availability
-WHERE slot_date = '2026-04-15'
-  AND start_time = '07:00'
-  AND is_booked = FALSE;
-```
+**Changing the schedule time zone** (for example, you moved or travel): pick the new zone. Your hours are converted so the real open
+times stay the same. If you would rather keep the same clock times in the new zone (9–5 London instead of 9–5 Los Angeles), tap
+**Keep the original clock times instead**. Nothing changes on the homepage until you save.
 
 ---
 
 ## 3. Adding Blackout Dates (Holidays, Vacations)
 
-1. Open `availability-config.json`
-2. Add dates to the `blackout_dates` array:
-
-```json
-"blackout_dates": [
-  "2026-12-25",
-  "2026-01-01",
-  "2026-07-04",
-  "2026-11-26"
-]
-```
-
-3. Re-run the seed script (Section 4)
-
-Or block dates directly in the database:
-```sql
-UPDATE availability SET is_booked = TRUE
-WHERE slot_date IN ('2026-07-04', '2026-11-26');
-```
+Under **Blackout dates**, pick a date and tap **Add date**. No calls are offered on that whole day (in the schedule time zone).
+Tap ✕ on a date to reopen it, and **Remove past dates** to tidy up. Press **Save**.
 
 ---
 
-## 4. Re-Seeding Availability (Refreshing Slots)
+## 4. Phone Alerts for Bookings and Payments
 
-When you change your schedule template, regenerate the slots:
+The admin pages install on your phone as the **MatBoss Admin** app, which alerts you for every booked call, every successful
+Stripe or PayPal checkout, and every monthly renewal charge.
 
-```bash
-# Connect to your database and run the seed script
-psql -U postgres -h localhost -p 4040 -d matboss_online -f sql/seed.sql
-```
+1. Open `matboss.online/admin` in Chrome on your phone → ⋮ → **Add to home screen** → **Install** (not *Create shortcut*).
+2. Open **MatBoss Admin** from the home screen, unlock, tap **Turn on alerts** and allow notifications.
+3. Tap **Send test alert** to confirm.
 
-This will:
-- Remove all future un-booked slots
-- Regenerate 91 days of fresh slots based on the current schedule
-- Leave existing bookings untouched
+Alerts belong to the installed app, so Chrome's own notifications can stay blocked. If alerts stop, check
+Android **Settings → Apps → MatBoss Admin → Notifications**, and set its battery use to **Unrestricted** so Samsung doesn't delay them.
 
-**Safe to run anytime** — it only deletes un-booked future slots.
-
-Verify the result:
-```bash
-psql -U postgres -h localhost -p 4040 -d matboss_online -f sql/verify.sql
-```
+If the site has an error while someone books, they still see their confirmation and the alert is sent as soon as the site
+recovers (marked "Alert delayed by a site error").
 
 ---
 
 ## 5. Viewing Bookings
 
-See all confirmed bookings:
-```sql
-SELECT booking_id, owner_name, school_name, email, phone,
-       a.slot_date, a.start_time, a.end_time
-FROM bookings b
-JOIN availability a ON a.id = b.slot_id
-ORDER BY a.slot_date DESC, a.start_time;
-```
-
-See today's bookings:
-```sql
-SELECT booking_id, owner_name, school_name, phone,
-       a.start_time, a.end_time
-FROM bookings b
-JOIN availability a ON a.id = b.slot_id
-WHERE a.slot_date = CURRENT_DATE
-ORDER BY a.start_time;
-```
+Bookings are not stored in the database. Each booking goes to the Make.com scenario (which sends the confirmation emails) and to
+your phone alert. **Admin → Reports & alerts → Recent alerts** lists the latest bookings and payments.
 
 ---
 
@@ -162,11 +82,10 @@ Use either `DATABASE_URL` or the discrete `DB_*` variables. On Netlify, `DATABAS
 
 ## 7. Quick Reference: Time Format
 
-All times use **24-hour format** in **Pacific Time**:
+The availability page uses your phone's time picker. Stored times are **24-hour** in the **schedule time zone** you chose:
 - `07:00` = 7:00 AM
 - `13:00` = 1:00 PM
-- `17:00` = 5:00 PM
-- `20:00` = 8:00 PM
+- `24:00` = midnight (entered as `00:00` in an end time)
 
 ---
 

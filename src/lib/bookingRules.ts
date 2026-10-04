@@ -1,92 +1,61 @@
 import type { TimeSlot } from '../types';
+import { isWithinPolicy, timeToMinutes, type BookingPolicy } from './availability';
+import { getZonedParts, zonedTimeToDate } from './zonedTime';
 
-// The zone the booking schedule is written in. Must match `timezone` in
-// availability-config.json. Visitors always see slots converted to their own zone.
-export const SCHEDULE_TIMEZONE = 'America/Los_Angeles';
-export const MIN_BOOKING_LEAD_HOURS = 12;
-export const MIN_BOOKING_LEAD_MS = MIN_BOOKING_LEAD_HOURS * 60 * 60 * 1000;
-export const SLOT_POLICY_ERROR =
-  `Time slots must be booked at least ${MIN_BOOKING_LEAD_HOURS} hours in advance. Please choose a later time.`;
+export { slotPolicyError, type BookingPolicy } from './availability';
+
+// Slots travel between the server and the browser in UTC (slot_date,
+// start_time, end_time and the YYYYMMDDHHMM id). The schedule itself is kept in
+// the zone chosen at /admin/availability-config, and each visitor sees slots in
+// their own zone.
+export const SLOT_TIMEZONE = 'UTC';
+
+// Used until the server sends the schedule's own policy.
+export const DEFAULT_BOOKING_POLICY: BookingPolicy = { min_notice_hours: 12, booking_window_days: 91 };
 
 type SlotLike = Pick<TimeSlot, 'slot_date' | 'start_time' | 'is_booked'>;
 
-interface ScheduleDateTimeParts {
-  year: string;
-  month: string;
-  day: string;
-  hour: string;
-  minute: string;
-  second: string;
+// Deterministic numeric id: YYYYMMDDHHMM in the slot's wire zone (e.g. 202604151730).
+export function encodeSlotId(dateStr: string, startTime: string): number {
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const [h, mi] = startTime.split(':').map(Number);
+  return y * 100000000 + mo * 1000000 + d * 10000 + h * 100 + mi;
 }
 
-const scheduleDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: SCHEDULE_TIMEZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
-function getScheduleDateTimeParts(date = new Date()): ScheduleDateTimeParts {
-  const parts: Partial<ScheduleDateTimeParts> = {};
-
-  for (const part of scheduleDateTimeFormatter.formatToParts(date)) {
-    if (
-      part.type === 'year' ||
-      part.type === 'month' ||
-      part.type === 'day' ||
-      part.type === 'hour' ||
-      part.type === 'minute' ||
-      part.type === 'second'
-    ) {
-      parts[part.type] = part.value;
-    }
-  }
-
-  return {
-    year: parts.year ?? '0000',
-    month: parts.month ?? '01',
-    day: parts.day ?? '01',
-    hour: parts.hour ?? '00',
-    minute: parts.minute ?? '00',
-    second: parts.second ?? '00',
-  };
+export function decodeSlotId(id: number): { dateStr: string; startTime: string } | null {
+  if (!Number.isInteger(id) || id < 202001010000 || id > 209912312359) return null;
+  const mi = id % 100;
+  const h = Math.floor(id / 100) % 100;
+  const d = Math.floor(id / 10000) % 100;
+  const mo = Math.floor(id / 1000000) % 100;
+  const y = Math.floor(id / 100000000);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { dateStr: `${y}-${pad(mo)}-${pad(d)}`, startTime: `${pad(h)}:${pad(mi)}` };
 }
 
-function normalizeTime(time: string): string {
-  const [hour = '00', minute = '00', second = '00'] = time.split(':');
-  return [hour, minute, second].map((segment) => segment.padStart(2, '0').slice(-2)).join(':');
+/** A slot starting at `start`, written in `zone` (UTC unless an older page asked otherwise). */
+export function toWireSlot(start: Date, durationMinutes: number, zone = SLOT_TIMEZONE): TimeSlot {
+  const s = getZonedParts(start, zone);
+  const e = getZonedParts(new Date(start.getTime() + durationMinutes * 60_000), zone);
+  return { id: encodeSlotId(s.dateStr, s.time24), slot_date: s.dateStr, start_time: s.time24, end_time: e.time24, is_booked: false };
 }
 
-export function formatScheduleLocalDateTime(date = new Date()): string {
-  const parts = getScheduleDateTimeParts(date);
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+export function slotStartsAt(slot: Pick<TimeSlot, 'slot_date' | 'start_time'>, zone = SLOT_TIMEZONE): Date {
+  return zonedTimeToDate(slot.slot_date, slot.start_time, zone);
 }
 
-export function getScheduleDateObject(date = new Date()): Date {
-  const parts = getScheduleDateTimeParts(date);
-  return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+/** End instant; a slot ending at midnight carries end_time 00:00 on the start's date. */
+export function slotEndsAt(slot: Pick<TimeSlot, 'slot_date' | 'start_time' | 'end_time'>, zone = SLOT_TIMEZONE): Date {
+  let minutes = timeToMinutes(slot.end_time) - timeToMinutes(slot.start_time);
+  if (minutes <= 0) minutes += 24 * 60;
+  return new Date(slotStartsAt(slot, zone).getTime() + minutes * 60_000);
 }
 
-export function getBookingCutoffLocalDateTime(now = new Date()): string {
-  return formatScheduleLocalDateTime(new Date(now.getTime() + MIN_BOOKING_LEAD_MS));
+export function isSlotBookable(slot: SlotLike, now = new Date(), policy = DEFAULT_BOOKING_POLICY): boolean {
+  return !slot.is_booked && isWithinPolicy(slotStartsAt(slot), policy, now);
 }
 
-export function getSlotStartLocalDateTime(slot: Pick<TimeSlot, 'slot_date' | 'start_time'>): string {
-  return `${slot.slot_date}T${normalizeTime(slot.start_time)}`;
-}
-
-export function isSlotBookable(slot: SlotLike, now = new Date()): boolean {
-  if (slot.is_booked) {
-    return false;
-  }
-
-  return getSlotStartLocalDateTime(slot) >= getBookingCutoffLocalDateTime(now);
-}
-
-export function filterBookableSlots<T extends SlotLike>(slots: T[], now = new Date()): T[] {
-  return slots.filter((slot) => isSlotBookable(slot, now));
+export function filterBookableSlots<T extends SlotLike>(slots: T[], now = new Date(), policy = DEFAULT_BOOKING_POLICY): T[] {
+  return slots.filter((slot) => isSlotBookable(slot, now, policy));
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, mock, test } from 'node:test';
-import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, randomUUID, verify } from 'node:crypto';
 import { build } from 'esbuild';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -16,9 +16,9 @@ globalThis.__adminAlertsTestDb = db;
 const password = process.env.PASSWORD;
 const pushes = [];
 const pushStatus = new Map();
-let adminPush, bookSlot, getAvailability, alerts;
+let adminPush, adminSession, bookSlot, getAvailability, alerts;
 
-async function load(file) {
+async function load(file, instance = '') {
   const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
     plugins: [{ name: 'isolate-services', setup(b) {
       b.onResolve({ filter: /^(\.\.?\/db|\.\/envLoader)$/ }, a => ({ path: a.path, namespace: 'fixture' }));
@@ -26,11 +26,13 @@ async function load(file) {
         ? 'export default globalThis.__adminAlertsTestDb;' : '' }));
     } }],
   });
-  return import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
+  // `instance` makes a distinct module (Node caches modules by URL), like a new function instance.
+  const source = `${output.outputFiles[0].text}\n// ${instance}`;
+  return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 }
 
-const post = body => new Request('https://matboss.example.invalid/fixture', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+const post = (body, headers = {}) => new Request('https://matboss.example.invalid/fixture', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
 });
 const admin = async (action, extra = {}) => adminPush(post({ password, action, ...extra }), {});
 
@@ -89,17 +91,22 @@ async function bookableSlot() {
   const now = new Date();
   for (let offset = 0; offset < 3; offset++) {
     const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
-    const res = await getAvailability(new Request(`https://matboss.example.invalid/?year=${month.getUTCFullYear()}&month=${month.getUTCMonth() + 1}`), {});
+    const res = await getAvailability(new Request(`https://matboss.example.invalid/?year=${month.getUTCFullYear()}&month=${month.getUTCMonth() + 1}&format=utc`), {});
     const { slots } = await res.json();
     if (slots.length) return slots.at(-1);
   }
   throw new Error('No bookable slot in the next three months');
 }
+const booking = (slot, extra = {}) => ({
+  slot_id: slot.id, slot_format: 'utc', school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
+  phone: '5555550123', num_students: '80', current_software: 'None', timezone: 'Europe/London', ...extra,
+});
 
 before(async () => {
   mock.method(console, 'error', () => {});
   mock.method(console, 'log', () => {});
   adminPush = (await load('netlify/functions/admin-push.ts')).default;
+  adminSession = (await load('netlify/functions/admin-session.ts')).default;
   bookSlot = (await load('netlify/functions/book-slot.ts')).default;
   getAvailability = (await load('netlify/functions/get-availability.ts')).default;
   alerts = await load('netlify/functions/lib/admin-alerts.ts');
@@ -125,11 +132,32 @@ beforeEach(async () => {
 });
 after(async () => { await db.close(); mock.restoreAll(); });
 
-test('Every admin action requires the admin password', async () => {
+test('Every admin action requires the admin password or a valid session', async () => {
   for (const body of [{}, { password: 'wrong', action: 'status' }, { password: `${password} `, action: 'test' }]) {
     assert.equal((await adminPush(post(body), {})).status, 401);
   }
+  assert.equal((await adminPush(post({ action: 'status' }, { Authorization: 'Bearer forged.token' }), {})).status, 401);
   assert.equal(pushes.length, 0);
+});
+
+test('Unlocking returns a session token that works until the password changes', async () => {
+  assert.equal((await adminSession(post({ password: 'wrong' }), {})).status, 401);
+  const { token, expiresAt } = await (await adminSession(post({ password }), {})).json();
+  assert(Date.parse(expiresAt) > Date.now() + 11 * 3600 * 1000);
+  const withToken = await adminPush(post({ action: 'status' }, { Authorization: `Bearer ${token}` }), {});
+  assert.equal(withToken.status, 200);
+
+  const [body] = token.split('.');
+  const tampered = `${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 9e6 })).toString('base64url')}.${token.split('.')[1]}`;
+  assert.notEqual(tampered.split('.')[0], body);
+  assert.equal((await adminPush(post({ action: 'status' }, { Authorization: `Bearer ${tampered}` }), {})).status, 401);
+
+  process.env.PASSWORD = 'rotated-password';
+  try {
+    assert.equal((await adminPush(post({ action: 'status' }, { Authorization: `Bearer ${token}` }), {})).status, 401);
+  } finally {
+    process.env.PASSWORD = password;
+  }
 });
 
 test('The VAPID key pair is generated once and kept', async () => {
@@ -168,19 +196,72 @@ test('A test alert reaches every subscribed device, signed and decryptable', asy
   assert.equal(res.alerts[0].delivered, 2);
 });
 
-test('A booked call alerts the admin with who booked and when', async () => {
+test('A booked call alerts the admin with who booked and when, in the schedule zone', async () => {
   await subscribe('phone');
-  const slot = await bookableSlot();
-  const res = await bookSlot(post({
-    slot_id: slot.id, school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
-    phone: '5555550123', num_students: '80', current_software: 'None', timezone: 'Europe/London',
-  }), {});
+  const res = await bookSlot(post(booking(await bookableSlot())), {});
   assert.equal(res.status, 201);
+  assert.equal((await res.json()).alerted, true);
   assert.equal(pushes.length, 1);
   const { title, body, kind } = pushes[0].payload;
   assert.equal(kind, 'booking');
   assert.equal(title, 'New call booked');
-  assert.match(body, /^Quinn Owner · QA Dojo\n\w{3}, \w{3} \d{1,2} · \d{1,2}:\d{2} [AP]M Pacific$/);
+  assert.match(body, /^Quinn Owner · QA Dojo\n\w{3}, \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M P[DS]T$/);
+});
+
+test('Retries of the same booking request alert once', async () => {
+  await subscribe('phone');
+  const request = booking(await bookableSlot(), { request_id: randomUUID() });
+  assert.equal((await bookSlot(post(request), {})).status, 201);
+  assert.equal((await bookSlot(post(request), {})).status, 201);
+  assert.equal((await bookSlot(post({ ...request, recovered: true }), {})).status, 202);
+  assert.equal(pushes.length, 1);
+});
+
+test('A booking the server never saw is alerted when the browser re-sends it', async () => {
+  await subscribe('phone');
+  // Recovered bookings are alerted even if the slot has since closed: the visitor was already told it is booked.
+  const res = await bookSlot(post(booking({ id: 202001060900 }, { request_id: randomUUID(), recovered: true, booking_id: 'MAT-20200106-1234' })), {});
+  assert.equal(res.status, 202);
+  assert.deepEqual(await res.json(), { recorded: true, alerted: true });
+  assert.equal(pushes.length, 1);
+  assert.match(pushes[0].payload.body, /\nAlert delayed by a site error$/);
+  assert.equal((await bookSlot(post(booking({ id: 12345 }, { recovered: true })), {})).status, 400);
+});
+
+test('An alert that could not be recorded is reported back, and the re-send delivers it once', async () => {
+  await subscribe('phone');
+  const request = booking(await bookableSlot(), { request_id: randomUUID() });
+  const realQuery = db.query.bind(db);
+  mock.method(db, 'query', async (sql, params) => {
+    if (/admin_alerts/.test(sql)) throw new Error('Simulated database outage');
+    return realQuery(sql, params);
+  });
+  try {
+    const res = await bookSlot(post(request), {});
+    assert.equal(res.status, 201, 'the booking itself still succeeds');
+    assert.equal((await res.json()).alerted, false);
+  } finally {
+    db.query.mock.restore();
+  }
+  assert.equal(pushes.length, 0);
+  const retried = await (await bookSlot(post({ ...request, recovered: true }), {})).json();
+  assert.equal(retried.alerted, true);
+  assert.equal((await bookSlot(post({ ...request, recovered: true }), {})).status, 202);
+  assert.equal(pushes.length, 1);
+});
+
+test('An alert that reached no device is retried by the next report', async () => {
+  await subscribe('phone');
+  pushStatus.set('https://push.example.invalid/send/phone', 503);
+  const request = booking(await bookableSlot(), { request_id: randomUUID() });
+  assert.equal((await (await bookSlot(post(request), {})).json()).alerted, false);
+  // Too soon: another attempt may still be in flight.
+  assert.equal((await (await bookSlot(post({ ...request, recovered: true }), {})).json()).alerted, false);
+  pushStatus.clear();
+  await db.query(`UPDATE admin_alerts SET attempted_at = NOW() - INTERVAL '1 minute'`);
+  assert.equal((await (await bookSlot(post({ ...request, recovered: true }), {})).json()).alerted, true);
+  assert.equal((await (await bookSlot(post({ ...request, recovered: true }), {})).json()).alerted, true);
+  assert.equal(pushes.length, 2, 'one failed attempt, then one delivery');
 });
 
 test('A payment reported twice (webhook retry) alerts once', async () => {
@@ -191,6 +272,14 @@ test('A payment reported twice (webhook retry) alerts once', async () => {
   assert.equal(pushes.length, 1);
   assert.equal(pushes[0].payload.title, 'Payment received: £197.00');
   assert.equal(pushes[0].payload.body, 'Quinn Owner · QA Dojo\nPaid by Visa');
+});
+
+test('A renewal charge alerts as a renewal', async () => {
+  await subscribe('phone');
+  await alerts.notifyAdmin(alerts.paymentAlert({ key: 'stripe:in_fixture', school_name: 'QA Dojo', amountMinor: 19700, currency: 'usd', renewal: true }));
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].payload.kind, 'renewal');
+  assert.equal(pushes[0].payload.title, 'Renewal paid: $197.00');
 });
 
 test('Devices the push service reports as gone are removed; other failures are kept and counted', async () => {
@@ -205,20 +294,17 @@ test('Devices the push service reports as gone are removed; other failures are k
   assert.equal(res.devices.find(d => d.label === 'Fixture flaky').last_status, 500);
 });
 
-test('Alert failures never break the booking', async () => {
+test('The alert log created by the first deployed version is upgraded in place', async () => {
+  await db.exec(`DROP TABLE admin_alerts; CREATE TABLE admin_alerts (alert_key TEXT PRIMARY KEY, kind TEXT NOT NULL,
+    title TEXT NOT NULL, body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    delivered INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO admin_alerts (alert_key, kind, title, body, delivered) VALUES ('booking:old', 'booking', 'New call booked', 'Earlier', 1);`);
+  const fresh = await load('netlify/functions/lib/admin-alerts.ts', 'upgraded'); // a new function instance runs the migration
   await subscribe('phone');
-  mock.method(db, 'query', async () => { throw new Error('Simulated database outage'); });
-  try {
-    const slot = await bookableSlot();
-    const res = await bookSlot(post({
-      slot_id: slot.id, school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
-      phone: '5555550123', num_students: '80', current_software: 'None',
-    }), {});
-    assert.equal(res.status, 201);
-  } finally {
-    db.query.mock.restore();
-  }
-  assert.equal(pushes.length, 0);
+  assert.equal(await fresh.notifyAdmin(fresh.paymentAlert({ key: 'stripe:pi_upgrade', amountMinor: 100, currency: 'usd' })), true);
+  assert.equal(pushes.length, 1);
+  const { rows } = await db.query(`SELECT alert_key, needs_retry FROM admin_alerts ORDER BY alert_key`);
+  assert.deepEqual(rows, [{ alert_key: 'booking:old', needs_retry: false }, { alert_key: 'stripe:pi_upgrade', needs_retry: false }]);
 });
 
 test('Turning a device off stops its alerts', async () => {

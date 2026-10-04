@@ -1,10 +1,11 @@
 {
-  "_comment": "MatBoss Availability Configuration — Edit this file to change bookable time slots.",
-  "_instructions": "See ADMIN-GUIDE.md for full instructions on how to modify availability.",
+  "_comment": "MatBoss default booking schedule. The live schedule is edited at /admin/availability-config and saved in the database; this file only applies until the first save (or when no database is configured).",
+  "_instructions": "Weekly hours and blackout dates are read in `timezone`. Visitors always see slots converted to their own time zone. See ADMIN-GUIDE.md.",
 
   "timezone": "America/Los_Angeles",
   "slot_duration_minutes": 30,
   "booking_window_days": 91,
+  "min_notice_hours": 12,
 
   "weekly_schedule": {
     "monday":    { "enabled": true,  "blocks": [{"start": "07:00", "end": "09:00"}, {"start": "17:00", "end": "20:00"}] },

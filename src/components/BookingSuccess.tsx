@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BookingConfirmation } from '../types';
-import { SCHEDULE_TIMEZONE } from '../lib/bookingRules';
-import { describeTimeZone, formatClock, formatDateLabel, getZonedParts, zonedTimeToDate } from '../lib/timezone';
+import { slotEndsAt, slotStartsAt } from '../lib/bookingRules';
+import { describeTimeZone, formatClock, formatDateLabel, getZonedParts } from '../lib/timezone';
 
 interface Props {
   confirmation: BookingConfirmation;
@@ -15,8 +15,8 @@ function toIcsUtc(date: Date): string {
 
 export default function BookingSuccess({ confirmation, timezone, onReset }: Props) {
   const [copied, setCopied] = useState(false);
-  const startsAt = zonedTimeToDate(confirmation.slot_date, confirmation.start_time, SCHEDULE_TIMEZONE);
-  const endsAt = zonedTimeToDate(confirmation.slot_date, confirmation.end_time, SCHEDULE_TIMEZONE);
+  const startsAt = slotStartsAt(confirmation);
+  const endsAt = slotEndsAt(confirmation);
   const start = getZonedParts(startsAt, timezone);
   const end = getZonedParts(endsAt, timezone);
   const dateDisplay = formatDateLabel(start.dateStr, {

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { adminRequest } from './adminSession';
 
 // The installable admin app (scope /admin only): service worker, Chrome's
 // install prompt, and push alerts for bookings and payments.
 
 const SW_URL = '/admin-sw.js';
 const SW_SCOPE = '/admin';
-const API = '/.netlify/functions/admin-push';
 
 export interface AdminDevice {
   endpoint: string;
@@ -18,7 +18,7 @@ export interface AdminDevice {
 
 export interface AdminAlertRecord {
   alert_key: string;
-  kind: 'booking' | 'payment' | 'test';
+  kind: 'booking' | 'payment' | 'renewal' | 'test';
   title: string;
   body: string;
   created_at: string;
@@ -97,19 +97,11 @@ export function useInstallPrompt() {
 
 // ─── Push alerts ──────────────────────────────────────────────────────────────
 
-export async function adminAlertsRequest(
-  password: string,
+export function adminAlertsRequest(
   action: 'status' | 'subscribe' | 'unsubscribe' | 'test',
   extra: Record<string, unknown> = {},
 ): Promise<AdminAlertsState> {
-  const res = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password, action, ...extra }),
-  });
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Admin alerts request failed');
-  return payload as AdminAlertsState;
+  return adminRequest<AdminAlertsState>('admin-push', { action, ...extra });
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -145,7 +137,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 /** Subscribes this browser with the server's key and registers it, dropping a subscription made with an old key. */
-async function registerDevice(password: string, publicKey: string): Promise<AdminAlertsState> {
+async function registerDevice(publicKey: string): Promise<AdminAlertsState> {
   await registerAdminApp();
   const reg = await navigator.serviceWorker.ready;
   const key = keyBytes(publicKey);
@@ -153,40 +145,44 @@ async function registerDevice(password: string, publicKey: string): Promise<Admi
   if (subscription && !sameKey(subscription.options.applicationServerKey, key)) {
     const stale = subscription.endpoint;
     await subscription.unsubscribe();
-    await adminAlertsRequest(password, 'unsubscribe', { endpoint: stale });
+    await adminAlertsRequest('unsubscribe', { endpoint: stale });
     subscription = null;
   }
   subscription ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  return adminAlertsRequest(password, 'subscribe', { subscription: subscription.toJSON(), label: await deviceLabel() });
+  return adminAlertsRequest('subscribe', { subscription: subscription.toJSON(), label: await deviceLabel() });
 }
 
-/** Asks for notification permission (call from a tap) and registers this device for alerts. */
-export async function enableAlerts(password: string, publicKey: string): Promise<AdminAlertsState> {
+/**
+ * Asks for notification permission (call from a tap) and registers this device.
+ * Only offered inside the installed app: on Android an installed (WebAPK) app
+ * has its own notification permission, so Chrome's can stay blocked.
+ */
+export async function enableAlerts(publicKey: string): Promise<AdminAlertsState> {
   const permission = await Notification.requestPermission();
   if (permission === 'denied') {
-    throw new Error('Notifications are blocked. Allow them in Android Settings → Apps → Chrome (or MatBoss Admin) → Notifications.');
+    throw new Error('Notifications are blocked. Allow them in Android Settings → Apps → MatBoss Admin → Notifications.');
   }
   if (permission !== 'granted') throw new Error('Notification permission was not granted.');
-  return registerDevice(password, publicKey);
+  return registerDevice(publicKey);
 }
 
-export async function disableAlerts(password: string): Promise<AdminAlertsState> {
+export async function disableAlerts(): Promise<AdminAlertsState> {
   const subscription = await currentSubscription();
-  if (!subscription) return adminAlertsRequest(password, 'status');
+  if (!subscription) return adminAlertsRequest('status');
   const { endpoint } = subscription;
   await subscription.unsubscribe();
-  return adminAlertsRequest(password, 'unsubscribe', { endpoint });
+  return adminAlertsRequest('unsubscribe', { endpoint });
 }
 
 /**
  * Re-registers this device if alerts are on here but the server lost it (or
  * its key changed). Returns the fresh state, or null when nothing changed.
  */
-export async function syncAlerts(password: string, state: AdminAlertsState): Promise<AdminAlertsState | null> {
+export async function syncAlerts(state: AdminAlertsState): Promise<AdminAlertsState | null> {
   if (!pushSupported() || Notification.permission !== 'granted') return null;
   const existing = await currentSubscription();
   if (!existing) return null;
   const known = state.devices.some((device) => device.endpoint === existing.endpoint);
   if (known && sameKey(existing.options.applicationServerKey, keyBytes(state.publicKey))) return null;
-  return registerDevice(password, state.publicKey);
+  return registerDevice(state.publicKey);
 }

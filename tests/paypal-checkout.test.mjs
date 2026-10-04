@@ -259,6 +259,8 @@ test('Monthly renewal charges the saved card once per cycle as a merchant-initia
   const months = (new Date(renewed.next_billing_time).getUTCFullYear() - new Date(renewed.paid_at).getUTCFullYear()) * 12
     + new Date(renewed.next_billing_time).getUTCMonth() - new Date(renewed.paid_at).getUTCMonth();
   assert.equal(months, 2);
+  const alerts = (await db.query(`SELECT kind, title FROM admin_alerts WHERE alert_key = $1`, [`paypal:${body.checkoutId}:cycle-2`])).rows;
+  assert.deepEqual(alerts, [{ kind: 'renewal', title: 'Renewal paid: £197.00' }]);
 });
 test('Declined renewals retry on a new request each attempt, then suspend', async () => {
   const body = await paidCheckout();

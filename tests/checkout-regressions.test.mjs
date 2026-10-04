@@ -58,6 +58,7 @@ globalThis.__checkoutRegressionStripe = class {
   customers = { update: operation('customer.update', () => ({})) };
   subscriptions = {
     list: operation('subscription.list', ({ status }) => ({ data: subscriptions.filter(s => s.status === status) })),
+    retrieve: operation('subscription.retrieve', (id) => ({ id, metadata: { ...details } })),
     create: async (params, options) => {
       calls.push({ name: 'subscription.create', args: structuredClone([params, options]) });
       // Stripe requires equal parameters when a retry reuses an idempotency key.
@@ -258,6 +259,16 @@ test('A lost subscription response and repeated webhook delivery cannot create d
   const { rows } = await db.query(`SELECT * FROM admin_alerts WHERE alert_key = 'stripe:pi_fixture'`);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].title, 'Payment received: £197.00');
+});
+test('A paid renewal invoice alerts the admin once; the $0 first invoice does not', async () => {
+  const invoice = (id, amountPaid, reason) => ({ id: `evt_${id}_${Math.random()}`, created: Math.floor(Date.now() / 1000), type: 'invoice.paid',
+    data: { object: { id, amount_paid: amountPaid, currency: 'gbp', billing_reason: reason,
+      parent: { subscription_details: { subscription: 'sub_fixture' } } } } });
+  assert.equal((await deliver(invoice('in_trial', 0, 'subscription_create'))).status, 200);
+  assert.equal((await deliver(invoice('in_renewal', 19700, 'subscription_cycle'))).status, 200);
+  assert.equal((await deliver(invoice('in_renewal', 19700, 'subscription_cycle'))).status, 200);
+  const { rows } = await db.query(`SELECT alert_key, kind, title FROM admin_alerts WHERE alert_key LIKE 'stripe:in_%'`);
+  assert.deepEqual(rows, [{ alert_key: 'stripe:in_renewal', kind: 'renewal', title: 'Renewal paid: £197.00' }]);
 });
 for (const field of ['customer', 'payment_method']) {
   test(`A paid subscription checkout missing ${field} is not acknowledged as fully processed`, async () => {

@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, mock, test } from 'node:test';
+import { build } from 'esbuild';
+import { PGlite } from '@electric-sql/pglite';
+
+// The booking schedule edited at /admin/availability-config, the slots the
+// homepage calendar receives, and booking against them, with real SQL in memory.
+Object.assign(process.env, {
+  PASSWORD: 'fixture-admin-password',
+  DATABASE_URL: 'postgres://fixture.invalid/unused',
+});
+const db = new PGlite();
+globalThis.__availabilityTestDb = db;
+const password = process.env.PASSWORD;
+let availability, getAvailability, bookSlot, adminAvailability;
+
+async function load(file) {
+  const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
+    plugins: [{ name: 'isolate-services', setup(b) {
+      b.onResolve({ filter: /^(\.\.?\/db|\.\/envLoader)$/ }, a => ({ path: a.path, namespace: 'fixture' }));
+      b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path.endsWith('/db')
+        ? 'export default globalThis.__availabilityTestDb;' : '' }));
+    } }],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
+}
+
+const post = body => new Request('https://matboss.example.invalid/fixture', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+const closed = { enabled: false, blocks: [] };
+const week = (blocks, days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']) =>
+  Object.fromEntries(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    .map(day => [day, days.includes(day) ? { enabled: true, blocks } : closed]));
+const schedule = (overrides = {}) => ({
+  timezone: 'Europe/London', slot_duration_minutes: 30, booking_window_days: 365, min_notice_hours: 0,
+  weekly_schedule: week([{ start: '09:00', end: '10:00' }], ['monday']), blackout_dates: [], ...overrides,
+});
+const iso = dates => dates.map(d => d.toISOString());
+
+// Each function instance caches the schedule for 10 seconds; step past it after a save.
+let clockOffset = 0;
+const realNow = Date.now;
+const advanceCache = () => { clockOffset += 11_000; };
+
+async function slotsFor(year, month, format = 'utc') {
+  const res = await getAvailability(new Request(`https://matboss.example.invalid/?year=${year}&month=${month}${format ? `&format=${format}` : ''}`), {});
+  assert.equal(res.status, 200);
+  return res.json();
+}
+async function save(config) {
+  const res = await adminAvailability(post({ password, action: 'save', config }), {});
+  advanceCache();
+  return res;
+}
+const booking = (slot, extra = {}) => ({
+  slot_id: slot.id, slot_format: 'utc', school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
+  phone: '5555550123', num_students: '80', current_software: 'None', ...extra,
+});
+
+before(async () => {
+  mock.method(console, 'error', () => {});
+  mock.method(Date, 'now', () => realNow() + clockOffset);
+  availability = await load('src/lib/availability.ts');
+  getAvailability = (await load('netlify/functions/get-availability.ts')).default;
+  bookSlot = (await load('netlify/functions/book-slot.ts')).default;
+  adminAvailability = (await load('netlify/functions/admin-availability.ts')).default;
+});
+beforeEach(async () => {
+  await db.exec(`CREATE TABLE IF NOT EXISTS availability_config (id SMALLINT PRIMARY KEY CHECK (id = 1), config JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()); DELETE FROM availability_config;`);
+  advanceCache();
+});
+after(async () => { await db.close(); mock.restoreAll(); });
+
+test('Weekly hours are read in the schedule zone and produce exact instants', () => {
+  const config = availability.parseAvailabilityConfig(schedule()).config;
+  // London is on GMT in January and BST in July: the same 09:00 is a different UTC hour.
+  assert.deepEqual(iso(availability.slotStartsBetween(config, new Date('2027-01-04T00:00Z'), new Date('2027-01-05T00:00Z'))),
+    ['2027-01-04T09:00:00.000Z', '2027-01-04T09:30:00.000Z']);
+  assert.deepEqual(iso(availability.slotStartsBetween(config, new Date('2027-07-05T00:00Z'), new Date('2027-07-06T00:00Z'))),
+    ['2027-07-05T08:00:00.000Z', '2027-07-05T08:30:00.000Z']);
+});
+
+test('Daylight-saving jumps skip missing times and never duplicate repeated ones', () => {
+  const config = availability.parseAvailabilityConfig(schedule({
+    timezone: 'America/New_York', weekly_schedule: week([{ start: '01:00', end: '04:00' }], ['sunday']),
+  })).config;
+  const springForward = availability.slotStartsBetween(config, new Date('2027-03-14T00:00Z'), new Date('2027-03-15T00:00Z'));
+  assert.deepEqual(iso(springForward), [
+    '2027-03-14T06:00:00.000Z', '2027-03-14T06:30:00.000Z', // 01:00, 01:30 EST
+    '2027-03-14T07:00:00.000Z', '2027-03-14T07:30:00.000Z', // 03:00, 03:30 EDT (02:xx does not exist)
+  ]);
+  const fallBack = availability.slotStartsBetween(config, new Date('2026-11-01T00:00Z'), new Date('2026-11-02T00:00Z'));
+  assert.equal(fallBack.length, 6);
+  assert.equal(new Set(iso(fallBack)).size, 6);
+});
+
+test('Blackout dates close whole days in the schedule zone', () => {
+  const config = availability.parseAvailabilityConfig(schedule({ blackout_dates: ['2027-01-04'] })).config;
+  assert.deepEqual(availability.slotStartsBetween(config, new Date('2027-01-04T00:00Z'), new Date('2027-01-05T00:00Z')), []);
+});
+
+test('Switching the schedule zone can keep the real times, splitting blocks that cross midnight', () => {
+  const la = availability.parseAvailabilityConfig(schedule({
+    timezone: 'America/Los_Angeles', weekly_schedule: week([{ start: '07:00', end: '09:00' }, { start: '15:00', end: '18:00' }], ['monday']),
+  })).config;
+  const london = availability.convertSchedule(la, 'Europe/London', new Date('2027-01-06T12:00Z'));
+  assert.equal(london.timezone, 'Europe/London');
+  assert.deepEqual(london.weekly_schedule.monday, { enabled: true, blocks: [{ start: '15:00', end: '17:00' }, { start: '23:00', end: '24:00' }] });
+  assert.deepEqual(london.weekly_schedule.tuesday, { enabled: true, blocks: [{ start: '00:00', end: '02:00' }] });
+  const from = new Date('2027-01-11T00:00Z');
+  const to = new Date('2027-01-13T00:00Z');
+  assert.deepEqual(iso(availability.slotStartsBetween(london, from, to)), iso(availability.slotStartsBetween(la, from, to)),
+    'the converted schedule opens exactly the same instants');
+});
+
+test('Invalid schedules are refused with a reason', () => {
+  const cases = [
+    [schedule({ timezone: 'Mars/Olympus' }), /time zone/],
+    [schedule({ slot_duration_minutes: 0 }), /Slot length/],
+    [schedule({ booking_window_days: 400 }), /Booking window/],
+    [schedule({ weekly_schedule: week([{ start: '10:00', end: '09:00' }]) }), /end after it starts/],
+    [schedule({ weekly_schedule: week([{ start: '09:00', end: '11:00' }, { start: '10:30', end: '12:00' }]) }), /overlaps/],
+    [schedule({ weekly_schedule: week([{ start: '9am', end: '10:00' }]) }), /times like/],
+    [schedule({ blackout_dates: ['2027-02-30'] }), /real dates/],
+  ];
+  for (const [config, reason] of cases) {
+    const parsed = availability.parseAvailabilityConfig(config);
+    assert.equal(parsed.ok, false);
+    assert.match(parsed.error, reason);
+  }
+});
+
+test('Until the first save the homepage gets the default schedule, in UTC and for older pages in Pacific', async () => {
+  const { config, saved } = await (await adminAvailability(post({ password, action: 'get' }), {})).json();
+  assert.equal(saved, false);
+  assert.equal(config.timezone, 'America/Los_Angeles');
+  const target = new Date(Date.now() + 40 * 86_400_000);
+  const year = target.getUTCFullYear();
+  const month = target.getUTCMonth() + 1;
+  const utc = await slotsFor(year, month);
+  assert.equal(utc.timezone, 'UTC');
+  assert.deepEqual(utc.policy, { min_notice_hours: 12, booking_window_days: 91 });
+  const legacy = await slotsFor(year, month, null);
+  assert.equal(legacy.timezone, 'America/Los_Angeles');
+  // Older pages read Pacific wall-clock slots; those must be the default weekday hours.
+  const weekdayTimes = new Set(legacy.slots.filter(s => new Date(`${s.slot_date}T12:00Z`).getUTCDay() === 3).map(s => s.start_time));
+  assert.deepEqual([...weekdayTimes].sort(), ['07:00', '07:30', '08:00', '08:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30']);
+  assert(utc.slots.every(s => s.id === Number(`${s.slot_date.replace(/-/g, '')}${s.start_time.replace(':', '')}`)));
+});
+
+test('Saved hours reach the homepage in UTC, and bookings validate against them', async () => {
+  const res = await save(schedule());
+  assert.equal(res.status, 200);
+  const stored = await res.json();
+  assert.equal(stored.saved, true);
+  // Every Monday 09:00 and 09:30 London time, and nothing else.
+  const { slots } = await slotsFor(2027, 1);
+  assert(slots.length > 0);
+  assert(slots.every(s => ['09:00', '09:30'].includes(s.start_time) && new Date(`${s.slot_date}T12:00Z`).getUTCDay() === 1));
+  const summer = await slotsFor(2027, 7);
+  assert(summer.slots.every(s => ['08:00', '08:30'].includes(s.start_time)), 'BST moves the UTC hour');
+
+  const booked = await bookSlot(post(booking(slots[0])), {});
+  assert.equal(booked.status, 201);
+  const confirmation = await booked.json();
+  assert.equal(confirmation.slot_date, slots[0].slot_date);
+  assert.equal(confirmation.start_time, '09:00');
+  assert.equal((await bookSlot(post(booking({ id: slots[0].id + 100 })), {})).status, 404, '10:00 is not on the schedule');
+});
+
+test('Minimum notice and the booking window apply to the calendar and to booking', async () => {
+  await save(schedule({ weekly_schedule: week([{ start: '00:00', end: '24:00' }]), slot_duration_minutes: 60, min_notice_hours: 48, booking_window_days: 3 }));
+  const now = Date.now();
+  const months = new Set([0, 1, 2, 3, 4].map(d => { const t = new Date(now + d * 86_400_000); return `${t.getUTCFullYear()}-${t.getUTCMonth() + 1}`; }));
+  const slots = [];
+  for (const key of months) {
+    const [y, m] = key.split('-').map(Number);
+    slots.push(...(await slotsFor(y, m)).slots);
+  }
+  const starts = slots.map(s => Date.parse(`${s.slot_date}T${s.start_time}:00Z`));
+  assert(starts.length >= 20);
+  assert(starts.every(t => t >= now + 48 * 3600_000 - 60_000 && t < now + 3 * 86_400_000 + 60_000));
+
+  const soon = new Date(Math.ceil((now + 3600_000) / 3600_000) * 3600_000 + 3600_000);
+  const id = Number(soon.toISOString().slice(0, 16).replace(/[-T:]/g, ''));
+  const tooSoon = await bookSlot(post(booking({ id })), {});
+  assert.equal(tooSoon.status, 409);
+  assert.match((await tooSoon.json()).error, /48 hours in advance/);
+});
+
+test('Saving requires the admin password and a valid schedule', async () => {
+  assert.equal((await adminAvailability(post({ action: 'get' }), {})).status, 401);
+  assert.equal((await adminAvailability(post({ password: 'wrong', action: 'save', config: schedule() }), {})).status, 401);
+  const bad = await adminAvailability(post({ password, action: 'save', config: schedule({ timezone: 'Nowhere' }) }), {});
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /time zone/);
+});

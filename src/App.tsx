@@ -21,6 +21,7 @@ const EuPricingPage = lazy(() => import('./pages/EuPricingPage'));
 const PayPalPricingPage = lazy(() => import('./pages/PayPalPricingPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const BankTransferPage = lazy(() => import('./pages/BankTransferPage'));
+const AvailabilityConfigPage = lazy(() => import('./pages/AvailabilityConfigPage'));
 
 export default function App() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
       <Route path="/news" element={<NewsPage />} />
       <Route path="/news/:category/:slug" element={<BlogPostPage />} />
       <Route path="/admin" element={<AdminPage />} />
+      <Route path="/admin/availability-config" element={<AvailabilityConfigPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
     </Routes>

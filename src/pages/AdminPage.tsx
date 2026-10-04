@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import SEO from '../components/SEO';
+import AdminNav from '../components/admin/AdminNav';
+import AdminUnlockForm from '../components/admin/AdminUnlockForm';
 import PhoneAlertsPanel from '../components/admin/PhoneAlertsPanel';
 import { registerAdminApp } from '../lib/adminApp';
+import { adminRequest, useAdminUnlocked } from '../lib/adminSession';
 
 type Primitive = string | number | boolean | null;
 
@@ -18,11 +21,6 @@ interface AdminSubmission {
 }
 
 type RequestState = 'idle' | 'loading' | 'success' | 'error';
-
-const inputClass =
-  'w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-dojo-red';
-const buttonClass =
-  'inline-flex items-center justify-center rounded-2xl border border-dojo-red/30 bg-dojo-red px-5 py-3 font-heading text-lg tracking-wider text-white transition-all hover:border-dojo-red hover:bg-dojo-crimson disabled:cursor-not-allowed disabled:opacity-60';
 
 function formatDate(value: string | null): string {
   if (!value) return 'Not available';
@@ -153,16 +151,41 @@ function SubmissionCard({ submission }: { submission: AdminSubmission }) {
 }
 
 export default function AdminPage() {
-  const [password, setPassword] = useState('');
+  const unlocked = useAdminUnlocked();
   const [requestState, setRequestState] = useState<RequestState>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [submissions, setSubmissions] = useState<AdminSubmission[]>([]);
-  const [unlockedPassword, setUnlockedPassword] = useState('');
 
   // Makes /admin installable as its own app and lets it receive phone alerts.
   useEffect(() => {
     void registerAdminApp();
   }, []);
+
+  useEffect(() => {
+    if (!unlocked) {
+      setSubmissions([]);
+      setRequestState('idle');
+      return;
+    }
+    let cancelled = false;
+    setRequestState('loading');
+    setErrorMessage('');
+    adminRequest<{ submissions?: AdminSubmission[] }>('admin-onboarding')
+      .then((payload) => {
+        if (cancelled) return;
+        setSubmissions(Array.isArray(payload.submissions) ? payload.submissions : []);
+        setRequestState('success');
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setSubmissions([]);
+        setRequestState('error');
+        setErrorMessage(error instanceof Error ? error.message : 'Admin access failed');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [unlocked]);
 
   const stats = useMemo(() => {
     return {
@@ -171,34 +194,6 @@ export default function AdminPage() {
       latest: submissions[0]?.completed_at ? formatDate(submissions[0].completed_at) : 'No submissions',
     };
   }, [submissions]);
-
-  const loadSubmissions = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setRequestState('loading');
-    setErrorMessage('');
-
-    try {
-      const response = await fetch('/.netlify/functions/admin-onboarding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-
-      const payload = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(typeof payload.error === 'string' ? payload.error : 'Admin access failed');
-      }
-
-      setSubmissions(Array.isArray(payload.submissions) ? payload.submissions : []);
-      setUnlockedPassword(password);
-      setRequestState('success');
-    } catch (error) {
-      setSubmissions([]);
-      setRequestState('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Admin access failed');
-    }
-  };
 
   return (
     <div className="min-h-screen overflow-hidden bg-dojo-black text-white">
@@ -217,6 +212,8 @@ export default function AdminPage() {
       <div className="absolute inset-0 dojo-mat-bg opacity-30" />
 
       <main className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <AdminNav />
+
         <section className="overflow-hidden rounded-[2.25rem] border border-white/10 bg-white/[0.04] p-6 shadow-[0_30px_120px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
@@ -229,32 +226,19 @@ export default function AdminPage() {
               </p>
             </div>
 
-            <form onSubmit={loadSubmissions} className="w-full max-w-xl rounded-[1.75rem] border border-white/10 bg-black/30 p-4 sm:p-5">
-              <label className="block">
-                <span className="mb-2 block text-[11px] font-mono uppercase tracking-[0.3em] text-gray-400">Admin password</span>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Netlify PASSWORD"
-                    className={inputClass}
-                    required
-                  />
-                  <button type="submit" className={buttonClass} disabled={requestState === 'loading'}>
-                    {requestState === 'loading' ? 'Unlocking...' : 'Unlock'}
-                  </button>
-                </div>
-              </label>
-              <div className="mt-3 min-h-6 text-sm text-gray-400">
-                {requestState === 'error' && <span className="text-red-300">{errorMessage}</span>}
+            {unlocked ? (
+              <div className="w-full max-w-xl rounded-[1.75rem] border border-white/10 bg-black/30 p-4 text-sm sm:p-5">
+                {requestState === 'loading' && <span className="text-gray-400">Loading reports...</span>}
                 {requestState === 'success' && <span className="text-green-300">Access granted.</span>}
+                {requestState === 'error' && <span className="text-red-300">{errorMessage}</span>}
               </div>
-            </form>
+            ) : (
+              <AdminUnlockForm />
+            )}
           </div>
         </section>
 
-        {requestState === 'success' && unlockedPassword && <PhoneAlertsPanel password={unlockedPassword} />}
+        {unlocked && <PhoneAlertsPanel />}
 
         <section className="mt-6 grid gap-4 md:grid-cols-3">
           <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">

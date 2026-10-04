@@ -23,6 +23,7 @@ const secondaryButton =
 const KIND_STYLE: Record<AdminAlertRecord['kind'], string> = {
   booking: 'border-dojo-gold/30 bg-dojo-gold/10 text-dojo-gold',
   payment: 'border-green-500/30 bg-green-500/10 text-green-300',
+  renewal: 'border-sky-400/30 bg-sky-400/10 text-sky-300',
   test: 'border-white/15 bg-white/[0.04] text-gray-300',
 };
 
@@ -40,7 +41,7 @@ function StatusChip({ label, value, good }: { label: string; value: string; good
   );
 }
 
-export default function PhoneAlertsPanel({ password }: { password: string }) {
+export default function PhoneAlertsPanel() {
   const [state, setState] = useState<AdminAlertsState | null>(null);
   const [localEndpoint, setLocalEndpoint] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -55,9 +56,9 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const next = await adminAlertsRequest(password, 'status');
-    await apply((await syncAlerts(password, next)) ?? next);
-  }, [password, apply]);
+    const next = await adminAlertsRequest('status');
+    await apply((await syncAlerts(next)) ?? next);
+  }, [apply]);
 
   useEffect(() => {
     refresh().catch((error) => setMessage({ tone: 'error', text: error instanceof Error ? error.message : String(error) }));
@@ -91,18 +92,18 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
   const blocked = supported && Notification.permission === 'denied';
   const deviceStatus = !supported ? 'Not supported' : blocked ? 'Blocked' : thisDeviceOn ? 'On' : 'Off';
 
-  const turnOn = () => run('enable', () => enableAlerts(password, state!.publicKey),
-    () => 'Alerts are on for this device. Send a test to confirm.');
-  const turnOff = () => run('disable', () => disableAlerts(password), () => 'Alerts are off for this device.');
-  const sendTest = () => run('test', () => adminAlertsRequest(password, 'test'), (next) => {
+  const turnOn = () => run('enable', () => enableAlerts(state!.publicKey),
+    () => 'Alerts are on for this app. Send a test to confirm.');
+  const turnOff = () => run('disable', () => disableAlerts(), () => 'Alerts are off for this device.');
+  const sendTest = () => run('test', () => adminAlertsRequest('test'), (next) => {
     const result = next.result;
-    if (!result?.devices) return 'No device has alerts on yet. Turn them on first.';
+    if (!result?.devices) return 'No device has alerts on yet. Turn them on in the installed app first.';
     const plural = result.devices === 1 ? '' : 's';
     return `Test alert sent to ${result.delivered} of ${result.devices} device${plural}.`
       + (result.failed ? ` ${result.failed} failed.` : ' Check your phone.');
   });
   const remove = (endpoint: string) => run(endpoint,
-    () => (endpoint === localEndpoint ? disableAlerts(password) : adminAlertsRequest(password, 'unsubscribe', { endpoint })),
+    () => (endpoint === localEndpoint ? disableAlerts() : adminAlertsRequest('unsubscribe', { endpoint })),
     () => 'Device removed.');
 
   return (
@@ -112,8 +113,9 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
         A ping for every booked call and every payment.
       </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400">
-        Turn alerts on from the phone that should get them. Bookings from every calendar on the site and every successful
-        Stripe or PayPal payment trigger an alert.
+        Bookings from every calendar on the site, every successful Stripe or PayPal checkout, and every monthly renewal
+        charge trigger an alert. Alerts come only from the installed MatBoss Admin app, so Chrome's own notifications can
+        stay blocked.
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -124,14 +126,14 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {canInstall && !installed && (
-          <button type="button" className={secondaryButton} disabled={busy !== null}
+          <button type="button" className={primaryButton} disabled={busy !== null}
             onClick={() => { setBusy('install'); install().finally(() => setBusy(null)); }}>
-            Install app
+            Install MatBoss Admin
           </button>
         )}
-        {supported && !thisDeviceOn && (
+        {installed && supported && !thisDeviceOn && (
           <button type="button" className={primaryButton} disabled={!state || busy !== null || blocked} onClick={turnOn}>
-            {busy === 'enable' ? 'Turning on…' : 'Turn on alerts here'}
+            {busy === 'enable' ? 'Turning on…' : 'Turn on alerts'}
           </button>
         )}
         <button type="button" className={thisDeviceOn ? primaryButton : secondaryButton} disabled={!state || busy !== null} onClick={sendTest}>
@@ -149,15 +151,21 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
       </div>
 
       {!installed && (
-        <p className="mt-1 text-xs leading-relaxed text-gray-500">
-          Install on your phone: open <span className="font-mono text-gray-300">matboss.online/admin</span> in Chrome, tap
-          ⋮ → <span className="text-gray-300">Add to home screen</span> → <span className="text-gray-300">Install</span>,
-          then open MatBoss Admin from the home screen and turn alerts on.
-        </p>
+        <div className="mt-1 rounded-2xl border border-white/10 bg-black/25 p-4 text-xs leading-relaxed text-gray-400">
+          <p className="font-medium text-gray-200">Alerts turn on inside the installed app only.</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4">
+            <li>Open <span className="font-mono text-gray-300">matboss.online/admin</span> in Chrome on your phone.</li>
+            <li>
+              Tap ⋮ → <span className="text-gray-300">Add to home screen</span> → <span className="text-gray-300">Install</span>.
+              Don't pick <span className="text-gray-300">Create shortcut</span>: a shortcut can't have its own notification permission.
+            </li>
+            <li>Open <span className="text-gray-300">MatBoss Admin</span> from the home screen, unlock, tap <span className="text-gray-300">Turn on alerts</span> and allow.</li>
+          </ol>
+        </div>
       )}
       {blocked && (
         <p className="mt-2 text-xs leading-relaxed text-red-300">
-          Notifications are blocked here. Allow them in Android Settings → Apps → MatBoss Admin (or Chrome) → Notifications.
+          Notifications are blocked for this app. Allow them in Android Settings → Apps → MatBoss Admin → Notifications.
         </p>
       )}
 
@@ -197,7 +205,7 @@ export default function PhoneAlertsPanel({ password }: { password: string }) {
           {state?.alerts.map((alert) => (
             <li key={alert.alert_key} className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-mono uppercase tracking-[0.2em] ${KIND_STYLE[alert.kind]}`}>
+                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-mono uppercase tracking-[0.2em] ${KIND_STYLE[alert.kind] ?? KIND_STYLE.test}`}>
                   {alert.kind}
                 </span>
                 <span className="text-sm font-medium text-white">{alert.title}</span>

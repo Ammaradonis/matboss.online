@@ -1,12 +1,12 @@
 import './envLoader';
 import type { Context } from '@netlify/functions';
-import { isAdminPassword } from './lib/admin-auth';
+import { isAdminRequest } from './lib/admin-auth';
 import {
   getVapidKeys, hasDatabaseConfig, listDevices, recentAlerts, removeDevice, saveDevice, sendTestAlert,
 } from './lib/admin-alerts';
 
 // Admin phone alerts: device registration, the alert log, and test pushes.
-// Every action requires the /admin password.
+// Every action requires an admin session (or the /admin password).
 
 const headers = {
   'Content-Type': 'application/json',
@@ -46,7 +46,7 @@ export default async (req: Request, _context: Context) => {
   const body = await req.json().catch(() => null);
 
   if (!process.env.PASSWORD?.trim()) return json(500, { error: 'PASSWORD is not configured' });
-  if (!isAdminPassword(body?.password)) return json(401, { error: 'Invalid password' });
+  if (!isAdminRequest(req, body)) return json(401, { error: 'Invalid password' });
   if (!hasDatabaseConfig()) return json(503, { error: 'Database is not configured' });
 
   try {

@@ -1,11 +1,11 @@
 import type { Context } from '@netlify/functions';
 import pool from './db';
-import { isAdminPassword } from './lib/admin-auth';
+import { isAdminRequest } from './lib/admin-auth';
 
 const headers = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'POST,OPTIONS',
 };
 
@@ -58,7 +58,7 @@ export default async (req: Request, _context: Context) => {
       return json(500, { error: 'PASSWORD is not configured' });
     }
 
-    if (!isAdminPassword(body.password)) {
+    if (!isAdminRequest(req, body)) {
       return json(401, { error: 'Invalid password' });
     }
 

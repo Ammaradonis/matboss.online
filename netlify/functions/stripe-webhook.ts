@@ -331,6 +331,19 @@ export default async (req: Request, _context: Context) => {
         pm = await resolvePaymentMethod(pi, false);
       }
 
+      // The first invoice covers the prepaid trial month and is $0; alert on real charges.
+      if (invoice.amount_paid > 0) {
+        await notifyAdmin(paymentAlert({
+          key: `stripe:${invoice.id}`,
+          owner_name: meta.owner_name,
+          school_name: meta.school_name,
+          amountMinor: invoice.amount_paid,
+          currency: invoice.currency,
+          method: getPaymentMethodLabelForMetadata(pm, meta),
+          renewal: invoice.billing_reason === 'subscription_cycle',
+        }));
+      }
+
       if (SUCCESS_WEBHOOK_URL) {
         await forwardToMakeWebhook(SUCCESS_WEBHOOK_URL, {
           school_name: meta.school_name || '',

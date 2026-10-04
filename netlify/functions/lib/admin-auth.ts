@@ -1,9 +1,54 @@
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
+
+// /admin is guarded by the Netlify `PASSWORD`. Unlocking trades it for a
+// short-lived signed session token so the admin pages need it only once.
+// The signing key derives from PASSWORD, so changing it ends every session.
+
+const SESSION_TTL_SECONDS = 12 * 60 * 60;
+
+function sameSecret(a: string, b: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
 
 /** True when the request carries the Netlify `PASSWORD` that guards /admin. */
 export function isAdminPassword(password: unknown): boolean {
   const expected = process.env.PASSWORD?.trim();
   if (!expected || typeof password !== 'string') return false;
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  return timingSafeEqual(digest(password), digest(expected));
+  return sameSecret(password, expected);
+}
+
+function sessionKey(): string | null {
+  const password = process.env.PASSWORD?.trim();
+  return password ? createHmac('sha256', password).update('matboss-admin-session-v1').digest('hex') : null;
+}
+
+export function issueAdminSession(): { token: string; expiresAt: string } | null {
+  const key = sessionKey();
+  if (!key) return null;
+  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const body = Buffer.from(JSON.stringify({ exp })).toString('base64url');
+  const signature = createHmac('sha256', key).update(body).digest('base64url');
+  return { token: `${body}.${signature}`, expiresAt: new Date(exp * 1000).toISOString() };
+}
+
+export function isAdminSession(token: unknown): boolean {
+  const key = sessionKey();
+  if (!key || typeof token !== 'string') return false;
+  const [body, signature, extra] = token.split('.');
+  if (!body || !signature || extra !== undefined) return false;
+  if (!sameSecret(signature, createHmac('sha256', key).update(body).digest('base64url'))) return false;
+  try {
+    const { exp } = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return typeof exp === 'number' && exp > Date.now() / 1000;
+  } catch {
+    return false;
+  }
+}
+
+/** Accepts `Authorization: Bearer <session token>`, or the password itself in the body. */
+export function isAdminRequest(req: Request, body: { password?: unknown } | null): boolean {
+  const header = req.headers.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  return (token !== '' && isAdminSession(token)) || isAdminPassword(body?.password);
 }

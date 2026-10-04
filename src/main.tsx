@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import App from './App';
+import { startBookingOutbox } from './lib/bookingOutbox';
 import './index.css';
 
 // Stripe.js fires fraud/telemetry beacons to r.stripe.com that are routinely
@@ -21,6 +22,9 @@ window.addEventListener('unhandledrejection', (event) => {
     event.preventDefault();
   }
 });
+
+// Deliver booking alerts that an earlier visit could not send.
+startBookingOutbox();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { TimeSlot, CalendarDay, BookingConfirmation } from '../types';
-import { fetchAvailability } from '../lib/api';
-import { filterBookableSlots } from '../lib/bookingRules';
+import { fetchAvailability, type Availability } from '../lib/api';
+import { DEFAULT_BOOKING_POLICY, filterBookableSlots, type BookingPolicy } from '../lib/bookingRules';
 import {
   COMMON_TIME_ZONES,
   describeTimeZone,
@@ -33,7 +33,6 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
-const BOOKING_WINDOW_DAYS = 91;
 
 const SOURCE_LABEL: Record<TimeZoneSource, string> = {
   ip: 'Detected from your location',
@@ -59,17 +58,20 @@ export default function BookingCalendar() {
   const [selectedSlot, setSelectedSlot] = useState<VisitorSlot | null>(null);
   const [rawSlots, setRawSlots] = useState<TimeSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [policy, setPolicy] = useState<BookingPolicy>(DEFAULT_BOOKING_POLICY);
   const [showModal, setShowModal] = useState(false);
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const selectedTimesRef = useRef<HTMLDivElement>(null);
-  const monthCache = useRef(new Map<string, Promise<TimeSlot[]>>());
+  const monthCache = useRef(new Map<string, Promise<Availability>>());
 
-  // "Today" and the booking window are measured in the visitor's zone.
+  // "Today" and the booking window (set at /admin/availability-config) are measured in the visitor's zone.
   const today = useMemo(() => getZonedParts(now, tz.timeZone), [now, tz.timeZone]);
   const windowEnd = useMemo(
-    () => getZonedParts(new Date(now.getTime() + BOOKING_WINDOW_DAYS * 86_400_000), tz.timeZone),
-    [now, tz.timeZone]
+    () => getZonedParts(new Date(now.getTime() + policy.booking_window_days * 86_400_000), tz.timeZone),
+    [now, tz.timeZone, policy.booking_window_days]
   );
   const maxOffset = (windowEnd.year - today.year) * 12 + (windowEnd.month - today.month);
   const { year, month } = shiftMonth(today.year, today.month - 1, monthOffset);
@@ -91,7 +93,7 @@ export default function BookingCalendar() {
     setShowModal(false);
   }, [tz.timeZone]);
 
-  // Slots are stored by schedule-zone month, and a visitor's month can spill into its neighbours.
+  // Slots arrive by UTC month, and a visitor's month can spill into its neighbours.
   useEffect(() => {
     let cancelled = false;
     const load = (y: number, m: number) => {
@@ -99,34 +101,43 @@ export default function BookingCalendar() {
       let pending = monthCache.current.get(key);
       if (!pending) {
         pending = fetchAvailability(y, m);
+        // A failed month is fetched again on the next try.
+        pending.catch(() => monthCache.current.delete(key));
         monthCache.current.set(key, pending);
       }
       return pending;
     };
 
     setLoadingSlots(true);
+    setLoadFailed(false);
     Promise.all([-1, 0, 1].map((delta) => {
       const target = shiftMonth(year, month, delta);
       return load(target.year, target.month);
     })).then((results) => {
       if (cancelled) return;
       const byId = new Map<number, TimeSlot>();
-      results.flat().forEach((slot) => byId.set(slot.id, slot));
+      results.forEach((result) => result.slots.forEach((slot) => byId.set(slot.id, slot)));
       setRawSlots([...byId.values()]);
+      setPolicy(results[1].policy);
+      setLoadingSlots(false);
+    }, () => {
+      if (cancelled) return;
+      setRawSlots([]);
+      setLoadFailed(true);
       setLoadingSlots(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [year, month]);
+  }, [year, month, reloadKey]);
 
   const monthSlots = useMemo(
-    () => filterBookableSlots(rawSlots, now)
+    () => filterBookableSlots(rawSlots, now, policy)
       .map((slot) => toVisitorSlot(slot, tz.timeZone))
       .filter((slot) => slot.localDate.startsWith(monthPrefix))
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
-    [rawSlots, now, tz.timeZone, monthPrefix]
+    [rawSlots, now, policy, tz.timeZone, monthPrefix]
   );
 
   const slotsByDate = useMemo(() => {
@@ -301,6 +312,19 @@ export default function BookingCalendar() {
             </div>
           ))}
         </div>
+
+        {loadFailed && !loading && (
+          <div role="alert" className="mb-3 rounded-xl border border-dojo-red/30 bg-dojo-red/10 px-4 py-3 text-center text-xs text-gray-300">
+            Open times could not be loaded right now.{' '}
+            <button
+              type="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="text-dojo-red underline underline-offset-2 transition-colors hover:text-white"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
         {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1.5 sm:gap-1">

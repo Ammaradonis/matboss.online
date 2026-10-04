@@ -1,121 +1,71 @@
 import type { TimeSlot, BookingFormData, BookingConfirmation } from '../types';
 import {
+  DEFAULT_BOOKING_POLICY,
   filterBookableSlots,
-  getScheduleDateObject,
   isSlotBookable,
-  SCHEDULE_TIMEZONE,
-  SLOT_POLICY_ERROR,
+  slotEndsAt,
+  slotPolicyError,
+  slotStartsAt,
+  type BookingPolicy,
 } from './bookingRules';
-import { formatHumanDateTime, formatUtcOffset, scheduleSlotStart, zonedTimeToDate } from './timezone';
+import { enqueueBookingAlert } from './bookingOutbox';
+import { formatHumanDateTime, formatUtcOffset, getZonedParts } from './timezone';
 
 const API_BASE = '/.netlify/functions';
+const ATTEMPT_TIMEOUT_MS = 8000;
+const RETRY_DELAYS_MS = [600, 1800];
 
-// Fallback: generate slots client-side when backend is unavailable
-function generateFallbackSlots(year: number, month: number): TimeSlot[] {
-  const slots: TimeSlot[] = [];
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  let id = 1;
+// The schedule's notice and window, as last reported by the server.
+let currentPolicy: BookingPolicy = DEFAULT_BOOKING_POLICY;
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = new Date(year, month, day);
-    const dow = date.getDay();
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    // Skip past dates
-    const today = getScheduleDateObject();
-    today.setHours(0, 0, 0, 0);
-    if (date < today) continue;
-
-    // Weekdays: 7-9 AM and 5-8 PM
-    if (dow >= 1 && dow <= 5) {
-      for (let h = 7; h < 9; h++) {
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:00`,
-          end_time: `${String(h).padStart(2, '0')}:30`,
-          is_booked: Math.random() > 0.75,
-        });
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:30`,
-          end_time: `${String(h + 1).padStart(2, '0')}:00`,
-          is_booked: Math.random() > 0.75,
-        });
-      }
-      for (let h = 17; h < 20; h++) {
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:00`,
-          end_time: `${String(h).padStart(2, '0')}:30`,
-          is_booked: Math.random() > 0.7,
-        });
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:30`,
-          end_time: `${String(h + 1).padStart(2, '0')}:00`,
-          is_booked: Math.random() > 0.7,
-        });
-      }
-    }
-    // Saturday: 8-11 AM
-    else if (dow === 6) {
-      for (let h = 8; h < 11; h++) {
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:00`,
-          end_time: `${String(h).padStart(2, '0')}:30`,
-          is_booked: Math.random() > 0.65,
-        });
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:30`,
-          end_time: `${String(h + 1).padStart(2, '0')}:00`,
-          is_booked: Math.random() > 0.65,
-        });
-      }
-    }
-    // Sunday: 9-11 AM
-    else if (dow === 0) {
-      for (let h = 9; h < 11; h++) {
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:00`,
-          end_time: `${String(h).padStart(2, '0')}:30`,
-          is_booked: Math.random() > 0.6,
-        });
-        slots.push({
-          id: id++,
-          slot_date: dateStr,
-          start_time: `${String(h).padStart(2, '0')}:30`,
-          end_time: `${String(h + 1).padStart(2, '0')}:00`,
-          is_booked: Math.random() > 0.6,
-        });
-      }
-    }
+async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
-
-  // Same deterministic ids as the server (YYYYMMDDHHMM), so months can be merged safely.
-  return filterBookableSlots(
-    slots.map((slot) => ({ ...slot, id: Number(`${slot.slot_date.replace(/-/g, '')}${slot.start_time.replace(':', '')}`) }))
-  );
 }
 
-export async function fetchAvailability(year: number, month: number): Promise<TimeSlot[]> {
-  try {
-    const res = await fetch(`${API_BASE}/get-availability?year=${year}&month=${month + 1}`);
-    if (!res.ok) throw new Error('API unavailable');
-    const data = await res.json();
-    return filterBookableSlots(data.slots);
-  } catch {
-    return generateFallbackSlots(year, month);
+/** Retries network failures, timeouts and 5xx responses. Returns the last response, or null if none arrived. */
+async function withRetries(send: () => Promise<Response>): Promise<Response | null> {
+  let res: Response | null = null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await send();
+    } catch {
+      res = null;
+    }
+    if ((res && res.status < 500) || attempt >= RETRY_DELAYS_MS.length) return res;
+    await sleep(RETRY_DELAYS_MS[attempt]);
   }
+}
+
+export interface Availability {
+  slots: TimeSlot[];
+  policy: BookingPolicy;
+}
+
+/** Open slots for one UTC month, from the schedule saved at /admin/availability-config. */
+export async function fetchAvailability(year: number, month: number): Promise<Availability> {
+  const res = await withRetries(() =>
+    fetchWithTimeout(`${API_BASE}/get-availability?year=${year}&month=${month + 1}&format=utc`));
+  if (!res?.ok) throw new Error('Open times could not be loaded.');
+  const data = await res.json();
+  currentPolicy = data.policy ?? DEFAULT_BOOKING_POLICY;
+  return { slots: filterBookableSlots(data.slots, new Date(), currentPolicy), policy: currentPolicy };
+}
+
+function newRequestId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export async function bookSlot(
@@ -123,67 +73,65 @@ export async function bookSlot(
   formData: BookingFormData,
   timezone: string
 ): Promise<BookingConfirmation> {
-  if (!isSlotBookable(slot)) {
-    throw new Error(SLOT_POLICY_ERROR);
+  if (!isSlotBookable(slot, new Date(), currentPolicy)) {
+    throw new Error(slotPolicyError(currentPolicy));
   }
 
-  try {
-    const res = await fetch(`${API_BASE}/book-slot`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slot_id: slot.id, ...formData, timezone }),
-    });
+  // One id per booking, so retries (and late re-sends) alert the admin once.
+  const request = { slot_id: slot.id, slot_format: 'utc', request_id: newRequestId(), ...formData, timezone };
+  const res = await withRetries(() => fetchWithTimeout(`${API_BASE}/book-slot`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  }));
 
-    if (!res.ok) {
-      // Server errors (5xx): backend is unreachable — use local fallback
-      if (res.status >= 500) {
-        throw new TypeError('Backend unavailable');
-      }
-
-      // Client/business errors (4xx): surface the specific message
-      let errorMessage = 'Booking failed. Please try again.';
-
-      try {
-        const err = await res.json();
-        errorMessage = err.error || errorMessage;
-      } catch {
-        // Fall back to a generic message when the error body is unavailable.
-      }
-
-      throw new Error(errorMessage);
+  if (res?.ok) {
+    const result = await res.json().catch(() => null);
+    if (result?.booking_id) {
+      const confirmation: BookingConfirmation = {
+        booking_id: result.booking_id,
+        slot_date: result.slot_date,
+        start_time: result.start_time,
+        end_time: result.end_time,
+        owner_name: result.owner_name,
+        school_name: result.school_name,
+        email: result.email,
+      };
+      sendToWebhook(formData, confirmation, slot, timezone);
+      // Booked, but the phone alert did not go out: keep re-sending it in the background.
+      if (result.alerted === false) enqueueBookingAlert({ ...request, booking_id: confirmation.booking_id });
+      return confirmation;
     }
-
-    const confirmation: BookingConfirmation = await res.json();
-    sendToWebhook(formData, confirmation, slot, timezone);
-    return confirmation;
-  } catch (err) {
-    if (!(err instanceof TypeError)) {
-      throw err;
-    }
-
-    // Fallback: generate a confirmation locally for demo purposes
-    const dateStr = slot.slot_date.replace(/-/g, '');
-    const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-
-    const confirmation: BookingConfirmation = {
-      booking_id: `MAT-${dateStr}-${rand}`,
-      slot_date: slot.slot_date,
-      start_time: slot.start_time,
-      end_time: slot.end_time,
-      owner_name: formData.owner_name,
-      school_name: formData.school_name,
-      email: formData.email,
-    };
-    sendToWebhook(formData, confirmation, slot, timezone);
-    return confirmation;
   }
+
+  // Client/business errors (4xx): surface the specific message
+  if (res && res.status < 500 && !res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Booking failed. Please try again.');
+  }
+
+  // The server could not be reached: confirm locally, keep the email automation,
+  // and deliver the admin's phone alert once the server answers again.
+  const dateStr = slot.slot_date.replace(/-/g, '');
+  const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  const confirmation: BookingConfirmation = {
+    booking_id: `MAT-${dateStr}-${rand}`,
+    slot_date: slot.slot_date,
+    start_time: slot.start_time,
+    end_time: slot.end_time,
+    owner_name: formData.owner_name,
+    school_name: formData.school_name,
+    email: formData.email,
+  };
+  sendToWebhook(formData, confirmation, slot, timezone);
+  enqueueBookingAlert({ ...request, booking_id: confirmation.booking_id });
+  return confirmation;
 }
 
 const WEBHOOK_URL = 'https://hook.eu1.make.com/yibfibqog07hbmut2jizf71k9u1jsqxy';
 
-function toScheduleTimestamp(dateStr: string, timeStr: string): string {
-  return `${dateStr}T${timeStr}:00`;
-}
+// The Make.com scenario reads its schedule fields in Pacific time.
+const MAKE_TIMEZONE = 'America/Los_Angeles';
 
 function formatScheduleDateTime(dateStr: string, timeStr: string): string {
   const [hours, minutes] = timeStr.split(':').map(Number);
@@ -195,18 +143,15 @@ function formatScheduleDateTime(dateStr: string, timeStr: string): string {
   return `${day} at ${time}`;
 }
 
-function toMakeTimestamp(dateStr: string, timeStr: string): string {
-  const instant = zonedTimeToDate(dateStr, timeStr, SCHEDULE_TIMEZONE);
-  return `${dateStr}T${timeStr}:00${formatUtcOffset(instant, SCHEDULE_TIMEZONE)}`;
-}
-
 function sendToWebhook(
   formData: BookingFormData,
   confirmation: BookingConfirmation,
   slot: TimeSlot,
   visitorTimeZone: string,
 ): void {
-  const startsAt = scheduleSlotStart(slot);
+  const startsAt = slotStartsAt(slot);
+  const start = getZonedParts(startsAt, MAKE_TIMEZONE);
+  const end = getZonedParts(slotEndsAt(slot), MAKE_TIMEZONE);
   fetch(WEBHOOK_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -223,13 +168,13 @@ function sendToWebhook(
       biggest_challenge: formData.biggest_challenge || '',
       sms_opt_in: formData.sms_opt_in,
       sms_opt_in_use_cases: formData.sms_opt_in ? ['account notifications', 'customer care', 'events'] : [],
-      // Schedule-zone fields keep the existing automation working unchanged.
-      slot_date: toScheduleTimestamp(slot.slot_date, '00:00'),
-      start_time: toScheduleTimestamp(slot.slot_date, slot.start_time),
-      end_time: toScheduleTimestamp(slot.slot_date, slot.end_time),
+      // Pacific fields keep the existing automation working unchanged.
+      slot_date: `${start.dateStr}T00:00:00`,
+      start_time: `${start.dateStr}T${start.time24}:00`,
+      end_time: `${start.dateStr}T${end.time24}:00`,
       timezone: 'Pacific',
-      'date-time': formatScheduleDateTime(slot.slot_date, slot.start_time),
-      Make_timestamp: toMakeTimestamp(slot.slot_date, slot.start_time),
+      'date-time': formatScheduleDateTime(start.dateStr, start.time24),
+      Make_timestamp: `${start.dateStr}T${start.time24}:00${formatUtcOffset(startsAt, MAKE_TIMEZONE)}`,
       // The booker's own zone, for confirmations they can read at a glance.
       start_time_utc: startsAt.toISOString(),
       visitor_timezone: visitorTimeZone,

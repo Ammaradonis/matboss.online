@@ -105,6 +105,18 @@ async function saveCharge(checkout: PayPalCheckout, orderId: string, cycle: numb
   [orderId, checkout.checkout_id, cycle, capture?.id || null, amount, PAYPAL_MARKETS[checkout.market].currency, status]);
 }
 
+function renewalAlert(checkout: PayPalCheckout, cycle: number) {
+  return paymentAlert({
+    key: `paypal:${checkout.checkout_id}:cycle-${cycle}`,
+    owner_name: checkout.profile?.owner_name,
+    school_name: checkout.profile?.school_name,
+    amountMinor: PAYPAL_MONTHLY_MINOR,
+    currency: PAYPAL_MARKETS[checkout.market].currency,
+    method: checkout.card_last4 ? `${checkout.card_brand || 'card'} •••• ${checkout.card_last4} (PayPal)` : 'card (PayPal)',
+    renewal: true,
+  });
+}
+
 async function markPaid(checkoutId: string, captureId: string): Promise<PayPalCheckout> {
   const paidAt = new Date();
   const paid = (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts
@@ -180,6 +192,7 @@ export async function applyCaptureUpdate(captureId: string, status: string): Pro
   const checkout = (await getPayPalCheckout(charge.checkout_id))!;
   if (charge.cycle === 1) { await applyInitialCaptureStatus({ ...checkout, capture_id: captureId }, status); return; }
   await pool.query('UPDATE paypal_charges SET status = $2, updated_at = NOW() WHERE capture_id = $1', [captureId, status]);
+  if (status === 'COMPLETED') await notifyAdmin(renewalAlert(checkout, charge.cycle));
   if (['DECLINED', 'FAILED'].includes(status) && checkout.cycles_paid === charge.cycle && checkout.paid_at) {
     // A renewal that looked settled was refused afterwards: bill that cycle again.
     await renewalFailed(checkout, charge.cycle, checkout.renewal_attempts + 1, 'CAPTURE_DECLINED', {
@@ -230,6 +243,8 @@ export async function chargeRenewal(checkout: PayPalCheckout): Promise<'paid' | 
         next_billing_time = $4, renewal_attempts = 0, retry_at = NULL, renewal_lock = NULL, updated_at = NOW()
       WHERE checkout_id = $1`,
     [checkout.checkout_id, cycle, capture.id, addMonths(new Date(checkout.paid_at!), cycle)]);
+    // A pending capture alerts when PayPal reports it completed (applyCaptureUpdate).
+    if (capture.status === 'COMPLETED') await notifyAdmin(renewalAlert(checkout, cycle));
     return 'paid';
   } catch (error) {
     if (isTransient(error)) {

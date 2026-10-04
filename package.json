@@ -9,6 +9,7 @@
     "test:checkout": "node --test tests/checkout-regressions.test.mjs",
     "test:paypal": "node --test tests/paypal-checkout.test.mjs",
     "test:alerts": "node --test tests/admin-alerts.test.mjs",
+    "test:availability": "node --test tests/availability.test.mjs",
     "paypal:setup": "node scripts/setup-paypal.mjs",
     "preview": "vite preview",
     "smtp:test": "node scripts/smtp-smoke-test.cjs",
