@@ -1,6 +1,8 @@
 import { CityChart, CityDiagram, CityInteractive } from './visuals/CityAuthorityVisuals';
+import { useVisitorCurrency } from '../lib/currency';
 
 export default function SectionCityAuthority() {
+  const { symbol } = useVisitorCurrency();
   const insights = [
     {
       stat: '1st',
@@ -15,7 +17,7 @@ export default function SectionCityAuthority() {
         "Parents research classes after work and after bedtime. An answer at 9 PM is an advantage most schools simply can't offer.",
     },
     {
-      stat: '$0',
+      stat: `${symbol}0`,
       label: 'New ad spend required',
       detail:
         "Most schools don't need more marketing. They need fewer missed opportunities. Stop losing the leads you already pay for.",

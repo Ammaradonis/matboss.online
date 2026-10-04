@@ -228,6 +228,10 @@ test('A pending card payment grants onboarding only after it completes', async (
   captures.get(saved.capture_id).status = 'COMPLETED';
   const done = await json(await verify(post(credentials(body)), {}));
   assert.equal(done.status, 'succeeded'); assert(done.paidAt);
+  await verify(post(credentials(body)), {});
+  // One phone alert for the payment, however many times it is reconciled.
+  const alerts = (await db.query(`SELECT title FROM admin_alerts WHERE alert_key = $1`, [`paypal:${body.checkoutId}`])).rows;
+  assert.deepEqual(alerts, [{ title: 'Payment received: $316.00' }]);
 });
 test('A capture for the wrong amount never grants access', async () => {
   const { body } = await startCheckout();

@@ -77,11 +77,12 @@ async function loadHandler(file) {
   const result = await build({
     entryPoints: [file], bundle: true, write: false, platform: 'node', format: 'esm',
     plugins: [{ name: 'isolated-checkout-services', setup(b) {
-      b.onResolve({ filter: /^(stripe|nodemailer|\.\/envLoader|\.\/db)$/ }, a => ({ path: a.path, namespace: 'fixture' }));
+      b.onResolve({ filter: /^(stripe|nodemailer|\.\/envLoader|\.\.?\/db)$/ }, a => ({ path: a.path, namespace: 'fixture' }));
       b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: {
         stripe: 'export default globalThis.__checkoutRegressionStripe;',
         nodemailer: 'export const createTransport = globalThis.__checkoutRegressionMailer.createTransport;',
         './db': 'export default globalThis.__checkoutRegressionDb;',
+        '../db': 'export default globalThis.__checkoutRegressionDb;',
         './envLoader': '',
       }[a.path] }));
     } }],
@@ -107,6 +108,7 @@ async function seedAccount(verified = true, passwordHash = storedHash) {
 function successEvent(bank = false) {
   return { id: 'evt_fixture', created: Math.floor(Date.now() / 1000), type: 'payment_intent.succeeded', data: { object: {
     id: 'pi_fixture', customer: 'cus_fixture', payment_method: bank ? null : 'pm_fixture',
+    amount: 19700, amount_received: 19700, currency: 'gbp',
     metadata: { ...details, price_id: 'price_fixture', checkout_plan: 'uk', currency: 'gbp', first_month: '19700',
       ...(bank ? { initial_payment_method: 'bank_transfer' } : {}),
     },
@@ -252,6 +254,10 @@ test('A lost subscription response and repeated webhook delivery cannot create d
   assert.equal((await deliver(event)).status, 200);
   assert.equal(subscriptions.length, 1);
   assert.equal(calls.filter(c => c.name === 'subscription.create').length, 1);
+  // The admin's phone alert is sent once for the payment, not once per delivery.
+  const { rows } = await db.query(`SELECT * FROM admin_alerts WHERE alert_key = 'stripe:pi_fixture'`);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, 'Payment received: £197.00');
 });
 for (const field of ['customer', 'payment_method']) {
   test(`A paid subscription checkout missing ${field} is not acknowledged as fully processed`, async () => {

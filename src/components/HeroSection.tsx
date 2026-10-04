@@ -2,8 +2,10 @@ import TypewriterHeadline from './TypewriterHeadline';
 import BookingCalendar from './BookingCalendar';
 import DojoBackground from './DojoBackground';
 import { HeroChart, HeroDiagram, HeroInteractive } from './visuals/HeroVisuals';
+import { useVisitorCurrency } from '../lib/currency';
 
 export default function HeroSection() {
+  const { symbol } = useVisitorCurrency();
   const proofStats = [
     {
       value: '5–9 PM',
@@ -16,7 +18,7 @@ export default function HeroSection() {
       accent: 'text-dojo-gold',
     },
     {
-      value: '$0',
+      value: `${symbol}0`,
       label: 'Extra Ad Spend Required',
       accent: 'text-white',
     },

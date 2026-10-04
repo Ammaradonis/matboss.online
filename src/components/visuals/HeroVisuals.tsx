@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useVisitorCurrency } from '../../lib/currency';
 import { persistLeadDiagnostic } from '../../lib/onboarding';
 import { describeTimeZone, formatZonedClock, getZonedParts, useNow, useVisitorTimeZone } from '../../lib/timezone';
 
@@ -249,6 +250,7 @@ export function HeroInteractive() {
   const [trialsPerMonth, setTrialsPerMonth] = useState(20);
   const [noShowPct, setNoShowPct] = useState(30);
   const [studentValue, setStudentValue] = useState(2000);
+  const { symbol } = useVisitorCurrency();
   const { ref, visible } = useReveal<HTMLDivElement>(0.2);
 
   const missedStudentsYear = missedPerWeek * 52 * MISSED_CALLER_ENROLL_RATE;
@@ -278,7 +280,7 @@ export function HeroInteractive() {
     { label: 'Calls you miss per week', value: missedPerWeek, set: setMissedPerWeek, min: 1, max: 60, step: 1, display: String(missedPerWeek), thumb: '[&::-webkit-slider-thumb]:bg-dojo-red' },
     { label: 'Trials booked per month', value: trialsPerMonth, set: setTrialsPerMonth, min: 5, max: 60, step: 1, display: String(trialsPerMonth), thumb: '[&::-webkit-slider-thumb]:bg-dojo-red' },
     { label: "Trials that don't show", value: noShowPct, set: setNoShowPct, min: 5, max: 60, step: 1, display: `${noShowPct}%`, thumb: '[&::-webkit-slider-thumb]:bg-dojo-gold' },
-    { label: 'Value of one student', value: studentValue, set: setStudentValue, min: 900, max: 5200, step: 100, display: `$${studentValue.toLocaleString()}`, thumb: '[&::-webkit-slider-thumb]:bg-white' },
+    { label: 'Value of one student', value: studentValue, set: setStudentValue, min: 900, max: 5200, step: 100, display: `${symbol}${studentValue.toLocaleString()}`, thumb: '[&::-webkit-slider-thumb]:bg-white' },
   ];
 
   return (
@@ -330,7 +332,7 @@ export function HeroInteractive() {
           </div>
           <div className="p-4 rounded-xl bg-dojo-carbon border border-dojo-red/20 text-center">
             <div className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Walking out / month</div>
-            <div className="font-heading text-3xl text-dojo-red">${monthlyLeak.toLocaleString()}</div>
+            <div className="font-heading text-3xl text-dojo-red">{symbol}{monthlyLeak.toLocaleString()}</div>
             <div className="text-[9px] text-gray-600">in student value</div>
           </div>
           <div className="p-4 rounded-xl bg-dojo-red/10 border border-dojo-red/30 text-center">
@@ -339,7 +341,7 @@ export function HeroInteractive() {
               className="font-heading text-3xl text-dojo-red"
               style={{ textShadow: '0 0 20px rgba(220,38,38,0.5)' }}
             >
-              ${annualLeak.toLocaleString()}
+              {symbol}{annualLeak.toLocaleString()}
             </div>
             <div className="text-[9px] text-gray-400">already paid for, never collected</div>
           </div>
@@ -351,10 +353,10 @@ export function HeroInteractive() {
 
         <div className="mt-6 rounded-xl border border-dojo-gold/20 bg-dojo-gold/10 p-4 text-center">
           <p className="text-sm leading-relaxed text-gray-300">
-            Recovering just 25–40% of it is worth <span className="font-mono text-dojo-gold">${recoveryLow.toLocaleString()}–${recoveryHigh.toLocaleString()}</span> a year. These numbers follow you into checkout and onboarding.
+            Recovering just 25–40% of it is worth <span className="font-mono text-dojo-gold">{symbol}{recoveryLow.toLocaleString()}–{symbol}{recoveryHigh.toLocaleString()}</span> a year. These numbers follow you into checkout and onboarding.
           </p>
           <a
-            href="/checkout"
+            href="#booking"
             className="mt-4 inline-flex rounded-xl bg-dojo-red px-5 py-3 font-heading tracking-wider text-white transition-colors hover:bg-dojo-crimson"
           >
             Plug This Leak

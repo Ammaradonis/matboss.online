@@ -1,6 +1,7 @@
 import type { Context } from '@netlify/functions';
 import { isSlotBookable, SLOT_POLICY_ERROR } from '../../src/lib/bookingRules';
 import { findSlotById } from './slotGenerator';
+import { bookingAlert, notifyAdmin } from './lib/admin-alerts';
 
 const PHONE_PATTERN = /^\d{10}$/;
 
@@ -66,6 +67,8 @@ export default async (req: Request, _context: Context) => {
     const dateStr = slot.slot_date.replace(/-/g, '');
     const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
     const bookingId = `MAT-${dateStr}-${rand}`;
+
+    await notifyAdmin(bookingAlert({ owner_name, school_name, slot_date: slot.slot_date, start_time: slot.start_time }));
 
     return new Response(
       JSON.stringify({

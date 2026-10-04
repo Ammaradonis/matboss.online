@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, mock, test } from 'node:test';
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
+import { build } from 'esbuild';
+import { PGlite } from '@electric-sql/pglite';
+
+// Admin phone alerts against real PostgreSQL statements in memory. The fetch
+// mock plays the browser's push service: it checks the VAPID signature and
+// decrypts each payload the way the phone's browser would (RFC 8291/8292).
+Object.assign(process.env, {
+  PASSWORD: 'fixture-admin-password',
+  DATABASE_URL: 'postgres://fixture.invalid/unused',
+});
+const db = new PGlite();
+globalThis.__adminAlertsTestDb = db;
+const password = process.env.PASSWORD;
+const pushes = [];
+const pushStatus = new Map();
+let adminPush, bookSlot, getAvailability, alerts;
+
+async function load(file) {
+  const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
+    plugins: [{ name: 'isolate-services', setup(b) {
+      b.onResolve({ filter: /^(\.\.?\/db|\.\/envLoader)$/ }, a => ({ path: a.path, namespace: 'fixture' }));
+      b.onLoad({ filter: /.*/, namespace: 'fixture' }, a => ({ contents: a.path.endsWith('/db')
+        ? 'export default globalThis.__adminAlertsTestDb;' : '' }));
+    } }],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
+}
+
+const post = body => new Request('https://matboss.example.invalid/fixture', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+const admin = async (action, extra = {}) => adminPush(post({ password, action, ...extra }), {});
+
+/** A browser-side push subscription with the private half kept for decryption. */
+function browserSubscription(id) {
+  const ecdh = createECDH('prime256v1');
+  const publicKey = ecdh.generateKeys();
+  const authSecret = randomBytes(16);
+  return {
+    json: { endpoint: `https://push.example.invalid/send/${id}`, keys: { p256dh: publicKey.toString('base64url'), auth: authSecret.toString('base64url') } },
+    ecdh, publicKey, authSecret,
+  };
+}
+const browsers = new Map();
+const subscribe = async (id) => {
+  const browser = browserSubscription(id);
+  browsers.set(browser.json.endpoint, browser);
+  return admin('subscribe', { subscription: browser.json, label: `Fixture ${id}` });
+};
+
+function decrypt(body, browser) {
+  const salt = body.subarray(0, 16);
+  const idLength = body[20];
+  const serverKey = body.subarray(21, 21 + idLength);
+  const cipherText = body.subarray(21 + idLength);
+  const shared = browser.ecdh.computeSecret(serverKey);
+  const info = Buffer.concat([Buffer.from('WebPush: info\0'), browser.publicKey, serverKey]);
+  const ikm = Buffer.from(hkdfSync('sha256', shared, browser.authSecret, info, 32));
+  const cek = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+  const nonce = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const decipher = createDecipheriv('aes-128-gcm', cek, nonce);
+  decipher.setAuthTag(cipherText.subarray(-16));
+  const plain = Buffer.concat([decipher.update(cipherText.subarray(0, -16)), decipher.final()]);
+  assert.equal(plain.at(-1), 2, 'single record must end with the last-record delimiter');
+  return JSON.parse(plain.subarray(0, -1).toString('utf8'));
+}
+
+function checkVapid(authorization, endpoint) {
+  const match = authorization.match(/^vapid t=([^,]+), k=(.+)$/);
+  assert(match, 'VAPID authorization header');
+  const [header, claims, signature] = match[1].split('.');
+  const point = Buffer.from(match[2], 'base64url');
+  const key = createPublicKey({ format: 'jwk', key: {
+    kty: 'EC', crv: 'P-256', x: point.subarray(1, 33).toString('base64url'), y: point.subarray(33).toString('base64url'),
+  } });
+  assert(verify('sha256', Buffer.from(`${header}.${claims}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')),
+    'VAPID signature must verify against the advertised key');
+  const jwt = JSON.parse(Buffer.from(claims, 'base64url').toString());
+  assert.equal(jwt.aud, new URL(endpoint).origin);
+  assert.match(jwt.sub, /^https:\/\//);
+  assert(jwt.exp > Date.now() / 1000 && jwt.exp <= Date.now() / 1000 + 24 * 3600);
+  return match[2];
+}
+
+async function bookableSlot() {
+  const now = new Date();
+  for (let offset = 0; offset < 3; offset++) {
+    const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+    const res = await getAvailability(new Request(`https://matboss.example.invalid/?year=${month.getUTCFullYear()}&month=${month.getUTCMonth() + 1}`), {});
+    const { slots } = await res.json();
+    if (slots.length) return slots.at(-1);
+  }
+  throw new Error('No bookable slot in the next three months');
+}
+
+before(async () => {
+  mock.method(console, 'error', () => {});
+  mock.method(console, 'log', () => {});
+  adminPush = (await load('netlify/functions/admin-push.ts')).default;
+  bookSlot = (await load('netlify/functions/book-slot.ts')).default;
+  getAvailability = (await load('netlify/functions/get-availability.ts')).default;
+  alerts = await load('netlify/functions/lib/admin-alerts.ts');
+  mock.method(globalThis, 'fetch', async (input, options = {}) => {
+    const endpoint = String(input);
+    const browser = browsers.get(endpoint);
+    assert(browser, `Unexpected outbound request to ${endpoint}`);
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['Content-Encoding'], 'aes128gcm');
+    assert.equal(options.headers.Urgency, 'high');
+    assert(Number(options.headers.TTL) > 0);
+    const vapidKey = checkVapid(options.headers.Authorization, endpoint);
+    pushes.push({ endpoint, vapidKey, payload: decrypt(Buffer.from(options.body), browser) });
+    return new Response(null, { status: pushStatus.get(endpoint) ?? 201 });
+  });
+});
+beforeEach(async () => {
+  await alerts.ensureAdminAlertTables();
+  await db.exec('DELETE FROM admin_push_devices; DELETE FROM admin_alerts;');
+  pushes.length = 0;
+  pushStatus.clear();
+  browsers.clear();
+});
+after(async () => { await db.close(); mock.restoreAll(); });
+
+test('Every admin action requires the admin password', async () => {
+  for (const body of [{}, { password: 'wrong', action: 'status' }, { password: `${password} `, action: 'test' }]) {
+    assert.equal((await adminPush(post(body), {})).status, 401);
+  }
+  assert.equal(pushes.length, 0);
+});
+
+test('The VAPID key pair is generated once and kept', async () => {
+  const first = await (await admin('status')).json();
+  const second = await (await admin('status')).json();
+  assert.equal(Buffer.from(first.publicKey, 'base64url').length, 65);
+  assert.equal(first.publicKey, second.publicKey);
+  assert.deepEqual(first.devices, []);
+});
+
+test('Malformed or non-HTTPS subscriptions are refused', async () => {
+  const { json } = browserSubscription('bad');
+  for (const subscription of [
+    { ...json, endpoint: 'http://push.example.invalid/x' },
+    { ...json, keys: { ...json.keys, p256dh: 'short' } },
+    { ...json, keys: { ...json.keys, auth: randomBytes(8).toString('base64url') } },
+    null,
+  ]) {
+    assert.equal((await admin('subscribe', { subscription })).status, 400);
+  }
+});
+
+test('A test alert reaches every subscribed device, signed and decryptable', async () => {
+  await subscribe('phone');
+  const state = await (await subscribe('laptop')).json();
+  assert.equal(state.devices.length, 2);
+  const res = await (await admin('test')).json();
+  assert.deepEqual(res.result, { devices: 2, delivered: 2, failed: 0 });
+  assert.equal(pushes.length, 2);
+  for (const push of pushes) {
+    assert.equal(push.vapidKey, state.publicKey);
+    assert.equal(push.payload.title, 'MatBoss alerts are on');
+    assert.equal(push.payload.url, '/admin');
+  }
+  assert.equal(res.alerts[0].kind, 'test');
+  assert.equal(res.alerts[0].delivered, 2);
+});
+
+test('A booked call alerts the admin with who booked and when', async () => {
+  await subscribe('phone');
+  const slot = await bookableSlot();
+  const res = await bookSlot(post({
+    slot_id: slot.id, school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
+    phone: '5555550123', num_students: '80', current_software: 'None', timezone: 'Europe/London',
+  }), {});
+  assert.equal(res.status, 201);
+  assert.equal(pushes.length, 1);
+  const { title, body, kind } = pushes[0].payload;
+  assert.equal(kind, 'booking');
+  assert.equal(title, 'New call booked');
+  assert.match(body, /^Quinn Owner · QA Dojo\n\w{3}, \w{3} \d{1,2} · \d{1,2}:\d{2} [AP]M Pacific$/);
+});
+
+test('A payment reported twice (webhook retry) alerts once', async () => {
+  await subscribe('phone');
+  const payment = { key: 'stripe:pi_fixture', owner_name: 'Quinn Owner', school_name: 'QA Dojo', amountMinor: 19700, currency: 'gbp', method: 'Visa' };
+  await alerts.notifyAdmin(alerts.paymentAlert(payment));
+  await alerts.notifyAdmin(alerts.paymentAlert(payment));
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].payload.title, 'Payment received: £197.00');
+  assert.equal(pushes[0].payload.body, 'Quinn Owner · QA Dojo\nPaid by Visa');
+});
+
+test('Devices the push service reports as gone are removed; other failures are kept and counted', async () => {
+  await subscribe('gone');
+  await subscribe('flaky');
+  await subscribe('ok');
+  pushStatus.set('https://push.example.invalid/send/gone', 410);
+  pushStatus.set('https://push.example.invalid/send/flaky', 500);
+  const res = await (await admin('test')).json();
+  assert.deepEqual(res.result, { devices: 3, delivered: 1, failed: 2 });
+  assert.deepEqual(res.devices.map(d => d.label).sort(), ['Fixture flaky', 'Fixture ok']);
+  assert.equal(res.devices.find(d => d.label === 'Fixture flaky').last_status, 500);
+});
+
+test('Alert failures never break the booking', async () => {
+  await subscribe('phone');
+  mock.method(db, 'query', async () => { throw new Error('Simulated database outage'); });
+  try {
+    const slot = await bookableSlot();
+    const res = await bookSlot(post({
+      slot_id: slot.id, school_name: 'QA Dojo', owner_name: 'Quinn Owner', email: 'owner@example.invalid',
+      phone: '5555550123', num_students: '80', current_software: 'None',
+    }), {});
+    assert.equal(res.status, 201);
+  } finally {
+    db.query.mock.restore();
+  }
+  assert.equal(pushes.length, 0);
+});
+
+test('Turning a device off stops its alerts', async () => {
+  await subscribe('phone');
+  const state = await (await admin('unsubscribe', { endpoint: 'https://push.example.invalid/send/phone' })).json();
+  assert.deepEqual(state.devices, []);
+  const res = await (await admin('test')).json();
+  assert.equal(res.result.devices, 0);
+  assert.equal(pushes.length, 0);
+});

@@ -1,6 +1,7 @@
 import './envLoader';
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
+import { notifyAdmin, paymentAlert } from './lib/admin-alerts';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-03-25.dahlia' });
 const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET!;
@@ -399,6 +400,15 @@ export default async (req: Request, _context: Context) => {
       console.log(`Payment succeeded: ${pi.id} — ${meta.school_name} (${meta.email})`);
 
       const pm = await resolvePaymentMethod(pi, false);
+
+      await notifyAdmin(paymentAlert({
+        key: `stripe:${pi.id}`,
+        owner_name: meta.owner_name,
+        school_name: meta.school_name,
+        amountMinor: pi.amount_received || pi.amount,
+        currency: pi.currency,
+        method: getPaymentMethodLabelForMetadata(pm, meta),
+      }));
 
       // ── Create the monthly subscription if this PI has a price_id ──
       if (meta.price_id) {

@@ -1,6 +1,6 @@
 import type { Context } from '@netlify/functions';
 
-// Returns the visitor's IANA time zone, which Netlify derives from the request IP.
+// Returns the visitor's IANA time zone and ISO country code, which Netlify derives from the request IP.
 // Nothing is stored or logged, and the response is never shared between visitors.
 
 const headers = {
@@ -18,20 +18,29 @@ function isValidTimeZone(value: unknown): value is string {
   }
 }
 
+function isValidCountryCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z]{2}$/.test(value);
+}
+
+interface GeoHeader {
+  timezone?: unknown;
+  country?: { code?: unknown };
+}
+
 // Netlify also forwards its IP geolocation as a base64 JSON header; used if context.geo is empty.
-function timeZoneFromGeoHeader(req: Request): string | undefined {
+function geoFromHeader(req: Request): GeoHeader {
   const raw = req.headers.get('x-nf-geo');
-  if (!raw) return undefined;
+  if (!raw) return {};
   const decoders = [(v: string) => Buffer.from(v, 'base64').toString('utf8'), (v: string) => v];
   for (const decode of decoders) {
     try {
-      const parsed = JSON.parse(decode(raw)) as { timezone?: unknown };
-      if (isValidTimeZone(parsed.timezone)) return parsed.timezone;
+      const parsed = JSON.parse(decode(raw)) as unknown;
+      if (parsed && typeof parsed === 'object') return parsed as GeoHeader;
     } catch {
       // try the next encoding
     }
   }
-  return undefined;
+  return {};
 }
 
 export default async (req: Request, context: Context) => {
@@ -39,11 +48,13 @@ export default async (req: Request, context: Context) => {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers });
   }
 
-  const fromContext = context?.geo?.timezone;
-  const timezone = isValidTimeZone(fromContext) ? fromContext : timeZoneFromGeoHeader(req);
+  const fromHeader = geoFromHeader(req);
+  const timezone = [context?.geo?.timezone, fromHeader.timezone].find(isValidTimeZone) ?? null;
+  const country =
+    [context?.geo?.country?.code, fromHeader.country?.code].find(isValidCountryCode)?.toUpperCase() ?? null;
 
   return new Response(
-    JSON.stringify({ timezone: timezone ?? null, source: timezone ? 'ip' : 'unavailable' }),
+    JSON.stringify({ timezone, country, source: timezone ? 'ip' : 'unavailable' }),
     { status: 200, headers }
   );
 };

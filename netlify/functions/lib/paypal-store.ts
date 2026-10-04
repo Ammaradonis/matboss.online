@@ -4,6 +4,7 @@ import {
   addMonths, orderCapture, paypalRequest, PayPalError, PAYPAL_MONTHLY_MINOR, PAYPAL_MARKETS, PAYPAL_TOTAL_MINOR,
   RENEWAL_MAX_ATTEMPTS, RENEWAL_RETRY_DAYS, renewalOrderBody, type PayPalMarket,
 } from './paypal';
+import { notifyAdmin, paymentAlert } from './admin-alerts';
 
 // Card subscriptions are billed by MatBoss, not by a PayPal billing plan:
 // the first charge saves the card in PayPal's vault and the renewal job
@@ -106,10 +107,19 @@ async function saveCharge(checkout: PayPalCheckout, orderId: string, cycle: numb
 
 async function markPaid(checkoutId: string, captureId: string): Promise<PayPalCheckout> {
   const paidAt = new Date();
-  return (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts
+  const paid = (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts
     SET status = 'ACTIVE', paid_at = COALESCE(paid_at, $2), capture_id = $3, cycles_paid = GREATEST(cycles_paid, 1),
       next_billing_time = COALESCE(next_billing_time, $4), updated_at = NOW()
     WHERE checkout_id = $1 RETURNING *`, [checkoutId, paidAt, captureId, addMonths(paidAt, 1)])).rows[0];
+  await notifyAdmin(paymentAlert({
+    key: `paypal:${checkoutId}`,
+    owner_name: paid.profile?.owner_name,
+    school_name: paid.profile?.school_name,
+    amountMinor: PAYPAL_TOTAL_MINOR,
+    currency: PAYPAL_MARKETS[paid.market].currency,
+    method: paid.card_last4 ? `${paid.card_brand || 'card'} •••• ${paid.card_last4} (PayPal)` : 'card (PayPal)',
+  }));
+  return paid;
 }
 
 // Record the result of the initial card charge. The amount, currency and

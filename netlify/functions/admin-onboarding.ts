@@ -1,5 +1,6 @@
 import type { Context } from '@netlify/functions';
 import pool from './db';
+import { isAdminPassword } from './lib/admin-auth';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -41,12 +42,6 @@ async function ensureOnboardingTable(): Promise<void> {
   `);
 }
 
-function isAuthorized(password: unknown): boolean {
-  const expected = process.env.PASSWORD?.trim();
-  if (!expected) return false;
-  return typeof password === 'string' && password === expected;
-}
-
 export default async (req: Request, _context: Context) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers });
@@ -63,7 +58,7 @@ export default async (req: Request, _context: Context) => {
       return json(500, { error: 'PASSWORD is not configured' });
     }
 
-    if (!isAuthorized(body.password)) {
+    if (!isAdminPassword(body.password)) {
       return json(401, { error: 'Invalid password' });
     }
 

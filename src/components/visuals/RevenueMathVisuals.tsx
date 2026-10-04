@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useVisitorCurrency } from '../../lib/currency';
 
 function useReveal<T extends HTMLElement>(threshold = 0.2) {
   const ref = useRef<T>(null);
@@ -225,6 +226,7 @@ export function RevenueInteractive() {
   const [monthsStayed, setMonthsStayed] = useState(14);
   const [familiesPerMonth, setFamiliesPerMonth] = useState(1);
   const [animatedValue, setAnimatedValue] = useState(0);
+  const { symbol } = useVisitorCurrency();
   const { ref, visible } = useReveal<HTMLDivElement>(0.2);
 
   // One new student per family added each month; each stays `monthsStayed` months.
@@ -277,7 +279,7 @@ export function RevenueInteractive() {
                            [&::-webkit-slider-thumb]:bg-dojo-gold [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(212,160,23,0.6)]
                            [&::-webkit-slider-thumb]:cursor-pointer"
               />
-              <span className="font-heading text-2xl text-dojo-gold w-16 text-center">${membershipPrice}</span>
+              <span className="font-heading text-2xl text-dojo-gold w-16 text-center">{symbol}{membershipPrice}</span>
             </div>
           </div>
           <div>
@@ -343,22 +345,22 @@ export function RevenueInteractive() {
             className="font-heading text-6xl md:text-7xl text-green-400"
             style={{ textShadow: '0 0 30px rgba(34,197,94,0.4)' }}
           >
-            ${animatedValue.toLocaleString()}
+            {symbol}{animatedValue.toLocaleString()}
           </div>
           <div className="text-sm text-gray-400 mt-2">
-            {familiesPerMonth * 12} new students × ${membershipPrice}/month × {monthsStayed} months
+            {familiesPerMonth * 12} new students × {symbol}{membershipPrice}/month × {monthsStayed} months
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3 rounded-xl bg-dojo-carbon border border-white/5 text-center">
             <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-1">Added By Month 12</div>
-            <div className="font-heading text-xl text-green-400">${monthlyAdded[11].toLocaleString()}</div>
+            <div className="font-heading text-xl text-green-400">{symbol}{monthlyAdded[11].toLocaleString()}</div>
             <div className="text-[8px] text-gray-600">in monthly revenue</div>
           </div>
           <div className="p-3 rounded-xl bg-dojo-carbon border border-white/5 text-center">
             <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-1">First-Year Revenue</div>
-            <div className="font-heading text-xl text-dojo-gold">${firstYear.toLocaleString()}</div>
+            <div className="font-heading text-xl text-dojo-gold">{symbol}{firstYear.toLocaleString()}</div>
             <div className="text-[8px] text-gray-600">collected in months 1–12</div>
           </div>
           <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-center">

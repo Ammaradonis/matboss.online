@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TimeSlot } from '../types';
 import { SCHEDULE_TIMEZONE } from './bookingRules';
+import { fetchVisitorGeo } from './visitorGeo';
 
 export type TimeZoneSource = 'ip' | 'browser' | 'manual' | 'default';
 
@@ -13,8 +14,6 @@ export interface VisitorTimeZoneState extends VisitorTimeZone {
   detected: boolean;
 }
 
-const DETECT_ENDPOINT = '/.netlify/functions/visitor-timezone';
-const DETECT_TIMEOUT_MS = 2500;
 const OVERRIDE_KEY = 'matboss_visitor_timezone';
 
 export const COMMON_TIME_ZONES = [
@@ -231,23 +230,8 @@ function writeOverride(value: string | null): void {
 }
 
 async function fetchIpTimeZone(): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), DETECT_TIMEOUT_MS);
-  try {
-    // Never reuse a stored answer: the zone has to come from this visit's IP.
-    const res = await fetch(DETECT_ENDPOINT, {
-      cache: 'no-store',
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { timezone?: unknown };
-    return isValidTimeZone(data.timezone) ? data.timezone : null;
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const zone = (await fetchVisitorGeo())?.timezone;
+  return isValidTimeZone(zone) ? zone : null;
 }
 
 let detection: Promise<VisitorTimeZone> | null = null;

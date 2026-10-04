@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
 import SEO from '../components/SEO';
+import PhoneAlertsPanel from '../components/admin/PhoneAlertsPanel';
+import { registerAdminApp } from '../lib/adminApp';
 
 type Primitive = string | number | boolean | null;
 
@@ -154,6 +157,12 @@ export default function AdminPage() {
   const [requestState, setRequestState] = useState<RequestState>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [submissions, setSubmissions] = useState<AdminSubmission[]>([]);
+  const [unlockedPassword, setUnlockedPassword] = useState('');
+
+  // Makes /admin installable as its own app and lets it receive phone alerts.
+  useEffect(() => {
+    void registerAdminApp();
+  }, []);
 
   const stats = useMemo(() => {
     return {
@@ -182,6 +191,7 @@ export default function AdminPage() {
       }
 
       setSubmissions(Array.isArray(payload.submissions) ? payload.submissions : []);
+      setUnlockedPassword(password);
       setRequestState('success');
     } catch (error) {
       setSubmissions([]);
@@ -198,6 +208,10 @@ export default function AdminPage() {
         canonical="/admin"
         noindex
       />
+      <Helmet>
+        <link rel="manifest" href="/admin.webmanifest" />
+        <meta name="theme-color" content="#0a0a0a" />
+      </Helmet>
 
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(212,160,23,0.12),transparent_30%),radial-gradient(circle_at_top_right,rgba(220,38,38,0.18),transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.03),transparent_40%)]" />
       <div className="absolute inset-0 dojo-mat-bg opacity-30" />
@@ -239,6 +253,8 @@ export default function AdminPage() {
             </form>
           </div>
         </section>
+
+        {requestState === 'success' && unlockedPassword && <PhoneAlertsPanel password={unlockedPassword} />}
 
         <section className="mt-6 grid gap-4 md:grid-cols-3">
           <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">

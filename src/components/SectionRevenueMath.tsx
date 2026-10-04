@@ -1,13 +1,15 @@
 import { RevenueChart, RevenueDiagram, RevenueInteractive } from './visuals/RevenueMathVisuals';
+import { useVisitorCurrency } from '../lib/currency';
 
 export default function SectionRevenueMath() {
+  const { symbol } = useVisitorCurrency();
   const rows = [
     { metric: 'Calls missed per week', value: '15', highlight: false },
     { metric: 'Callers who would have enrolled', value: '1 in 10', highlight: false },
-    { metric: 'Value of one student', value: '$2,000', highlight: false },
+    { metric: 'Value of one student', value: `${symbol}2,000`, highlight: false },
     { metric: 'Students lost per week', value: '1.5', highlight: false },
-    { metric: 'Walking out every week', value: '$3,000', highlight: true },
-    { metric: 'Even one missed family a month', value: '$24,000 a year', highlight: true },
+    { metric: 'Walking out every week', value: `${symbol}3,000`, highlight: true },
+    { metric: 'Even one missed family a month', value: `${symbol}24,000 a year`, highlight: true },
   ];
 
   return (
