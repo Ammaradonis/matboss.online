@@ -29,6 +29,7 @@
   "dependencies": {
     "@stripe/react-stripe-js": "^6.1.0",
     "@stripe/stripe-js": "^9.0.1",
+    "@vapi-ai/web": "^2.7.1",
     "geo-tz": "^8.1.9",
     "nodemailer": "^8.0.7",
     "react": "^18.3.1",

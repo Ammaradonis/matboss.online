@@ -1,4 +1,5 @@
 import TypewriterHeadline from './TypewriterHeadline';
+import FrontDeskDemo from './FrontDeskDemo';
 import BookingCalendar from './BookingCalendar';
 import DojoBackground from './DojoBackground';
 import { HeroChart, HeroDiagram, HeroInteractive } from './visuals/HeroVisuals';
@@ -78,6 +79,11 @@ export default function HeroSection() {
               {chip}
             </span>
           ))}
+        </div>
+
+        {/* Test the front desk agent — US or UK, chosen from the visitor's IP country */}
+        <div className="mb-10 md:mb-12">
+          <FrontDeskDemo />
         </div>
 
         {/* Calendar Section */}

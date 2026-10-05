@@ -4,6 +4,7 @@
   functions = "netlify/functions"
 
 [build.environment]
+  VITE_VAPI_PUBLIC_KEY = "561cd7a5-022b-42ca-8172-2999c79330e3"
   NODE_VERSION = "20"
 
 [dev]
