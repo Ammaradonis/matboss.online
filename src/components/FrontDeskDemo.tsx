@@ -36,8 +36,6 @@ function errorText(err: unknown): string {
 
 export default function FrontDeskDemo() {
   const [region, setRegion] = useState<DemoRegion>(DEFAULT_DEMO_REGION);
-  // True once the IP lookup has answered, so "matched to your location" is only claimed when it is.
-  const [located, setLocated] = useState(false);
   const [callState, setCallState] = useState<CallState>('idle');
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -54,13 +52,12 @@ export default function FrontDeskDemo() {
   const speakingRef = useRef(false);
   const callLiveRef = useRef(false);
 
-  // The visitor's IP country decides which agent is loaded. One lookup per page load, shared.
+  // The visitor's IP country silently decides which agent answers. One lookup per page load, shared.
   useEffect(() => {
     let active = true;
     void fetchVisitorGeo().then((geo) => {
       if (!active) return;
       setRegion(regionForCountry(geo?.country));
-      setLocated(Boolean(geo));
     });
     return () => {
       active = false;
@@ -194,14 +191,11 @@ export default function FrontDeskDemo() {
         <div className="pointer-events-none absolute -top-24 right-0 h-48 w-48 rounded-full bg-dojo-red/10 blur-[80px]" />
 
         <div className="relative">
-          {/* Which agent this visitor got, and why */}
+          {/* The agent that answers, chosen silently from the visitor's IP country */}
           <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-dojo-red/25 bg-dojo-red/10 px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-dojo-red">
               <span className={`h-1.5 w-1.5 rounded-full bg-dojo-red ${live ? 'animate-pulse' : ''}`} />
               Live agent · {agent.region} front desk
-            </span>
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-gray-400">
-              {located ? 'Matched to your location' : 'Default market'}
             </span>
           </div>
 
@@ -328,40 +322,7 @@ export default function FrontDeskDemo() {
             </p>
           )}
 
-          {/* Manual switch, for testing the other market's agent */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-white/5 pt-3">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-gray-600">
-              {located ? 'Detected from your IP' : 'IP lookup unavailable — switch manually'}
-            </span>
-            {(Object.keys(FRONT_DESK_AGENTS) as DemoRegion[]).map((key) => {
-              const option = FRONT_DESK_AGENTS[key];
-              const active = key === region;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={live || busy}
-                  aria-pressed={active}
-                  onClick={() => {
-                    if (live || busy) return;
-                    setRegion(key);
-                    setError('');
-                    setCaption('');
-                    setCallState('idle');
-                  }}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-mono uppercase tracking-widest transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
-                    active
-                      ? 'border-dojo-red/40 bg-dojo-red/15 text-dojo-red'
-                      : 'border-white/10 bg-white/5 text-gray-400 hover:border-white/25 hover:text-gray-200'
-                  }`}
-                >
-                  {option.short}
-                </button>
-              );
-            })}
-          </div>
-
-          <p className="mt-3 text-center text-[10px] leading-relaxed text-gray-600">
+          <p className="mt-4 border-t border-white/5 pt-3 text-center text-[10px] leading-relaxed text-gray-600">
             The agent says it is an AI and that the call is recorded, before anything else. A demo call is not
             the diagnosis call — it is the same software that answers your school's phone.
           </p>

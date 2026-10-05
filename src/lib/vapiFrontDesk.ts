@@ -8,8 +8,6 @@ export interface FrontDeskAgent {
   region: DemoRegion;
   /** Saved Vapi assistant ID. */
   assistantId: string;
-  /** Short form for the country/region toggle. */
-  short: string;
   /** How the agent introduces itself on the call. */
   agentName: string;
   /** The accent and word choices this agent was configured with. */
@@ -22,7 +20,6 @@ export const FRONT_DESK_AGENTS: Record<DemoRegion, FrontDeskAgent> = {
   US: {
     region: 'US',
     assistantId: 'a960c2ea-a258-40de-8608-9263556368ef',
-    short: 'US',
     agentName: 'Clara',
     speaks: 'US English, Texas front desk',
     answersFor: 'Fearless Martial Arts, Austin',
@@ -30,7 +27,6 @@ export const FRONT_DESK_AGENTS: Record<DemoRegion, FrontDeskAgent> = {
   UK: {
     region: 'UK',
     assistantId: 'd48b0010-5c23-4196-a199-4709b8dddc49',
-    short: 'UK',
     agentName: 'Dan',
     speaks: 'British English, Manchester club',
     answersFor: 'Gracie Martial Arts, Manchester',

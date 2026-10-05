@@ -1,11 +1,38 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-// Temporary verification of the front desk demo embed on the homepage.
+// Verification of the front desk demo embed on the homepage: it must sit between the
+// typewriter headline and the booking calendar, and pick its agent from the visitor's IP
+// country with no visible control and no geo wording.
 const GEO = '/.netlify/functions/visitor-timezone';
+
+function geo(country, timezone, city, region) {
+  return {
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ country, timezone, city, region }),
+  };
+}
+
+/** No "US / UK" buttons, no "detected from your IP" sentence, no location wording at all. */
+async function expectNoManualControlOrGeoCopy(page) {
+  await expect(page.getByRole('button', { name: 'US', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'UK', exact: true })).toHaveCount(0);
+  const text = await page.locator('body').innerText();
+  for (const phrase of [
+    /detected from your ip/i,
+    /matched to your location/i,
+    /default market/i,
+    /switch manually/i,
+    /location check/i,
+  ]) {
+    expect(text, `unexpected geo copy: ${phrase}`).not.toMatch(phrase);
+  }
+}
 
 test('renders between the typewriter headline and the booking calendar', async ({ page }) => {
   mkdirSync('test-results/frontdesk', { recursive: true });
+  await page.route(`**${GEO}`, (route) => route.fulfill(geo('US', 'America/Chicago', 'Austin', 'TX')));
   await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
 
@@ -15,8 +42,6 @@ test('renders between the typewriter headline and the booking calendar', async (
   const callButton = page.getByRole('button', { name: /Talk To The US Front Desk/i });
   await expect(callButton).toBeVisible();
   await expect(page.getByRole('link', { name: /Book The Human Call/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'US', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'UK', exact: true })).toBeVisible();
 
   // DOM order: headline (h1) -> front desk card -> booking calendar.
   const order = await page.evaluate(() => {
@@ -30,6 +55,8 @@ test('renders between the typewriter headline and the booking calendar', async (
   });
   expect(order).toEqual({ ok: true, h1: true, card: true, calendar: true });
 
+  await expectNoManualControlOrGeoCopy(page);
+
   await heading.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/frontdesk/us-homepage.png', fullPage: false });
   const card = page.locator('#front-desk-demo-heading').locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
@@ -38,33 +65,24 @@ test('renders between the typewriter headline and the booking calendar', async (
   // Clicking must reach the SDK rather than fail on config.
   await callButton.click();
   await page.waitForTimeout(3000);
-  await page.screenshot({ path: 'test-results/frontdesk/us-after-click.png', fullPage: false });
   const state = await page.evaluate(() => ({
     connecting: /Connecting/.test(document.body.innerText),
-    micBlocked: /blocked the microphone|No microphone was found|could not start/i.test(document.body.innerText),
     missingKey: /not configured in this build/.test(document.body.innerText),
-    live: /On the call/.test(document.body.innerText),
   }));
   console.log('AFTER_CLICK', JSON.stringify(state));
   expect(state.missingKey).toBe(false);
 });
 
-test('a UK IP gets the UK agent', async ({ page }) => {
+test('a UK IP automatically gets the UK agent', async ({ page }) => {
   mkdirSync('test-results/frontdesk', { recursive: true });
-  await page.route(`**${GEO}`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ country: 'GB', timezone: 'Europe/London', city: 'Manchester', region: 'ENG' }),
-    })
-  );
+  await page.route(`**${GEO}`, (route) => route.fulfill(geo('GB', 'Europe/London', 'Manchester', 'ENG')));
   await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
 
   await expect(page.getByRole('button', { name: /Talk To The UK Front Desk/i })).toBeVisible();
-  await expect(page.getByText('Matched to your location', { exact: true })).toBeVisible();
   await expect(page.getByText('British English, Manchester club', { exact: true })).toBeVisible();
   await expect(page.getByText(/Agent: Dan/)).toBeVisible();
+  await expectNoManualControlOrGeoCopy(page);
 
   const heading = page.getByRole('heading', { name: /Test The Front Desk Assistant/i });
   await heading.scrollIntoViewIfNeeded();
@@ -73,30 +91,38 @@ test('a UK IP gets the UK agent', async ({ page }) => {
   await card.screenshot({ path: 'test-results/frontdesk/uk-card.png' });
 });
 
-test('a US IP keeps the US agent', async ({ page }) => {
-  await page.route(`**${GEO}`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ country: 'US', timezone: 'America/Chicago', city: 'Austin', region: 'TX' }),
-    })
-  );
+test('a US IP automatically gets the US agent', async ({ page }) => {
+  await page.route(`**${GEO}`, (route) => route.fulfill(geo('US', 'America/Chicago', 'Austin', 'TX')));
   await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
   await expect(page.getByRole('button', { name: /Talk To The US Front Desk/i })).toBeVisible();
   await expect(page.getByText('US English, Texas front desk', { exact: true })).toBeVisible();
   await expect(page.getByText(/Agent: Clara/)).toBeVisible();
+  await expectNoManualControlOrGeoCopy(page);
 });
 
-test('a Canadian IP falls back to the US agent', async ({ page }) => {
-  await page.route(`**${GEO}`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ country: 'CA', timezone: 'America/Toronto', city: 'Toronto', region: 'ON' }),
-    })
-  );
+test('the Crown Dependencies automatically get the UK agent', async ({ page }) => {
+  for (const country of ['IM', 'JE', 'GG']) {
+    await page.route(`**${GEO}`, (route) => route.fulfill(geo(country, 'Europe/London', 'Douglas', 'IOM')));
+    await page.goto('/');
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await expect(page.getByRole('button', { name: /Talk To The UK Front Desk/i })).toBeVisible();
+    await page.unroute(`**${GEO}`);
+  }
+});
+
+test('a Canadian IP automatically gets the US agent', async ({ page }) => {
+  await page.route(`**${GEO}`, (route) => route.fulfill(geo('CA', 'America/Toronto', 'Toronto', 'ON')));
   await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
   await expect(page.getByRole('button', { name: /Talk To The US Front Desk/i })).toBeVisible();
+  await expectNoManualControlOrGeoCopy(page);
+});
+
+test('a failed IP lookup still gets a working agent', async ({ page }) => {
+  await page.route(`**${GEO}`, (route) => route.fulfill({ status: 500, body: 'nope' }));
+  await page.goto('/');
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await expect(page.getByRole('button', { name: /Talk To The US Front Desk/i })).toBeVisible();
+  await expectNoManualControlOrGeoCopy(page);
 });
