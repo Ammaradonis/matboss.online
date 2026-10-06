@@ -14,7 +14,7 @@ function geo(country, timezone, city, region) {
   };
 }
 
-/** No "US / UK" buttons, no "detected from your IP" sentence, no location wording at all. */
+/** No "US / UK" buttons, no "detected from your IP" sentence, no location or accent wording. */
 async function expectNoManualControlOrGeoCopy(page) {
   await expect(page.getByRole('button', { name: 'US', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'UK', exact: true })).toHaveCount(0);
@@ -25,8 +25,10 @@ async function expectNoManualControlOrGeoCopy(page) {
     /default market/i,
     /switch manually/i,
     /location check/i,
+    /us english/i,
+    /british english/i,
   ]) {
-    expect(text, `unexpected geo copy: ${phrase}`).not.toMatch(phrase);
+    expect(text, `unexpected copy: ${phrase}`).not.toMatch(phrase);
   }
 }
 
@@ -80,7 +82,7 @@ test('a UK IP automatically gets the UK agent', async ({ page }) => {
   await page.waitForLoadState('networkidle').catch(() => {});
 
   await expect(page.getByRole('button', { name: /Talk To The UK Front Desk/i })).toBeVisible();
-  await expect(page.getByText('British English, Manchester club', { exact: true })).toBeVisible();
+  await expect(page.getByText('A UK front desk', { exact: true })).toBeVisible();
   await expect(page.getByText(/Agent: Dan/)).toBeVisible();
   await expectNoManualControlOrGeoCopy(page);
 
@@ -96,7 +98,7 @@ test('a US IP automatically gets the US agent', async ({ page }) => {
   await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
   await expect(page.getByRole('button', { name: /Talk To The US Front Desk/i })).toBeVisible();
-  await expect(page.getByText('US English, Texas front desk', { exact: true })).toBeVisible();
+  await expect(page.getByText('A Texas front desk', { exact: true })).toBeVisible();
   await expect(page.getByText(/Agent: Clara/)).toBeVisible();
   await expectNoManualControlOrGeoCopy(page);
 });

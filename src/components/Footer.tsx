@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { SITE_PAGES } from '../data/sitePages';
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -6,7 +7,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-white/5 bg-dojo-dark/50 px-4 py-12">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-8 grid gap-8 md:grid-cols-3">
+        <div className="mb-8 grid gap-8 sm:grid-cols-2 md:grid-cols-4">
           {/* Brand */}
           <div className="text-center md:text-left">
             <div className="mb-3 flex items-center justify-center gap-2 md:justify-start">
@@ -17,8 +18,24 @@ export default function Footer() {
             </div>
             <p className="text-xs text-gray-500 leading-relaxed">
               Enrollment Automation for Martial Arts Schools.
-              We increase paid enrollments without increasing your ad spend.
+              We answer the calls you miss while you teach — no extra ad spend required.
             </p>
+          </div>
+
+          {/* The nine deep pages */}
+          <div className="text-center md:text-left">
+            <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
+              Go Deeper
+            </h4>
+            <ul className="space-y-2 text-xs text-gray-500">
+              {SITE_PAGES.map((page) => (
+                <li key={page.path}>
+                  <Link to={page.path} className="hover:text-white transition-colors">
+                    {page.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* Quick Reference */}
@@ -29,7 +46,7 @@ export default function Footer() {
             <ul className="space-y-2 text-xs text-gray-500">
               <li>Trial Booking Automation</li>
               <li>No-Show Recovery System</li>
-              <li>Enrollment Follow-Up Engine</li>
+              <li>After-Hours Call Answering</li>
               <li>Works With Your Existing Software</li>
             </ul>
           </div>

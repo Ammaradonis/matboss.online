@@ -81,22 +81,24 @@ export default function SectionAdminOverload() {
             </h2>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              You spent years mastering your craft and building a school people trust. But the phone
-              interrupts every class, piles up voicemails, and asks the same five questions all week long.
+              You have spent years getting good at this. You have a room full of people who trust you with
+              their kids. And the phone still interrupts every class, piles up a mailbox nobody empties, and
+              asks the same five questions all week long.
             </p>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Your instructors are doing receptionist work. You're returning calls between rounds and
-              chasing parents who've already moved on. That's not a system. That's survival. Now imagine
-              never stopping class to answer the phone again.
+              Your instructors are doing receptionist work. You are returning calls between rounds, chasing
+              parents who have already moved on, and doing admin at ten at night. Your spouse is on the phone
+              during the 5:30 class because there is nobody else. That is not a system. That is survival on
+              top of a full teaching load.
             </p>
 
             <div className="p-4 rounded-xl bg-dojo-gold/5 border border-dojo-gold/15">
               <p className="text-sm text-gray-300 italic">
-                “Every voicemail notification is another student you probably lost.”
+                “You did not open a school to be a receptionist.”
               </p>
               <p className="text-xs text-gray-500 mt-2">
-                Keep your front desk. Let MatBoss handle the calls it can't get to.
+                Keep your front desk. Keep your evenings. Let MatBoss cover the hours no human can hold.
               </p>
             </div>
           </div>

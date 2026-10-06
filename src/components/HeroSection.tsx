@@ -9,18 +9,18 @@ export default function HeroSection() {
   const { symbol } = useVisitorCurrency();
   const proofStats = [
     {
-      value: '5–9 PM',
-      label: 'When parents call. When you teach.',
+      value: 'Every call',
+      label: 'Answered day or night, in your school’s name',
       accent: 'text-dojo-red',
     },
     {
-      value: '1st',
-      label: 'School to answer usually books the trial',
+      value: '4–8 PM',
+      label: 'Peak call time. Peak class time. Both.',
       accent: 'text-dojo-gold',
     },
     {
       value: `${symbol}0`,
-      label: 'Extra Ad Spend Required',
+      label: 'Extra ad spend required',
       accent: 'text-white',
     },
   ];
@@ -41,36 +41,36 @@ export default function HeroSection() {
         <div className="text-center mb-5 sm:mb-6">
           <span className="inline-flex items-center justify-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-2 text-center text-[10px] font-mono font-bold leading-relaxed tracking-wider text-dojo-red sm:px-4 sm:py-1.5 sm:text-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-dojo-red animate-pulse" />
-            ENROLLMENT AUTOMATION FOR MARTIAL ARTS SCHOOLS
+            BUILT FOR MARTIAL ARTS SCHOOLS. NOTHING ELSE.
           </span>
         </div>
 
         {/* Headline */}
         <div className="text-center mb-5">
           <TypewriterHeadline
-            text="Your Next Black Belt Is Calling While You Teach."
+            text="Your phone rings during class. Now it gets answered."
             as="h1"
             className="text-[2.85rem] leading-[0.95] text-white sm:text-5xl md:text-6xl lg:text-7xl"
-            speed={35}
-            delay={400}
+            speed={22}
+            delay={120}
           />
         </div>
 
         {/* Subheadline */}
         <p className="text-center text-[15px] text-gray-400 sm:text-base md:text-lg max-w-2xl mx-auto mb-6 leading-relaxed">
-          Every missed call is a parent who dials the next school on Google.
-          MatBoss answers immediately, books the trial, and follows up automatically,
-          so you stop losing students while you're on the mat.
+          Parents call between 4 and 8pm — the exact hours you're on the mat. MatBoss answers in your
+          school's name, handles the questions your front desk answers all week, and books the trial into
+          your schedule while you teach.
         </p>
 
         {/* Value Prop Chips */}
         <div className="mb-10 flex flex-wrap justify-center gap-2.5 md:mb-12">
           {[
-            'Every Call Answered',
-            'Trials Booked During Class',
-            'Reminders & No-Show Recovery',
-            'Keeps Your Front Desk',
-            'Works With Your Existing Software',
+            'Answered day or night',
+            'Trials booked into your schedule',
+            'Says it’s an AI',
+            'Keeps your front desk',
+            'Works with your software',
           ].map((chip) => (
             <span
               key={chip}
@@ -93,7 +93,9 @@ export default function HeroSection() {
               Book Your Free Leakage Diagnosis Call
             </h2>
             <p className="text-[11px] text-gray-500 sm:text-xs leading-relaxed">
-              30 minutes with Ammar Alkheder, Founder. Bring last week's missed-call count, and we'll show you exactly where students are leaking.
+              30 minutes with Ammar Alkheder, Founder. Bring last week's missed-call count. We'll count what
+              those calls would have been worth at your tuition — and if the number's small, we'll tell you
+              to skip this.
             </p>
           </div>
 

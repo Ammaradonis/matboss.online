@@ -5,22 +5,22 @@ export default function SectionCityAuthority() {
   const { symbol } = useVisitorCurrency();
   const insights = [
     {
-      stat: '1st',
-      label: 'The school that answers first',
+      stat: '4–8 PM',
+      label: 'Peak call time is peak class time',
       detail:
-        'A parent looking for classes often calls three to five schools. The one that picks up is usually the one that books the trial.',
+        'Parents call on the way home from work and after bedtime. That is the same window you are on the mat — not a gap in your discipline, just two things happening in the same hour.',
     },
     {
-      stat: '8 PM',
-      label: "Your competitor closes. You don't.",
+      stat: '1 hour',
+      label: 'How long a lead stays warm',
       detail:
-        "Parents research classes after work and after bedtime. An answer at 9 PM is an advantage most schools simply can't offer.",
+        "She does not leave a voicemail and she does not call back. She taps the next school on the list and books there. The lead does not go cold over a week — it goes cold in about an hour.",
     },
     {
       stat: `${symbol}0`,
       label: 'New ad spend required',
       detail:
-        "Most schools don't need more marketing. They need fewer missed opportunities. Stop losing the leads you already pay for.",
+        "Most schools don't need more marketing. They need the phone answered. Every lead this catches was already paid for — the ads, the site, the reviews that made it ring.",
     },
   ];
 
@@ -32,18 +32,19 @@ export default function SectionCityAuthority() {
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-dojo-red/10 border border-dojo-red/20
                            text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-4">
-            The Shift · Speed Wins
+            The Shift · Answering Beats Advertising
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            Schools Used To Compete On Location.
-            <span className="text-dojo-red"> Now They Compete On Speed.</span>
+            Your Competitor Doesn't Have To Be Better.
+            <span className="text-dojo-red"> He Just Has To Pick Up.</span>
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            For years, growth came from location, reputation, and advertising. Today, parents compare
-            schools this week, not next year, and they expect an answer now. If your school replies
-            tomorrow and another replies in thirty seconds, who books the trial?
+            Growth used to come from location, reputation and advertising. Those still matter — but they all
+            end in the same place: a parent with three tabs open, deciding this week rather than next year.
+            If one school answers and the other calls back tomorrow, the trial gets booked before you ever
+            know there was a race.
           </p>
         </div>
 
@@ -73,17 +74,18 @@ export default function SectionCityAuthority() {
                 Your Coaching Already Converts.
               </h3>
               <p className="text-sm text-gray-400 leading-relaxed mb-4">
-                Your coaching is already excellent. Your community is already strong. The problem isn't
-                the product. It's that potential students can't always reach you when they call.
+                Your teaching is already good. Your room is already full of families who trust you with their
+                kids. Nothing about your product needs fixing. What needs fixing is that a parent cannot
+                always reach you at the moment she decides to.
               </p>
               <p className="text-sm text-gray-400 leading-relaxed mb-4">
-                The next generation of successful schools will combine great instruction with great
-                systems. They won't win because they have AI. They'll win because they never let a
-                prospect slip through the cracks.
+                The schools that pull ahead over the next few years will not win because they bought AI.
+                They will win because nothing gets dropped — every enquiry answered, every trial confirmed,
+                every no-show rebooked. Systems, not slogans.
               </p>
               <p className="text-sm text-gray-300 font-medium">
-                That's what MatBoss builds for your school. Not more leads. A system that answers
-                every one you already have.
+                That is what MatBoss builds. Not more leads. A phone that answers the ones you already paid
+                for.
               </p>
             </div>
 
@@ -91,13 +93,12 @@ export default function SectionCityAuthority() {
               <div className="w-full max-w-[200px] aspect-square rounded-full border-2 border-dojo-red/20
                               flex flex-col items-center justify-center text-center p-6
                               bg-gradient-to-br from-dojo-red/5 to-transparent">
-                <div className="text-5xl font-heading text-dojo-red">1st</div>
-                <div className="text-xs text-gray-500 uppercase tracking-widest mt-1">To Answer</div>
+                <div className="text-5xl font-heading text-dojo-red">24/7</div>
+                <div className="text-xs text-gray-500 uppercase tracking-widest mt-1">Answered</div>
                 <div className="mt-3 flex h-2 w-24 overflow-hidden rounded-sm border border-white/20" aria-hidden="true">
-                  <div className="flex-1 bg-dojo-black" />
-                  <div className="w-1/4 bg-dojo-red" />
+                  <div className="flex-1 bg-dojo-red" />
                 </div>
-                <div className="text-[10px] text-gray-600 mt-2">Books the trial</div>
+                <div className="text-[10px] text-gray-600 mt-2">Day or night</div>
               </div>
 
               <a

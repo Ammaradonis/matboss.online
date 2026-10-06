@@ -5,7 +5,7 @@ export default function SectionAutomationDiscipline() {
     {
       num: '01',
       title: 'Every Call Answered',
-      desc: 'During class, after close, and on Sunday morning. Parents get an immediate answer instead of voicemail.',
+      desc: 'During class, after close, Saturday morning and Sunday night. The parent gets a real answer in your school’s name instead of four rings and a beep. It says it’s an AI in the first sentence, on purpose.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -13,8 +13,8 @@ export default function SectionAutomationDiscipline() {
     },
     {
       num: '02',
-      title: 'Trial Booked On The Call',
-      desc: 'Programs, schedule, and pricing are answered exactly the way you configure them, then the trial goes straight on your calendar.',
+      title: 'Trial Booked Before They Hang Up',
+      desc: 'Ages, programs, pricing policy and the trial offer — answered exactly the way you configured them. It offers real slots from your schedule and texts the parent the confirmation while they are still on the line.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -22,8 +22,8 @@ export default function SectionAutomationDiscipline() {
     },
     {
       num: '03',
-      title: 'Reminders That Get Them In',
-      desc: 'A confirmation right away, then reminders before class. Fewer no-shows, and nobody has to pick up the phone.',
+      title: 'The Reminder Nobody Has Time To Send',
+      desc: 'A confirmation on booking, a reminder the night before, one tap to reschedule. This is the message a busy Thursday always drops — and the single cheapest way to stop a booked trial from becoming an empty slot.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -31,8 +31,8 @@ export default function SectionAutomationDiscipline() {
     },
     {
       num: '04',
-      title: 'Recovery And Follow-Up',
-      desc: 'Missed the trial? A reschedule link goes out within minutes. Attended? Follow-up moves them to enrollment. Anything tricky goes to a coach with the full story.',
+      title: 'Rebooked, Not Apologised For',
+      desc: 'Missed the trial? Two new times go out the next morning, not a guilt trip. Attended? Follow-up moves them toward enrollment. Anything sensitive or unusual goes to a named human with the full story attached.',
       icon: (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
           d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -57,10 +57,10 @@ export default function SectionAutomationDiscipline() {
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            In martial arts, you don't wing it. You drill, repeat, and systematize. Your enrollment
-            should run the same way. MatBoss isn't a generic chatbot. It's built around how martial
-            arts schools actually book trials, and it plugs into what you already have. Keep your
-            front desk. Let MatBoss handle the calls it misses.
+            In martial arts you don't wing it. You drill it, repeat it and systematise it until it holds under
+            pressure. Your enrollment should run the same way. MatBoss isn't a general-purpose chatbot — it
+            only knows martial arts schools, so it already knows what a Little Dragons enquiry sounds like.
+            Keep your front desk. Cover the hours nobody can hold.
           </p>
         </div>
 

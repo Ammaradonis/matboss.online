@@ -1,12 +1,13 @@
 const messages = [
-  'Every missed call is a parent dialing the next school on Google',
-  "Parents call after work, which is exactly when you're on the mat",
-  "Voicemail records the lead. It doesn't keep it.",
-  "You don't have a lead problem. You have a response problem.",
-  "Your competitor closes at 8 PM. You don't.",
-  'Keep your front desk. Let MatBoss catch the calls it misses.',
-  'Every hour of silence lowers the chance a trial shows up',
-  'One extra student a month pays for the system',
+  'Peak call time and peak class time are the same hour',
+  "Your busiest call hour is your least available hour",
+  "Nobody leaves a voicemail. She taps the next school on Google.",
+  'Voicemail is a robot too. It is just a worse one, and it closes zero percent.',
+  "You don't have a lead problem. You have a phone problem.",
+  'Your competitor does not have to be better. He just has to pick up.',
+  'You are paying to make the phone ring. Then letting it ring.',
+  'Keep your front desk. Cover the hours nobody can hold.',
+  "One recovered student pays for the year. Everything after that is yours.",
 ];
 
 export default function FOMOTicker() {

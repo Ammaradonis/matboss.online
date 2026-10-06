@@ -10,8 +10,8 @@ export interface FrontDeskAgent {
   assistantId: string;
   /** How the agent introduces itself on the call. */
   agentName: string;
-  /** The accent and word choices this agent was configured with. */
-  speaks: string;
+  /** The front desk this agent runs, in its own words. */
+  market: string;
   /** The school the agent answers for, as it says it aloud. */
   answersFor: string;
 }
@@ -21,14 +21,14 @@ export const FRONT_DESK_AGENTS: Record<DemoRegion, FrontDeskAgent> = {
     region: 'US',
     assistantId: 'a960c2ea-a258-40de-8608-9263556368ef',
     agentName: 'Clara',
-    speaks: 'US English, Texas front desk',
+    market: 'A Texas front desk',
     answersFor: 'Fearless Martial Arts, Austin',
   },
   UK: {
     region: 'UK',
     assistantId: 'd48b0010-5c23-4196-a199-4709b8dddc49',
     agentName: 'Dan',
-    speaks: 'British English, Manchester club',
+    market: 'A UK front desk',
     answersFor: 'Gracie Martial Arts, Manchester',
   },
 };

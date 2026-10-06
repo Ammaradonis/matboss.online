@@ -1,15 +1,17 @@
 import { RevenueChart, RevenueDiagram, RevenueInteractive } from './visuals/RevenueMathVisuals';
 import { useVisitorCurrency } from '../lib/currency';
+import { Link } from 'react-router-dom';
 
 export default function SectionRevenueMath() {
   const { symbol } = useVisitorCurrency();
   const rows = [
-    { metric: 'Calls missed per week', value: '15', highlight: false },
-    { metric: 'Callers who would have enrolled', value: '1 in 10', highlight: false },
-    { metric: 'Value of one student', value: `${symbol}2,000`, highlight: false },
-    { metric: 'Students lost per week', value: '1.5', highlight: false },
-    { metric: 'Walking out every week', value: `${symbol}3,000`, highlight: true },
-    { metric: 'Even one missed family a month', value: `${symbol}24,000 a year`, highlight: true },
+    { metric: 'Calls missed in a week', value: '4', highlight: false },
+    { metric: 'Calls missed in a month', value: '17', highlight: false },
+    { metric: 'Value of one student', value: `${symbol}1,980`, highlight: false },
+    { metric: 'Would have enquired about a trial', value: '4–5', highlight: false },
+    { metric: 'Would have signed up', value: '2', highlight: false },
+    { metric: 'Walking out every month', value: `${symbol}3,960`, highlight: true },
+    { metric: 'Over a year', value: `${symbol}47,520`, highlight: true },
   ];
 
   return (
@@ -24,14 +26,14 @@ export default function SectionRevenueMath() {
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight max-w-3xl mx-auto">
-            Most Owners Calculate The Cost Of Software.
-            <span className="text-dojo-red"> Few Calculate The Cost Of Missed Calls.</span>
+            Most Owners Can Tell You What Their Software Costs.
+            <span className="text-dojo-red"> Almost None Can Tell You What Their Phone Costs.</span>
           </h2>
 
           <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            You're already paying for this problem. You paid for the ads, the website, and the reviews
-            that made the phone ring. This isn't about getting more leads. It's about keeping the ones
-            you already earned.
+            The phone never sends an invoice. It just quietly sends families somewhere else. You already paid
+            for these leads — the ads, the website, the reviews that made the phone ring. This isn't about
+            buying more. It's about answering what you already earned.
           </p>
         </div>
 
@@ -40,7 +42,7 @@ export default function SectionRevenueMath() {
           <div className="bg-dojo-dark/60 border border-white/5 rounded-2xl overflow-hidden">
             <div className="px-5 py-3 border-b border-white/5 bg-dojo-carbon/50">
               <h3 className="text-xs font-mono text-gray-500 uppercase tracking-widest">
-                The Missed-Call Math · Worked Example
+                The Missed-Call Math · Illustrative Example
               </h3>
             </div>
 
@@ -67,16 +69,30 @@ export default function SectionRevenueMath() {
             </div>
           </div>
 
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-gray-600">
+            Illustrative arithmetic, not a MatBoss result and not an industry average. Swap in your tuition
+            and your own missed-call count — the conclusion should be yours, not ours.
+          </p>
+
           {/* Bottom CTA */}
           <div className="mt-8 text-center">
             <div className="inline-block p-5 rounded-xl bg-dojo-dark/80 border border-dojo-gold/20">
               <p className="text-lg md:text-xl font-heading tracking-wider text-white mb-2">
-                One extra student a month pays for the system.
+                One recovered student pays for the year.
               </p>
               <p className="text-sm text-gray-400">
-                If MatBoss books one extra family a month, what's that worth to you over a year?
-                Run your own numbers below.
+                Everything after that is yours. Run the arithmetic with your own tuition, your own retention
+                and your own missed-call count.
               </p>
+              <Link
+                to="/revenue-math"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-dojo-gold transition-colors hover:text-white"
+              >
+                Open the calculator
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7l7 7-7 7" />
+                </svg>
+              </Link>
             </div>
           </div>
         </div>

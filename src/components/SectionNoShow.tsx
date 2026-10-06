@@ -42,24 +42,26 @@ export default function SectionNoShow() {
           <div>
             <span className="inline-block px-3 py-1 rounded-full bg-dojo-red/10 border border-dojo-red/20
                              text-[10px] font-mono text-dojo-red uppercase tracking-widest mb-4">
-              Problem #1 · Missed Calls
+              Problem #1 · The Ringing Phone
             </span>
 
             <h2 className="font-heading text-3xl md:text-5xl text-white tracking-wide mb-4 leading-tight">
-              Parents Call When You're Busiest.
-              <span className="text-dojo-red"> That's Exactly When You Miss Them.</span>
+              Your Worst Phone Coverage
+              <span className="text-dojo-red"> Lands On Your Best Leads.</span>
             </h2>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Picture a normal weeknight. Coach Mike teaches from 5 PM to 9 PM. While he's on the
-              mat, his phone rings six times. Three of those callers are parents looking for kids'
-              classes. Two of them join another school that week. One never calls back.
+              Tuesday, ten past six. The kids' class is running and the instructor is on the mat with twenty
+              of them. The phone rings in the office six times between five and nine. Three of those callers
+              are parents ready to book a trial. Nobody is doing anything wrong — the instructor is doing
+              exactly what you pay him for.
             </p>
 
             <p className="text-gray-400 leading-relaxed mb-6">
-              Or picture one parent. They search "karate near me" at 8:47 PM, call the first school
-              on the map, and nobody answers. They move on, and you never even knew they existed.
-              That's not a marketing problem. It's a <strong className="text-white">response problem</strong>.
+              Or take one parent. She searches at 8:47 PM, taps the first school on the map, and it rings
+              out. She does not leave a message. She taps the next result, and the next school answers. You
+              never even knew she existed. That's not a marketing problem. It's a{' '}
+              <strong className="text-white">scheduling collision</strong>.
             </p>
 
             <div className="flex items-center gap-4 p-4 rounded-xl bg-dojo-red/5 border border-dojo-red/15">
@@ -69,8 +71,9 @@ export default function SectionNoShow() {
                 </svg>
               </div>
               <p className="text-sm text-gray-300">
-                When parents call about classes for their kids, do they leave a voicemail, or do they
-                call the next school? <strong className="text-white">Voicemail records the lead. It doesn't keep it.</strong>
+                A missed call isn't delayed. It's <strong className="text-white">deleted</strong> — nobody
+                leaves a voicemail and nobody calls back. The lead doesn't go cold over a week. It goes cold
+                in about an hour.
               </p>
             </div>
           </div>
@@ -80,10 +83,10 @@ export default function SectionNoShow() {
             <div className="relative">
               <div className="stat-number text-center">{count}</div>
               <div className="text-sm text-gray-500 text-center mt-2 font-medium">
-                Calls Missed In One Evening
+                Calls Between 5 And 9 PM
               </div>
               <div className="text-xs text-gray-600 text-center mt-1">
-                5 PM – 9 PM, one coach on the mat
+                One coach on the mat. Nobody at the desk.
               </div>
 
               {/* Visual ring: one dot per call that rang out */}

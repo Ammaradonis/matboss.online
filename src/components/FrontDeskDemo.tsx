@@ -203,8 +203,8 @@ export default function FrontDeskDemo() {
             Test The Front Desk Assistant
           </h2>
           <p className="mx-auto mb-4 max-w-md text-center text-[11px] leading-relaxed text-gray-400 sm:text-xs">
-            This is the agent that answers your school's phone while you're on the mat. It speaks{' '}
-            <span className="text-gray-300">{agent.speaks}</span> and answers for{' '}
+            This is the agent that answers your school's phone while you're on the mat.{' '}
+            <span className="text-gray-300">{agent.market}</span> answering for{' '}
             <span className="text-gray-300">{agent.answersFor}</span>. Ask it about a free trial class, ages,
             or the timetable, and see how it handles the price question.
           </p>
@@ -292,7 +292,7 @@ export default function FrontDeskDemo() {
                 <div className="text-xs text-gray-300">
                   {live
                     ? `${agent.agentName} is listening — say hello.`
-                    : `Agent: ${agent.agentName} · ${agent.speaks}`}
+                    : `Agent: ${agent.agentName} · ${agent.answersFor}`}
                 </div>
               </div>
             </div>
