@@ -6,9 +6,9 @@ const FEED = {
   upcoming_by_discipline: { karate: 2 }, week_by_discipline: { bjj: 4, karate: 2 }, week_by_region: { 'GB-ENG': 2 }, in_progress: null,
 };
 
-async function homepage(page, style = 'standard', presence = { viewers: 0, same_region: 0, slot_viewers: {}, slot_in_form: [] }, syntheticProof) {
+async function homepage(page, style = 'standard', presence = { viewers: 0, same_region: 0, slot_viewers: {}, slot_in_form: [] }, syntheticProof, geo = { timezone: 'Europe/London', country: 'GB', region: 'ENG' }) {
   await page.clock.setFixedTime(new Date('2026-10-04T12:00:00Z'));
-  await page.route('**/.netlify/functions/visitor-timezone', route => route.fulfill({ json: { timezone: 'Europe/London', country: 'GB', region: 'ENG' } }));
+  await page.route('**/.netlify/functions/visitor-timezone', typeof geo === 'function' ? geo : route => geo ? route.fulfill({ json: geo }) : route.abort());
   await page.route('**/.netlify/functions/booking-activity', route => route.fulfill({ json: FEED }));
   await page.route('**/.netlify/functions/calendar-presence', route => route.fulfill({ json: presence }));
   await page.route('**/.netlify/functions/get-availability?*', route => route.fulfill({ json: {
@@ -100,12 +100,116 @@ test('A failed server booking never becomes a local confirmation', async ({ page
   await page.getByPlaceholder('e.g. Iron Circle BJJ').fill('Test Academy');
   await page.getByPlaceholder('Your full name').fill('Test Owner');
   await page.getByPlaceholder('you@dojo.com').fill('test@example.invalid');
-  await page.getByPlaceholder('5555550100').fill('5555550100');
+  await page.locator('#booking-phone').fill('07700 900123');
   await page.getByPlaceholder('e.g. 85').fill('85');
   await page.getByPlaceholder('e.g. MindBody, Zen Planner').fill('None');
   await page.getByRole('button', { name: 'Confirm Diagnosis Call' }).click();
   await expect(page.getByText(/We could not confirm your booking/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm Diagnosis Call' })).toBeEnabled();
+});
+
+async function openPhoneForm(page) {
+  await page.getByRole('button', { name: /Sunday, October 25/ }).click();
+  await page.getByRole('button', { name: /3:00 PM/ }).click();
+  await page.getByPlaceholder('e.g. Iron Circle BJJ').fill('Phone Test Academy');
+  await page.getByPlaceholder('Your full name').fill('Test Owner');
+  await page.getByPlaceholder('you@dojo.com').fill('test@example.invalid');
+  await page.getByPlaceholder('e.g. 85').fill('85');
+  await page.getByPlaceholder('e.g. MindBody, Zen Planner').fill('None');
+}
+
+for (const [country, input, expected] of [
+  ['GB', '07700 900123', '+447700900123'],
+  ['GB', '+44 (0)7700 900123', '+447700900123'],
+  ['US', '(415) 555-0123', '+14155550123'],
+  ['US', '0044 (0)7700 900123', '+447700900123'],
+]) test(`Phone ${input} reaches booking and Make.com only as ${expected}`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const bookings = [], webhooks = [];
+  await page.route('**/.netlify/functions/book-slot', route => {
+    bookings.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { booking_id: 'MAT-PHONE-TEST', slot_date: '2026-10-25',
+      start_time: '15:00', end_time: '15:30', owner_name: 'Test Owner', school_name: 'Phone Test Academy',
+      email: 'test@example.invalid', alerted: true } });
+  });
+  // Never send test bookings to the real automation.
+  await page.route('https://hook.eu1.make.com/**', route => {
+    webhooks.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, body: 'Accepted' });
+  });
+  await homepage(page, 'standard', undefined, undefined, { timezone: 'Europe/London', country });
+  await openPhoneForm(page);
+  const selector = page.getByRole('combobox', { name: 'Phone country code' });
+  await expect(selector).toHaveValue(country);
+  await expect(selector.locator('option')).toHaveText(['U.S. +1', 'UK +44']);
+  await page.locator('#booking-phone').fill(input);
+  await expect(page.locator('#booking-phone')).toHaveValue(input);
+  await expect(selector).toHaveValue(expected.startsWith('+44') ? 'GB' : 'US');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Confirm Diagnosis Call' }).click();
+  await expect.poll(() => webhooks.length).toBe(1);
+  expect(bookings).toHaveLength(1);
+  expect(bookings[0].phone).toBe(expected);
+  expect(webhooks[0].phone).toBe(expected);
+});
+
+test('Phone validation is shown on submit, then clears while correcting the number', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/.netlify/functions/book-slot', route => { requests++; return route.abort(); });
+  await page.route('https://hook.eu1.make.com/**', route => { requests++; return route.abort(); });
+  await homepage(page);
+  await openPhoneForm(page);
+  const phone = page.locator('#booking-phone');
+  await phone.fill('077');
+  await expect(phone).toHaveAttribute('aria-invalid', 'false');
+  await page.getByRole('button', { name: 'Confirm Diagnosis Call' }).click();
+  await expect(phone).toBeFocused();
+  await expect(page.locator('#phone-error')).toContainText('complete U.S. or UK phone number');
+  expect(requests).toBe(0);
+  await phone.fill('07700 900123');
+  await expect(page.locator('#phone-error')).toHaveCount(0);
+});
+
+test('Failed IP detection defaults to U.S. and the visitor can select UK', async ({ page }) => {
+  await homepage(page, 'standard', undefined, undefined, null);
+  await openPhoneForm(page);
+  const selector = page.getByRole('combobox', { name: 'Phone country code' });
+  await expect(selector).toHaveValue('US');
+  await selector.selectOption('GB');
+  await expect(page.locator('#booking-phone')).toHaveAttribute('placeholder', '07700 900123');
+  await page.locator('#booking-phone').fill('020 7946 0958');
+  await page.getByRole('region', { name: 'Booking details' }).getByRole('button', { name: 'Back to calendar', exact: true }).first().click();
+  await page.getByRole('button', { name: /3:00 PM/ }).click();
+  await expect(selector).toHaveValue('GB');
+  await expect(page.locator('#booking-phone')).toHaveValue('020 7946 0958');
+});
+
+for (const edit of ['country', 'number']) test(`A delayed IP lookup preserves the visitor's ${edit}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-10-04T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-10-04T12:00:01Z'));
+  await page.addInitScript(() => sessionStorage.setItem('matboss_visitor_timezone', 'Europe/London'));
+  let releaseGeo;
+  const pendingGeo = new Promise(resolve => { releaseGeo = resolve; });
+  await homepage(page, 'standard', undefined, undefined, async route => {
+    await pendingGeo;
+    return route.fulfill({ json: { timezone: 'Europe/London', country: 'GB' } });
+  });
+  await openPhoneForm(page);
+  const selector = page.getByRole('combobox', { name: 'Phone country code' });
+  if (edit === 'country') {
+    await selector.selectOption('GB');
+    await selector.selectOption('US');
+  } else {
+    await page.locator('#booking-phone').fill('(415) 555-0123');
+  }
+  const geoResponse = page.waitForResponse('**/.netlify/functions/visitor-timezone');
+  releaseGeo();
+  await geoResponse;
+  // A browser round trip lets the fetch continuation and React update finish.
+  await page.clock.runFor(50);
+  await expect(selector).toHaveValue('US');
+  if (edit === 'number') await expect(page.locator('#booking-phone')).toHaveValue('(415) 555-0123');
 });
 
 test('FOMO style shows invented activity with a name that changes every 1.5s', async ({ page }) => {

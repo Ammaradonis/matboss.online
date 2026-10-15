@@ -11,6 +11,7 @@ import {
 import { enqueueBookingAlert } from './bookingOutbox';
 import { formatHumanDateTime, formatUtcOffset, getZonedParts } from './timezone';
 import type { CalendarStyle } from './availability';
+import { BOOKING_PHONE_ERROR, normalizeBookingPhone } from './bookingPhone';
 
 const API_BASE = '/.netlify/functions';
 const ATTEMPT_TIMEOUT_MS = 8000;
@@ -104,6 +105,12 @@ export async function bookSlot(
   formData: BookingFormData,
   timezone: string
 ): Promise<BookingConfirmation> {
+  // Keep raw input out of both the booking request and the Make.com payload,
+  // even if a caller bypasses the form's validation.
+  const phone = normalizeBookingPhone(formData.phone);
+  if (!phone) throw new Error(BOOKING_PHONE_ERROR);
+  formData = { ...formData, phone };
+
   if (!isSlotBookable(slot, new Date(), currentPolicy)) {
     throw new Error(slotPolicyError(currentPolicy));
   }

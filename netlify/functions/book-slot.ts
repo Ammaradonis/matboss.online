@@ -6,8 +6,8 @@ import { bookingAlert, notifyAdmin } from './lib/admin-alerts';
 import { DEFAULT_AVAILABILITY, loadAvailability } from './lib/availability-store';
 import { existingReservation, reserveCall, type BookerProfile } from './lib/booking-store';
 import { inferDiscipline, isDiscipline } from '../../src/lib/bookingProof';
+import { BOOKING_PHONE_ERROR, normalizeBookingPhone } from '../../src/lib/bookingPhone';
 
-const PHONE_PATTERN = /^\d{10}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const headers = { 'Content-Type': 'application/json' };
@@ -63,9 +63,11 @@ export default async (req: Request, context: Context) => {
       return json(400, { error: 'Missing required fields' });
     }
 
-    if (!PHONE_PATTERN.test(String(phone))) {
-      return json(400, { error: 'Phone must be exactly 10 digits with no parentheses, country codes, spaces, or hyphens.' });
+    const normalizedPhone = normalizeBookingPhone(phone, body.phone_country === 'GB' ? 'GB' : 'US');
+    if (!normalizedPhone) {
+      return json(400, { error: BOOKING_PHONE_ERROR });
     }
+    body.phone = normalizedPhone;
 
     const zone = wireZone(body.slot_format);
     const requestId = typeof body.request_id === 'string' && REQUEST_ID.test(body.request_id)

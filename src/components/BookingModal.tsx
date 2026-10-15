@@ -4,8 +4,8 @@ import type { BookingFormData, BookingConfirmation } from '../types';
 import { bookSlot } from '../lib/api';
 import { describeTimeZone, formatClock, formatDateLabel, type VisitorSlot } from '../lib/timezone';
 import { DISCIPLINES } from '../lib/bookingProof';
-
-const PHONE_PATTERN = /^\d{10}$/;
+import { fetchVisitorGeo } from '../lib/visitorGeo';
+import { BOOKING_PHONE_ERROR, normalizeBookingPhone, phoneCountryForVisitor, phoneCountryFromInput, type BookingPhoneCountry } from '../lib/bookingPhone';
 
 interface Props {
   active: boolean;
@@ -33,7 +33,19 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<BookingPhoneCountry>('US');
+  const [phoneError, setPhoneError] = useState('');
+  const phoneEdited = useRef(false);
+  const phoneRef = useRef<HTMLInputElement>(null);
   const schoolNameRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchVisitorGeo().then((geo) => {
+      if (!cancelled && !phoneEdited.current) setPhoneCountry(phoneCountryForVisitor(geo?.country));
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -51,9 +63,11 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
   }
 
   function updatePhone(value: string) {
-    if (/^\d{0,10}$/.test(value)) {
-      update('phone', value);
-    }
+    phoneEdited.current = true;
+    update('phone', value);
+    setPhoneError('');
+    const explicitCountry = phoneCountryFromInput(value);
+    if (explicitCountry) setPhoneCountry(explicitCountry);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -65,14 +79,16 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
       return;
     }
 
-    if (!PHONE_PATTERN.test(form.phone)) {
-      setError('Phone must be exactly 10 digits with no parentheses, country codes, spaces, or hyphens.');
+    const phone = normalizeBookingPhone(form.phone, phoneCountry);
+    if (!phone) {
+      setPhoneError(BOOKING_PHONE_ERROR);
+      phoneRef.current?.focus();
       return;
     }
 
     setSubmitting(true);
     try {
-      const confirmation = await bookSlot(slot, form, timezone);
+      const confirmation = await bookSlot(slot, { ...form, phone }, timezone);
       onComplete(confirmation);
     } catch (err: any) {
       setError(err.message || 'Booking failed. Please try again.');
@@ -202,30 +218,51 @@ export default function BookingModal({ active, slot, timezone, onClose, onComple
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+              <label htmlFor="booking-phone" className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
                 Phone <span className="text-dojo-red">*</span>
               </label>
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={(e) => updatePhone(e.target.value)}
-                placeholder="5555550100"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                pattern="[0-9]{10}"
-                minLength={10}
-                maxLength={10}
-                aria-describedby="phone-requirements"
-                title="Enter exactly 10 digits with no parentheses, country codes, spaces, or hyphens."
-                className="w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
-                           text-white text-sm placeholder:text-gray-600
-                           focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30
-                           transition-colors"
-                required
-              />
+              <div className="flex gap-2">
+                <select
+                  aria-label="Phone country code"
+                  autoComplete="tel-country-code"
+                  value={phoneCountry}
+                  onChange={(e) => {
+                    phoneEdited.current = true;
+                    const existingPhone = normalizeBookingPhone(form.phone, phoneCountry);
+                    if (existingPhone && phoneCountryFromInput(form.phone)) {
+                      update('phone', existingPhone.replace(/^\+(?:44|1)/, ''));
+                    }
+                    setPhoneCountry(e.target.value as BookingPhoneCountry);
+                    setPhoneError('');
+                  }}
+                  className="shrink-0 bg-dojo-carbon border border-white/10 rounded-lg px-2 py-2.5 text-white text-sm
+                             focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30"
+                >
+                  <option value="US">U.S. +1</option>
+                  <option value="GB">UK +44</option>
+                </select>
+                <input
+                  ref={phoneRef}
+                  id="booking-phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={(e) => updatePhone(e.target.value)}
+                  placeholder={phoneCountry === 'GB' ? '07700 900123' : '(415) 555-0123'}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  aria-invalid={Boolean(phoneError)}
+                  aria-describedby={phoneError ? 'phone-error' : 'phone-requirements'}
+                  className="min-w-0 w-full bg-dojo-carbon border border-white/10 rounded-lg px-3 py-2.5
+                             text-white text-sm placeholder:text-gray-600
+                             focus:border-dojo-red/50 focus:outline-none focus:ring-1 focus:ring-dojo-red/30
+                             transition-colors"
+                  required
+                />
+              </div>
               <p id="phone-requirements" className="mt-1.5 text-[10px] leading-relaxed text-gray-500 sm:text-[11px]">
-                Enter exactly 10 digits with no parentheses, country codes, spaces, or hyphens.
+                {phoneCountry === 'GB' ? 'With or without the leading 0. Spaces and brackets are fine.' : 'Include your area code. Spaces, brackets and dashes are fine.'}
               </p>
+              {phoneError && <p id="phone-error" role="alert" className="mt-1.5 text-xs text-dojo-red">{phoneError}</p>}
             </div>
           </div>
 

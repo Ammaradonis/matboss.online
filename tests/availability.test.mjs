@@ -198,6 +198,24 @@ test('Saved hours reach the homepage in UTC, and bookings validate against them'
   assert.equal((await bookSlot(post(booking({ id: slots[0].id + 100 })), {})).status, 404, '10:00 is not on the schedule');
 });
 
+test('Booking endpoint accepts U.S./UK numbers and rejects invalid phone payloads before reserving a slot', async () => {
+  await save(schedule());
+  const { slots } = await slotsFor(2027, 1);
+  for (const phone of ['123', '+4915123456789', '+44007700900123', '4155550123 ext 4', 4155550123]) {
+    const response = await bookSlot(post(booking(slots[0], { phone })), {});
+    assert.equal(response.status, 400, String(phone));
+    assert.match((await response.json()).error, /complete U.S. or UK phone number/);
+  }
+  const formats = [
+    { phone: '+447700900123' }, { phone: '+14155550123' },
+    { phone: '+44 (0)7700 900123' }, { phone: '(415) 555-0123' },
+    { phone: '07700 900123', phone_country: 'GB' },
+  ];
+  for (const [index, fields] of formats.entries()) {
+    assert.equal((await bookSlot(post(booking(slots[index], fields)), {})).status, 201, fields.phone);
+  }
+});
+
 test('Minimum notice and the booking window apply to the calendar and to booking', async () => {
   await save(schedule({ weekly_schedule: week([{ start: '00:00', end: '24:00' }]), slot_duration_minutes: 60, min_notice_hours: 48, booking_window_days: 3 }));
   const now = Date.now();
