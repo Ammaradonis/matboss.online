@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadPayPalSdk, paypalApi, type CardFieldsInstance, type PayPalAttempt, type PayPalCheckoutState } from '../../lib/paypal';
+import { loadPayPalSdk, paypalApi, type CardFieldsInstance, type PayPalCardAccess, type PayPalCheckoutState } from '../../lib/paypal';
 
 interface Props {
   checkout: PayPalCheckoutState;
-  attempt: PayPalAttempt;
+  checkoutId: string;
+  /** Owner checkout token, or the shared payment link token for this checkout. */
+  access: PayPalCardAccess;
   symbol: string;
+  amounts?: { setupDisplay: string; monthlyDisplay: string; totalDisplay: string };
   onResult: (state: PayPalCheckoutState) => void;
 }
 
@@ -22,16 +25,22 @@ const fieldStyle = {
 
 const fieldLabels = { name: 'Name on card', number: 'Card number', expiry: 'Expiry', cvv: 'Security code' } as const;
 
-export default function PayPalPaymentForm({ checkout, attempt, symbol, onResult }: Props) {
+export default function PayPalPaymentForm({ checkout, checkoutId, access, symbol, amounts, onResult }: Props) {
   const containers = useRef<Record<string, HTMLDivElement | null>>({});
   const fields = useRef<CardFieldsInstance | null>(null);
   const result = useRef(onResult);
   result.current = onResult;
+  // The access object is rebuilt on every parent render; keep the latest one in
+  // a ref and key the SDK effect on the credential itself.
+  const accessRef = useRef(access);
+  accessRef.current = access;
+  const accessKey = 'linkToken' in access ? `link:${access.linkToken}` : `checkout:${access.checkoutToken}`;
   const failure = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const totals = amounts ?? { setupDisplay: `${symbol}119`, monthlyDisplay: `${symbol}197`, totalDisplay: `${symbol}316` };
 
   useEffect(() => {
     let disposed = false;
@@ -44,12 +53,12 @@ export default function PayPalPaymentForm({ checkout, attempt, symbol, onResult 
         const cardFields = paypal.CardFields({
           style: fieldStyle,
           createOrder: async () => {
-            const { orderId } = await paypalApi<{ orderId: string }>('paypal-card-order', { ...attempt, action: 'create' });
+            const { orderId } = await paypalApi<{ orderId: string }>('paypal-card-order', { ...accessRef.current, checkoutId, action: 'create' });
             return orderId;
           },
           onApprove: async ({ orderID }) => {
             try {
-              result.current(await paypalApi('paypal-card-order', { ...attempt, action: 'capture', orderId: orderID }));
+              result.current(await paypalApi('paypal-card-order', { ...accessRef.current, checkoutId, action: 'capture', orderId: orderID }));
             } catch (err) {
               failure.current = err instanceof Error ? err.message : 'Your card could not be charged. Please try again.';
               throw err;
@@ -79,7 +88,7 @@ export default function PayPalPaymentForm({ checkout, attempt, symbol, onResult 
       }
     })();
     return () => { disposed = true; };
-  }, [checkout.clientId, checkout.currency, attempt, retry]);
+  }, [checkout.clientId, checkout.currency, checkoutId, accessKey, retry]);
 
   const pay = async () => {
     const cardFields = fields.current;
@@ -112,7 +121,7 @@ export default function PayPalPaymentForm({ checkout, attempt, symbol, onResult 
         <div className="grid grid-cols-2 gap-3">{cardField('expiry')}{cardField('cvv')}</div>
         <button type="button" onClick={() => { void pay(); }} disabled={paying || loading}
           className="mt-2 w-full rounded-xl bg-dojo-red py-3.5 text-lg font-heading tracking-wider text-white transition-all hover:bg-dojo-crimson disabled:opacity-50">
-          {paying ? 'Processing payment…' : `Pay ${symbol}316 & Start Subscription`}
+          {paying ? 'Processing payment…' : `Pay ${totals.totalDisplay} & Start Subscription`}
         </button>
       </div>
       {error && (
@@ -123,8 +132,8 @@ export default function PayPalPaymentForm({ checkout, attempt, symbol, onResult 
       )}
       <p className="mt-4 text-[11px] leading-relaxed text-gray-500">
         Card details are entered in PayPal-secured fields and processed by PayPal. No PayPal account is needed.
-        By paying you authorize a one-time {symbol}119 setup fee and the first {symbol}197 month ({symbol}316 today),
-        then {symbol}197 charged to this card each month until canceled.
+        By paying you authorize a one-time {totals.setupDisplay} setup fee and the first {totals.monthlyDisplay} month ({totals.totalDisplay} today),
+        then {totals.monthlyDisplay} charged to this card each month until canceled.
       </p>
     </div>
   );

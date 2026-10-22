@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, mock, test } from 'node:test';
-import { randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomUUID, scryptSync } from 'node:crypto';
 import { build } from 'esbuild';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -11,7 +11,7 @@ Object.assign(process.env, {
 });
 const db = new PGlite();
 globalThis.__paypalTestDb = db;
-let create, cardOrder, verify, webhook, renewals, auth;
+let create, cardOrder, verify, webhook, renewals, auth, paymentLink;
 const orders = new Map();
 const captures = new Map();
 const requestResults = new Map();
@@ -62,6 +62,7 @@ before(async () => {
   webhook = (await load('netlify/functions/paypal-webhook.ts')).default;
   renewals = (await load('netlify/functions/paypal-renewals.ts')).default;
   auth = (await load('netlify/functions/auth.ts')).default;
+  paymentLink = (await load('netlify/functions/payment-link.ts')).default;
   await db.exec(`CREATE TABLE users (user_id UUID PRIMARY KEY, email TEXT UNIQUE, owner_name TEXT, phone TEXT,
     password_hash TEXT, email_verified_at TIMESTAMPTZ, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`);
   mock.method(globalThis, 'fetch', async (input, options = {}) => {
@@ -341,4 +342,63 @@ test('A canceled card subscription does not hide an active Stripe membership', a
   assert.equal(canceled.membership.active, false); assert.equal(canceled.membership.status, 'cancelled');
   await renewals();
   assert.equal(calls.filter(c => c.body?.payment_source?.card?.vault_id).length, 0, 'Canceled subscriptions are never charged');
+});
+
+const recordLink = token => db.query('SELECT * FROM payment_links WHERE token_hash = $1', [createHash('sha256').update(token).digest('hex')]);
+const linkRequest = token => new Request(`https://checkout.example.invalid/.netlify/functions/payment-link?token=${token}`);
+
+test('The card form mints one shareable link that pays the same checkout', async () => {
+  const { body, opened } = await startCheckout();
+  const token = new URL(opened.paymentLink.url).pathname.split('/').pop();
+  assert.match(token, /^[0-9a-f]{64}$/);
+  const link = (await recordLink(token)).rows[0];
+  assert.equal(link.provider, 'paypal');
+  assert.equal(link.paypal_checkout_id, body.checkoutId);
+  assert.equal(link.status, 'OPEN');
+  assert.equal(link.profile.email, profile.email);
+  assert.notEqual(link.token_hash, token);
+
+  const resolved = await json(await paymentLink(linkRequest(token), {}));
+  assert.equal(resolved.status, 'open');
+  assert.equal(resolved.paypal.checkoutId, body.checkoutId);
+  assert.equal(resolved.paypal.currency, 'USD');
+  assert.equal(resolved.amount.totalDisplay, '$316');
+  assert.equal(resolved.profile.school_name, profile.school_name);
+  assert(!JSON.stringify(resolved).includes(token));
+
+  const orderId = (await json(await cardOrder(post({ checkoutId: body.checkoutId, linkToken: token, action: 'create' }), {}))).orderId;
+  const captured = await json(await cardOrder(post({ checkoutId: body.checkoutId, linkToken: token, action: 'capture', orderId }), {}));
+  assert.equal(captured.status, 'succeeded');
+  assert.equal((await recordLink(token)).rows[0].status, 'PAID');
+
+  // A paid link cannot open another charge, and it resolves as paid.
+  assert.equal((await cardOrder(post({ checkoutId: body.checkoutId, linkToken: token, action: 'create' }), {})).status, 409);
+  const settled = await json(await paymentLink(linkRequest(token), {}));
+  assert.equal(settled.status, 'paid');
+  assert.ok(settled.paidAt);
+  assert.equal(settled.clientSecret, undefined);
+});
+test('A shareable link is bound to its checkout, expires, and rejects bad tokens', async () => {
+  const { body, opened } = await startCheckout();
+  const token = new URL(opened.paymentLink.url).pathname.split('/').pop();
+  const other = (await startCheckout('uk')).body;
+
+  assert.equal((await cardOrder(post({ checkoutId: other.checkoutId, linkToken: token, action: 'create' }), {})).status, 403);
+  assert.equal((await cardOrder(post({ checkoutId: body.checkoutId, linkToken: 'not-a-token', action: 'create' }), {})).status, 400);
+
+  await db.query("UPDATE payment_links SET expires_at = NOW() - INTERVAL '1 minute' WHERE token_hash = $1",
+    [createHash('sha256').update(token).digest('hex')]);
+  const before = calls.length;
+  assert.equal((await cardOrder(post({ checkoutId: body.checkoutId, linkToken: token, action: 'create' }), {})).status, 410);
+  assert.equal(calls.length, before, 'An expired link never calls PayPal');
+  assert.equal((await paymentLink(linkRequest(token), {})).status, 410);
+});
+
+test('An account whose verification email failed still pays but gets no shareable link', async () => {
+  await db.query("UPDATE users SET email_verified_at = NULL, status = 'email_delivery_failed'");
+  const { opened } = await startCheckout();
+  assert.equal(opened.status, 'payment_required');
+  assert.equal(opened.paymentLink, undefined);
+  const table = (await db.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'payment_links'`)).rows;
+  if (table.length) assert.equal((await db.query('SELECT * FROM payment_links')).rows.length, 0);
 });

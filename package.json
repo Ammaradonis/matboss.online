@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test:checkout": "node --test tests/checkout-regressions.test.mjs",
+    "test:links": "node --test tests/payment-links.test.mjs",
     "test:paypal": "node --test tests/paypal-checkout.test.mjs",
     "test:alerts": "node --test tests/admin-alerts.test.mjs",
     "test:availability": "node --test tests/availability.test.mjs",

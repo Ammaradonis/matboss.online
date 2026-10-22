@@ -1,6 +1,8 @@
 import './envLoader';
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
+import pool from './db';
+import { createPaymentLink } from './lib/payment-links';
 
 const headers = { 'Content-Type': 'application/json' };
 
@@ -227,8 +229,46 @@ export default async (req: Request, _context: Context) => {
       description: plan.description,
     });
 
+    // The payment form is about to render, which is the moment a shareable
+    // payment link makes sense: the account exists and is verified, so the
+    // recipient only ever enters payment details. A failure here must never
+    // block the buyer's own checkout.
+    let paymentLink: { url: string; expiresAt: string } | null = null;
+    try {
+      const account = (await pool.query<{ user_id: string; email_verified_at: Date | null }>(
+        'SELECT user_id, email_verified_at FROM users WHERE email = $1',
+        [String(email).trim().toLowerCase()],
+      )).rows[0];
+
+      if (account?.email_verified_at) {
+        paymentLink = await createPaymentLink(req, {
+          provider: 'stripe',
+          plan: plan.key,
+          userId: account.user_id,
+          stripePaymentIntentId: paymentIntent.id,
+          profile: {
+            school_name: String(school_name).trim(),
+            owner_name: String(owner_name).trim(),
+            email: String(email).trim().toLowerCase(),
+            phone: String(phone).trim(),
+            num_students: String(num_students).trim(),
+            current_software: String(current_software).trim(),
+            monthly_trial_volume: String(monthly_trial_volume || '').trim(),
+            no_show_rate: String(no_show_rate || '').trim(),
+            student_value: String(student_value || '').trim(),
+            student_lifetime_months: String(student_lifetime_months || '').trim(),
+          },
+        });
+      }
+    } catch (error: any) {
+      console.error('Payment link creation failed:', error?.message || 'unknown error');
+    }
+
     return new Response(
-      JSON.stringify({ clientSecret: paymentIntent.client_secret }),
+      JSON.stringify({
+        clientSecret: paymentIntent.client_secret,
+        ...(paymentLink ? { paymentLink } : {}),
+      }),
       { status: 200, headers },
     );
   } catch (err: any) {

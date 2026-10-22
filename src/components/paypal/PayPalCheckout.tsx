@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { grantOnboardingAccess, readLeadDiagnostic } from '../../lib/onboarding';
+import { readStoredPaymentLink, writeStoredPaymentLink, type StoredPaymentLink } from '../../lib/paymentLink';
 import { newPayPalAttempt, paypalApi, PAYPAL_PRICING, type PayPalAttempt, type PayPalCheckoutState, type PayPalMarket, type PayPalProfile } from '../../lib/paypal';
 import PayPalPaymentForm from './PayPalPaymentForm';
+import SharePaymentLinkPanel from '../pricing/SharePaymentLinkPanel';
 
 const emptyProfile: PayPalProfile = {
   school_name: '', owner_name: '', email: '', phone: '', num_students: '', current_software: '',
@@ -23,9 +25,15 @@ function initialProfile(key: string): PayPalProfile {
 export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarket }) {
   const pricing = PAYPAL_PRICING[market];
   const attemptKey = `${pricing.storageKey}-attempt`;
+  const paylinkKey = `${pricing.storageKey}-paylink`;
   const navigate = useNavigate();
   const [profile, setProfile] = useState(() => initialProfile(pricing.storageKey));
   const [attempt, setAttempt] = useState<PayPalAttempt | null>(() => stored(attemptKey));
+  // The link is minted with the checkout; remembering it keeps the same URL on
+  // screen after a reload instead of minting a second one.
+  const [paymentLink, setPaymentLink] = useState<StoredPaymentLink | null>(
+    () => readStoredPaymentLink(paylinkKey, stored<PayPalAttempt>(attemptKey)?.checkoutId),
+  );
   const [checkout, setCheckout] = useState<PayPalCheckoutState | null>(null);
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -48,6 +56,11 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
   const applyCheckout = useCallback((state: PayPalCheckoutState) => {
     if (state.currency !== pricing.currency) throw new Error('This checkout belongs to a different currency.');
     setCheckout(state);
+    if (state.paymentLink && state.subscriptionId) {
+      const link = { url: state.paymentLink.url, expiresAt: state.paymentLink.expiresAt };
+      setPaymentLink({ checkoutId: state.subscriptionId, ...link });
+      writeStoredPaymentLink(paylinkKey, state.subscriptionId, link);
+    }
     if (state.status === 'succeeded' && state.profile && !navigated.current) {
       navigated.current = true;
       grantOnboardingAccess({ ...state.profile, payment_status: 'success', payment_source: 'paypal',
@@ -56,7 +69,7 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
     }
     if (state.status === 'stopped') setNotice('This subscription is canceled or suspended. Contact support if you need help restoring it.');
     if (state.status === 'succeeded' || state.status === 'stopped') setPolling(false);
-  }, [navigate, pricing.currency]);
+  }, [navigate, paylinkKey, pricing.currency]);
 
   const checkStatus = useCallback(async () => {
     if (!attempt || inFlight.current) return;
@@ -204,11 +217,15 @@ export default function PayPalCheckout({ market = 'us' }: { market?: PayPalMarke
               </form>
               {checkout?.subscriptionId && attempt && <div ref={panel} className="px-4 pb-6 sm:px-6" id="paypal-payment">
                 <div className="border-t border-white/5 pt-6"><p className="mb-4 text-xs font-mono uppercase tracking-widest text-dojo-gold">Secure Card Payment</p>
-                  {checkout.status === 'payment_required' && <PayPalPaymentForm checkout={checkout} attempt={attempt} symbol={pricing.symbol} onResult={onPaymentResult} />}
+                  {checkout.status === 'payment_required' && <PayPalPaymentForm checkout={checkout} checkoutId={attempt.checkoutId}
+                    access={{ checkoutToken: attempt.checkoutToken }} symbol={pricing.symbol} onResult={onPaymentResult} />}
                   {checkout.status === 'processing' && <div role="status" className="rounded-xl border border-dojo-gold/30 bg-dojo-gold/10 p-4 text-sm leading-relaxed text-gray-300">
                     Your card payment is being confirmed. Onboarding starts as soon as the {pricing.symbol}316 payment clears. You can check again here without being charged twice.
                   </div>}
                   {checkout.status === 'processing' && <button type="button" disabled={busy} onClick={() => { void checkStatus(); }} className="mt-4 w-full rounded-xl border border-white/10 px-4 py-3 text-sm text-white hover:bg-white/5 disabled:opacity-50">{busy ? 'Checking payment…' : 'Check payment status'}</button>}
+                  {checkout.status === 'payment_required' && paymentLink?.checkoutId === checkout.subscriptionId && (
+                    <SharePaymentLinkPanel url={paymentLink.url} expiresAt={paymentLink.expiresAt} className="mt-4" />
+                  )}
                 </div>
               </div>}
             </div>

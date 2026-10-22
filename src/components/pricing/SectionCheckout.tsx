@@ -1,65 +1,16 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
-import type { Appearance, PaymentIntent } from '@stripe/stripe-js';
+import type { PaymentIntent } from '@stripe/stripe-js';
 import StripePaymentForm from './StripePaymentForm';
+import SharePaymentLinkPanel from './SharePaymentLinkPanel';
+import { stripeAppearance, stripePromise } from '../../lib/stripeClient';
+import type { PaymentLinkInfo } from '../../lib/paymentLink';
 import {
   grantOnboardingAccess,
   PRICING_CHECKOUT_STORAGE_KEY,
   readLeadDiagnostic,
 } from '../../lib/onboarding';
-
-const stripePromise = loadStripe(import.meta.env.VITE_PUBLISHABLE_KEY);
-
-const stripeAppearance: Appearance = {
-  theme: 'night',
-  variables: {
-    colorPrimary: '#2563eb',
-    colorBackground: '#1a1a1a',
-    colorText: '#ffffff',
-    colorTextSecondary: '#9ca3af',
-    colorTextPlaceholder: '#4b5563',
-    colorDanger: '#f87171',
-    fontFamily: '"Inter", system-ui, sans-serif',
-    borderRadius: '12px',
-    spacingUnit: '4px',
-    fontSizeBase: '14px',
-  },
-  rules: {
-    '.Input': {
-      backgroundColor: '#1a1a1a',
-      border: '1px solid rgba(255,255,255,0.1)',
-      boxShadow: 'none',
-      padding: '12px 16px',
-    },
-    '.Input:focus': {
-      border: '1px solid #2563eb',
-      boxShadow: '0 0 0 2px rgba(37,99,235,0.15)',
-    },
-    '.Label': {
-      fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-      fontSize: '10px',
-      textTransform: 'uppercase',
-      letterSpacing: '0.1em',
-      color: '#6b7280',
-    },
-    '.Tab': {
-      backgroundColor: '#111111',
-      border: '1px solid rgba(255,255,255,0.05)',
-      color: '#9ca3af',
-    },
-    '.Tab--selected': {
-      backgroundColor: '#1a1a1a',
-      border: '1px solid #2563eb',
-      color: '#ffffff',
-    },
-    '.Tab:hover': {
-      backgroundColor: '#1a1a1a',
-      color: '#ffffff',
-    },
-  },
-};
 
 interface CheckoutFormData {
   school_name: string;
@@ -274,6 +225,15 @@ function getReturnClientSecret(): string | null {
   return new URLSearchParams(window.location.search).get('payment_intent_client_secret');
 }
 
+// The shareable link is minted server-side when the payment form renders; a
+// malformed payload must not break the checkout the buyer is looking at.
+function readPaymentLinkInfo(value: unknown): PaymentLinkInfo | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as { url?: unknown; expiresAt?: unknown };
+  if (typeof candidate.url !== 'string' || !/^https?:\/\//.test(candidate.url)) return null;
+  return { url: candidate.url, expiresAt: typeof candidate.expiresAt === 'string' ? candidate.expiresAt : '' };
+}
+
 function readStoredFormData(storageKey: string): CheckoutFormData {
   const diagnostic = readLeadDiagnostic();
 
@@ -351,6 +311,7 @@ export default function SectionCheckout({ plan = 'us' }: SectionCheckoutProps) {
   const [formData, setFormData] = useState<CheckoutFormData>(() => readStoredFormData(checkoutPlan.storageKey));
   const [errors, setErrors] = useState<Partial<CheckoutFormData>>({});
   const [clientSecret, setClientSecret] = useState<string | null>(returnClientSecret);
+  const [paymentLink, setPaymentLink] = useState<PaymentLinkInfo | null>(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentState, setPaymentState] = useState<CheckoutCompletionState>(null);
@@ -616,8 +577,9 @@ export default function SectionCheckout({ plan = 'us' }: SectionCheckoutProps) {
         throw new Error(err.error || 'Payment setup failed');
       }
 
-      const { clientSecret: secret } = await res.json();
+      const { clientSecret: secret, paymentLink: newPaymentLink } = await res.json();
       setClientSecret(secret);
+      setPaymentLink(readPaymentLinkInfo(newPaymentLink));
     } catch (err: any) {
       setPaymentError(err.message || 'Something went wrong. Please try again.');
     } finally {
@@ -1119,6 +1081,14 @@ export default function SectionCheckout({ plan = 'us' }: SectionCheckoutProps) {
                         }}
                       />
                     </Elements>
+
+                    {paymentLink && (
+                      <SharePaymentLinkPanel
+                        url={paymentLink.url}
+                        expiresAt={paymentLink.expiresAt}
+                        className="mt-4"
+                      />
+                    )}
 
                     <div className="mt-4 rounded-xl border border-white/5 bg-dojo-carbon/50 p-4 lg:hidden">
                       <div className="mb-2 flex items-center justify-between text-sm">

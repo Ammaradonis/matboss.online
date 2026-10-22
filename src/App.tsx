@@ -23,6 +23,7 @@ const CaPricingPage = lazy(() => import('./pages/CaPricingPage'));
 const EuPricingPage = lazy(() => import('./pages/EuPricingPage'));
 const PayPalPricingPage = lazy(() => import('./pages/PayPalPricingPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const PayLinkPage = lazy(() => import('./pages/PayLinkPage'));
 const BankTransferPage = lazy(() => import('./pages/BankTransferPage'));
 const AvailabilityConfigPage = lazy(() => import('./pages/AvailabilityConfigPage'));
 
@@ -45,6 +46,7 @@ export default function App() {
       <Route path="/ca-pricing" element={<CaPricingPage />} />
       <Route path="/eu-pricing" element={<EuPricingPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
+      <Route path="/pay/:token" element={<PayLinkPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/bank-transfer" element={<BankTransferPage />} />
       <Route path="/terms" element={<TermsOfServicePage />} />

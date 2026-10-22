@@ -5,6 +5,9 @@ import {
   authenticationAllowed, initialOrderBody, isCardDecline, PAYPAL_MARKETS, paypalConfig, paypalFailure, paypalJson, paypalRequest,
 } from './lib/paypal';
 import {
+  getPaymentLink, markPaymentLinkPaid, paymentLinkExpired, validPaymentLinkToken, type PaymentLinkRow,
+} from './lib/payment-links';
+import {
   checkoutPublicState, ensurePayPalTables, getPayPalCheckout, PAID_STATUSES, recordInitialOrder, syncPayPalCheckout,
   tokenMatches, validCheckoutCredentials, validOrderId, type PayPalCheckout,
 } from './lib/paypal-store';
@@ -14,16 +17,35 @@ const PAYABLE = ['OPEN', 'DECLINED', 'CREATING', 'APPROVAL_PENDING'];
 
 // Card checkout for the initial setup fee + first month, driven by PayPal's
 // hosted card fields: action "create" opens a PayPal order for the server's
-// own amount, action "capture" charges the card the buyer entered.
+// own amount, action "capture" charges the card the buyer entered. The card
+// can be entered by the account owner (checkoutToken) or by whoever holds the
+// shared payment link (linkToken), which is the same checkout and order.
 export default async (req: Request, _context: Context) => {
   if (req.method !== 'POST') return paypalJson(405, { error: 'Method not allowed' });
   const body = await req.json().catch(() => null);
-  if (!validCheckoutCredentials(body?.checkoutId, body?.checkoutToken)) return paypalJson(400, { error: 'Invalid checkout details.' });
+  const linkToken = typeof body?.linkToken === 'string' ? body.linkToken : '';
+  if (linkToken ? !validPaymentLinkToken(linkToken) : !validCheckoutCredentials(body?.checkoutId, body?.checkoutToken)) {
+    return paypalJson(400, { error: 'Invalid checkout details.' });
+  }
   try {
     const config = paypalConfig();
     await ensurePayPalTables();
-    let checkout = await getPayPalCheckout(body.checkoutId);
-    if (!checkout || !tokenMatches(checkout, body.checkoutToken)) return paypalJson(403, { error: 'This checkout could not be verified.' });
+    let checkout: PayPalCheckout | undefined;
+    let link: PaymentLinkRow | undefined;
+    if (linkToken) {
+      link = await getPaymentLink(linkToken);
+      if (!link || link.provider !== 'paypal' || !link.paypal_checkout_id || link.paypal_checkout_id !== body?.checkoutId) {
+        return paypalJson(403, { error: 'This payment link could not be verified.' });
+      }
+      if (link.status === 'REVOKED' || link.status === 'EXPIRED' || paymentLinkExpired(link)) {
+        return paypalJson(410, { error: 'This payment link has expired. Ask the school owner for a new one.' });
+      }
+      checkout = await getPayPalCheckout(link.paypal_checkout_id);
+    } else {
+      checkout = await getPayPalCheckout(body.checkoutId);
+      if (!checkout || !tokenMatches(checkout, body.checkoutToken)) checkout = undefined;
+    }
+    if (!checkout) return paypalJson(403, { error: 'This checkout could not be verified.' });
     const state = (row: PayPalCheckout) => paypalJson(200, {
       ...checkoutPublicState(row), clientId: config.clientId, currency: PAYPAL_MARKETS[row.market].currency, mode: config.mode,
     });
@@ -67,6 +89,7 @@ export default async (req: Request, _context: Context) => {
         }
       }
       const result = await recordInitialOrder(checkout, order);
+      if (link && PAID_STATUSES.includes(result.status)) await markPaymentLinkPaid(link.link_id);
       if (result.status === 'DECLINED') return paypalJson(402, { error: DECLINED });
       return state(result);
     }

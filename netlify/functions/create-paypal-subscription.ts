@@ -3,6 +3,7 @@ import type { Context } from '@netlify/functions';
 import pool from './db';
 import { verifyPassword } from './lib/password';
 import { PAYPAL_MARKETS, paypalConfig, paypalFailure, paypalJson, resolvePayPalMarket } from './lib/paypal';
+import { createPaymentLink } from './lib/payment-links';
 import { checkoutPublicState, ensurePayPalTables, getPayPalCheckout, hashCheckoutToken, syncPayPalCheckout, tokenMatches, validCheckoutCredentials } from './lib/paypal-store';
 
 const requiredFields = ['school_name', 'owner_name', 'email', 'phone', 'num_students', 'current_software'] as const;
@@ -46,6 +47,31 @@ export default async (req: Request, _context: Context) => {
     } else {
       checkout = await syncPayPalCheckout(checkout);
     }
-    return paypalJson(200, { ...checkoutPublicState(checkout), clientId: config.clientId, currency: PAYPAL_MARKETS[market].currency, mode: config.mode });
+    // The card form is about to render for a verified account, so sharing the
+    // payment is now a matter of sending the link. A link failure must never
+    // block the buyer's own checkout, and a settled or unverified checkout gets
+    // no new link.
+    const publicState = checkoutPublicState(checkout);
+    let paymentLink: { url: string; expiresAt: string } | null = null;
+    if (publicState.status === 'payment_required') {
+      try {
+        const verified = (await pool.query('SELECT email_verified_at FROM users WHERE user_id = $1', [checkout.user_id])).rows[0];
+        if (verified?.email_verified_at) {
+          paymentLink = await createPaymentLink(req, {
+            provider: 'paypal',
+            plan: market,
+            userId: checkout.user_id,
+            paypalCheckoutId: checkout.checkout_id,
+            profile: checkout.profile,
+          });
+        }
+      } catch (error: any) {
+        console.error('PayPal payment link creation failed:', error?.message || 'unknown error');
+      }
+    }
+    return paypalJson(200, {
+      ...publicState, clientId: config.clientId, currency: PAYPAL_MARKETS[market].currency, mode: config.mode,
+      ...(paymentLink ? { paymentLink } : {}),
+    });
   } catch (error) { return paypalFailure(error); }
 };

@@ -12,6 +12,9 @@ export interface PayPalProfile {
   student_lifetime_months: string;
 }
 export interface PayPalAttempt { checkoutId: string; checkoutToken: string; }
+// The card fields accept either the account owner's checkout token or the
+// token from the shareable payment link that was minted for the same checkout.
+export type PayPalCardAccess = { checkoutToken: string } | { linkToken: string };
 export interface PayPalCheckoutState {
   subscriptionId: string | null;
   status: 'succeeded' | 'processing' | 'payment_required' | 'stopped';
@@ -21,6 +24,7 @@ export interface PayPalCheckoutState {
   card?: { brand: string | null; last4: string };
   profile?: PayPalProfile;
   paidAt?: string;
+  paymentLink?: { url: string; expiresAt: string };
 }
 export const PAYPAL_PRICING = {
   us: {
