@@ -117,9 +117,9 @@ export default function ContentPage({ path }: { path: string }) {
         <Blocks blocks={content.blocks} />
       </article>
 
-      {/* Booking — every deep page carries its own #booking anchor */}
+      {/* BookingCalendar owns the #booking anchor; do not duplicate its id here. */}
       <div className="section-divider" />
-      <section id="booking" className="scroll-mt-28 px-4 py-16 md:py-20">
+      <section className="px-4 py-16 md:py-20">
         <div className="mx-auto max-w-xl">
           <div className="mb-5 text-center">
             <h2 className="mb-1 font-heading text-xl tracking-wider text-dojo-gold sm:text-2xl">
