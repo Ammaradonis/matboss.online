@@ -1,4 +1,5 @@
 import type { Context } from '@netlify/functions';
+import { V2_SITE_PAGES } from '../../src/data/sitePages';
 import {
   BLOG_LANGUAGE,
   BLOG_PUBLICATION_NAME,
@@ -67,6 +68,7 @@ export default async (_req: Request, _context: Context) => {
     buildStaticUrlEntry('/pricing-and-launch', '2026-10-06', 'monthly', '0.9'),
     buildStaticUrlEntry('/founder', '2026-10-06', 'monthly', '0.7'),
     buildStaticUrlEntry('/first-30-days', '2026-10-06', 'monthly', '0.7'),
+    ...V2_SITE_PAGES.map((page) => buildStaticUrlEntry(page.path, '2026-10-23', 'monthly', '0.8')),
     buildStaticUrlEntry('/news', latestNewsUpdate, 'daily', '0.95'),
     buildStaticUrlEntry('/terms', '2026-04-01', 'yearly', '0.3'),
     buildStaticUrlEntry('/privacy', '2026-04-01', 'yearly', '0.3'),

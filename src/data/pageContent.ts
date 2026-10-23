@@ -4,12 +4,11 @@ import type { PageContent } from './pages/types';
 export type { PageContent };
 
 /**
- * The nine deep pages, in navigation order.
+ * Original deep pages plus ten separately authored 2.0 editions.
  *
  * Each entry is the full page as data: SEO, hero, blocks. `ContentPage` renders
- * it. The copy here follows `biz-legacy-for-copy/PLAYBOOK.md` — blunt operator
- * voice, illustrative figures labelled as such, and no claim we cannot produce
- * a recording or a log for.
+ * it. Original copy stays in place; the new edition's lesson map and editorial
+ * boundaries are documented in `content/sales-pages-v2-editorial.md`.
  */
 import howItWorks from './pages/howItWorks';
 import missedCallRecovery from './pages/missedCallRecovery';
@@ -20,6 +19,7 @@ import keepsYourFrontDesk from './pages/keepsYourFrontDesk';
 import pricingAndLaunch from './pages/pricingAndLaunch';
 import founder from './pages/founder';
 import first30Days from './pages/first30Days';
+import { V2_CONTENT } from './pages/v2';
 
 export const PAGE_CONTENT: Record<string, PageContent> = {
   '/how-it-works': howItWorks,
@@ -31,6 +31,7 @@ export const PAGE_CONTENT: Record<string, PageContent> = {
   '/pricing-and-launch': pricingAndLaunch,
   '/founder': founder,
   '/first-30-days': first30Days,
+  ...V2_CONTENT,
 };
 
 export type { ContentBlock };

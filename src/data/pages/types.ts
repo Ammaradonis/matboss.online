@@ -18,5 +18,7 @@ export interface PageContent {
   seoDescription: string;
   /** FAQ entries that feed FAQPage schema. */
   faq?: { question: string; answer: string }[];
+  /** New editions keep the original route and copy intact. */
+  edition?: { originalPath: string; bookingTitle: string; bookingBody: string };
   blocks: ContentBlock[];
 }

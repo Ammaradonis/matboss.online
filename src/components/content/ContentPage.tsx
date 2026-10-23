@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../SEO';
 import SiteNav from '../SiteNav';
@@ -6,19 +7,21 @@ import BookingCalendar from '../BookingCalendar';
 import Blocks from './Blocks';
 import { useReveal } from '../../hooks/useReveal';
 import { PAGE_CONTENT } from '../../data/pageContent';
-import { SITE_PAGES } from '../../data/sitePages';
+import { SITE_PAGES, V2_SITE_PAGES } from '../../data/sitePages';
 
 /**
- * Renders any of the nine deep pages from `PAGE_CONTENT`.
+ * Renders the original deep pages and separate 2.0 editions from `PAGE_CONTENT`.
  *
  * Each page carries its own booking section so every route has a real
  * `#booking` anchor, the same one the homepage CTAs point at. The nav is
- * rendered here rather than inside the homepage so the links appear on all
- * nine routes.
+ * rendered here so both editions are reachable from every content route.
  */
 export default function ContentPage({ path }: { path: string }) {
   const content = PAGE_CONTENT[path];
   const containerRef = useReveal<HTMLDivElement>([path]);
+  useEffect(() => {
+    if (content?.edition && !window.location.hash) window.scrollTo(0, 0);
+  }, [path, content]);
 
   if (!content) {
     return (
@@ -36,8 +39,9 @@ export default function ContentPage({ path }: { path: string }) {
     );
   }
 
-  const index = SITE_PAGES.findIndex((p) => p.path === path);
-  const next = SITE_PAGES[(index + 1) % SITE_PAGES.length];
+  const sequence = content.edition ? V2_SITE_PAGES : SITE_PAGES;
+  const index = sequence.findIndex((p) => p.path === path);
+  const next = sequence[(index + 1) % sequence.length];
 
   return (
     <div ref={containerRef} className="min-h-screen bg-dojo-black dojo-mat-bg">
@@ -71,6 +75,12 @@ export default function ContentPage({ path }: { path: string }) {
               <li className="text-dojo-red">{content.label}</li>
             </ol>
           </nav>
+
+          {content.edition && (
+            <Link to={content.edition.originalPath} className="mb-5 block w-fit text-xs text-gray-400 underline underline-offset-4 hover:text-white">
+              Read the original version
+            </Link>
+          )}
 
           <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-dojo-red">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-dojo-red" />
@@ -113,11 +123,10 @@ export default function ContentPage({ path }: { path: string }) {
         <div className="mx-auto max-w-xl">
           <div className="mb-5 text-center">
             <h2 className="mb-1 font-heading text-xl tracking-wider text-dojo-gold sm:text-2xl">
-              Book Your Free Leakage Diagnosis Call
+              {content.edition?.bookingTitle ?? 'Book Your Free Leakage Diagnosis Call'}
             </h2>
             <p className="text-[11px] leading-relaxed text-gray-500 sm:text-xs">
-              30 minutes with Ammar Alkheder, Founder. Bring last week’s missed-call count, and we’ll show you
-              exactly where students are leaking.
+              {content.edition?.bookingBody ?? '30 minutes with Ammar Alkheder, Founder. Bring last week’s missed-call count, and we’ll show you exactly where students are leaking.'}
             </p>
           </div>
           <BookingCalendar />

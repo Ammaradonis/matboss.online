@@ -13,7 +13,7 @@ import RequireAdmin from './components/admin/RequireAdmin';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ContentPage from './components/content/ContentPage';
-import { SITE_PAGES } from './data/sitePages';
+import { SITE_PAGES, V2_SITE_PAGES } from './data/sitePages';
 
 // Load the Stripe checkout bundles only on their routes.
 const PricingPage = lazy(() => import('./pages/PricingPage'));
@@ -33,9 +33,9 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/homepage" element={<HomePage />} />
-      {/* The nine deep pages linked from the site nav. Order comes from SITE_PAGES. */}
-      {SITE_PAGES.map((page) => (
-        <Route key={page.path} path={page.path} element={<ContentPage path={page.path} />} />
+      {/* Preserve original routes; each 2.0 edition has its own URL. */}
+      {[...SITE_PAGES, ...V2_SITE_PAGES].map((page) => (
+        <Route key={page.path} path={page.path} element={<ContentPage key={page.path} path={page.path} />} />
       ))}
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/pricing" element={<PricingPage />} />

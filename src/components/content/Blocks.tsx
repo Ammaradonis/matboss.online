@@ -5,7 +5,7 @@ import RevenueCalculator from '../widgets/RevenueCalculator';
 import FrontDeskHours from '../widgets/FrontDeskHours';
 
 /**
- * Block model for the nine deep pages.
+ * Block model for the long-form sales pages and their new editions.
  *
  * The pages are long-form sales copy, so the content lives in `src/data/pages/`
  * as typed data and this file renders it. Adding a block type here makes it
@@ -91,8 +91,15 @@ export interface CtaBlock {
   kind: 'cta';
   title: string;
   body: string;
+  primary?: { href: string; label: string };
   /** Optional secondary link. */
   link?: { to: string; label: string };
+}
+
+export interface LinksBlock {
+  kind: 'links';
+  title: string;
+  items: { to: string; label: string }[];
 }
 
 export type ContentBlock =
@@ -105,7 +112,8 @@ export type ContentBlock =
   | StraightBlock
   | ChecklistBlock
   | WidgetBlock
-  | CtaBlock;
+  | CtaBlock
+  | LinksBlock;
 
 /* ──────────────────────────────────────────────
    Shared shells
@@ -164,6 +172,20 @@ export default function Blocks({ blocks }: { blocks: ContentBlock[] }) {
     <>
       {blocks.map((block, i) => {
         switch (block.kind) {
+          case 'links':
+            return (
+              <SectionShell key={i} title={block.title}>
+                <ul className="flex flex-wrap gap-3">
+                  {block.items.map((item) => (
+                    <li key={item.to}>
+                      <Link to={item.to} className="inline-block rounded-lg border border-white/15 px-4 py-3 text-sm text-gray-200 transition-colors hover:border-dojo-gold/50 hover:text-white">
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </SectionShell>
+            );
           case 'prose':
             return (
               <SectionShell key={i}>
@@ -360,10 +382,10 @@ export default function Blocks({ blocks }: { blocks: ContentBlock[] }) {
                   <p className="mx-auto mb-5 max-w-xl text-sm leading-relaxed text-gray-400">{block.body}</p>
                   <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <a
-                      href="#booking"
+                      href={block.primary?.href ?? '#booking'}
                       className="inline-flex items-center justify-center gap-2 rounded-lg bg-dojo-red px-6 py-3 font-heading text-sm tracking-wider text-white transition-colors hover:bg-dojo-crimson red-glow-hover"
                     >
-                      Book Your Free Diagnosis Call
+                      {block.primary?.label ?? 'Book Your Free Diagnosis Call'}
                     </a>
                     <Link
                       to={block.link?.to ?? '/how-it-works'}

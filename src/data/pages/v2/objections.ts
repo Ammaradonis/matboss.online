@@ -1,0 +1,24 @@
+import type { PageContent } from '../types';
+
+const page: PageContent = {
+  path: '/objections-v2', label: 'Straight Answers 2.0',
+  eyebrow: 'Before you trust the phone to us · 2.0',
+  h1: 'You Don’t Have to Believe the Pitch. You Can Test the Risk.',
+  lede: 'A previous service let you down. Parents matter too much to experiment casually. Or you simply cannot see why another subscription belongs in the budget. Each concern deserves a concrete check.',
+  chips: ['Bring the difficult question', 'Ask for a demonstration', 'Keep the decision yours'],
+  seoTitle: 'Straight Answers 2.0 — What to Check Before Buying MatBoss',
+  seoDescription: 'Turn concerns about AI phone handling into practical checks: voice, accuracy, handoffs, software compatibility, cost and leaving the service.',
+  edition: { originalPath: '/objections', bookingTitle: 'Bring the Reason You Would Say No', bookingBody: 'Spend your free diagnosis call on the concern that would stop the purchase. We’ll work through it directly.' },
+  blocks: [
+    { kind: 'prose', body: 'A promise that “this one is different” is not much use after a bad experience. If the last service booked the wrong class, the useful next step is a booking test. If parents complained about the voice, listen to a conversation you control. You should be able to describe what would change your mind before anyone asks for payment.' },
+    { kind: 'straight', objection: '“I won’t put an awkward conversation between a parent and my school.”', answer: 'Call the demo as a parent, not as a software evaluator. Interrupt, change your mind and ask for a person. Notice whether you get a useful answer and whether the AI identity is clear. Then test the configured version against your own school’s standards before launch. A polished sample alone cannot settle this concern.', verdict: 'Your test: would you be comfortable receiving this welcome?' },
+    { kind: 'straight', objection: '“The last service said it could book. It couldn’t.”', answer: 'Follow a test enquiry into the destination your staff actually check. Confirm the program, date and status. If a human still has to accept the time, that must be described as a request. We agree the booking or handoff arrangement for your software before treating it as ready.', verdict: 'Your test: show the result at the receiving end.' },
+    { kind: 'straight', objection: '“What happens when it gets a difficult question?”', answer: 'Choose an example from your school: a cancellation, a complaint or a request for a personal exception. Agree what information the agent can collect and who handles the rest. Test that boundary. An AI can make mistakes; the decision should account for how problems are found and corrected, as well as how routine enquiries work.', verdict: 'Your test: a clear boundary and a named recipient.' },
+    { kind: 'straight', objection: '“I can’t justify another monthly bill.”', answer: 'That can be a real budget constraint. Start with your current enquiry volume and the cost of the gap. Compare a conservative benefit with the first payment and ongoing fee. If there is too little demand, no room in class or no budget to carry the early period, waiting may be the sensible decision.', verdict: 'Your test: a credible benefit at a cost you can carry.' },
+    { kind: 'straight', objection: '“My team will end up fixing it all day.”', answer: 'Ask your front desk which tasks consume time today and what information they need from an enquiry. During setup, walk through a normal booking and an exception with them. If the proposed workflow simply creates another inbox nobody owns, revise it before launch.', verdict: 'Your test: less chasing, with clear responsibility for what remains.' },
+    { kind: 'straight', objection: '“I want to know how I leave before I start.”', answer: 'Review the month-to-month terms and cancellation process before paying. Also agree what happens to phone forwarding, outstanding enquiries and access to the information you need. Refund questions should be answered against the written terms, not a casual promise that everything is risk-free.', verdict: 'Your test: understand the operational exit as well as the billing.' },
+    { kind: 'callout', tone: 'neutral', title: '“I need to think” can have a useful next step', body: 'Write down what is still unknown. A voice question needs a call. A compatibility question needs a checked workflow. A budget question needs arithmetic. When those are answered, you can decide yes, no or later without another round of vague follow-up.' },
+    { kind: 'cta', title: 'Let’s Test the Part You Distrust Most', body: 'Bring the example that would make you reject the service. We’ll use it to decide whether MatBoss belongs on your school’s phone line.', primary: { href: '#booking', label: 'Discuss My Main Concern' }, link: { to: '/how-it-works-v2', label: 'See the setup and test process' } },
+  ],
+};
+export default page;

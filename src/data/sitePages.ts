@@ -73,3 +73,33 @@ export const SITE_PAGES: SitePageLink[] = [
     blurb: 'Week by week, what happens after you sign, and which numbers you see.',
   },
 ];
+
+const V2_BLURBS: Record<string, string> = {
+  '/how-it-works': 'Turn your school’s knowledge into a tested conversation and a clear next step.',
+  '/missed-call-recovery': 'Trace the enquiries you already earned before buying more traffic.',
+  '/no-show-recovery': 'Remove the practical obstacles between a booking and a first visit.',
+  '/revenue-math': 'Set a break-even target using contribution, cash timing and additional members.',
+  '/objections': 'Turn the reason you would say no into something you can test.',
+  '/keeps-your-front-desk': 'Give staff room to finish the conversation in front of them.',
+  '/pricing-and-launch': 'Agree the scope, dependencies and checks that make a launch date real.',
+  '/founder': 'The responsibility behind a service that answers in your school’s name.',
+  '/first-30-days': 'Gather the evidence you need for the next decision.',
+  '/pricing': 'Know the full first payment and give the monthly fee a useful job.',
+};
+
+/** Keep the original nine-page sequence intact; pair editions for navigation. */
+export const SALES_PAGE_PAIRS = [
+  ...SITE_PAGES,
+  { path: '/pricing', short: 'Pricing', label: 'Pricing', blurb: 'The offer, regional options and secure checkout.' },
+].map((original) => ({
+  original,
+  v2: {
+    ...original,
+    path: `${original.path}-v2`,
+    short: `${original.short} 2.0`,
+    label: `${original.short} 2.0`,
+    blurb: V2_BLURBS[original.path],
+  },
+}));
+
+export const V2_SITE_PAGES: SitePageLink[] = SALES_PAGE_PAIRS.map(({ v2 }) => v2);
