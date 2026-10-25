@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { SALES_PAGE_PAIRS } from '../data/sitePages';
+import { EDITION_NAMES, SALES_PAGE_EDITIONS } from '../data/sitePages';
 
-/** Ten topics, each with an original and a 2.0 edition, on every screen size. */
+/** Ten topics, each with an original, a 2.0 and a 3.0 edition, on every screen size. */
 export default function SiteNav() {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -31,7 +31,7 @@ export default function SiteNav() {
 
   const onHome = pathname === '/' || pathname === '/homepage';
   const bookingHref = onHome ? '#booking' : '/#booking';
-  const current = SALES_PAGE_PAIRS.flatMap(({ original, v2 }) => [original, v2]).find((page) => page.path === pathname);
+  const current = SALES_PAGE_EDITIONS.flatMap(({ original, v2, v3 }) => [original, v2, v3]).find((page) => page.path === pathname);
 
   return (
     <nav ref={navRef} aria-label="Main navigation" className="sticky top-0 z-50 border-b border-white/10 bg-dojo-black/95 backdrop-blur-md">
@@ -51,15 +51,15 @@ export default function SiteNav() {
       </div>
       <div id="site-nav-drawer" hidden={!open} className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-dojo-black">
         <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
-          <p className="mb-4 text-xs text-gray-400">10 topics. Choose the original or the new 2.0 edition.</p>
+          <p className="mb-4 text-xs text-gray-400">10 topics. Choose the original, the 2.0 edition or the new 3.0 edition.</p>
           <ul aria-label="Sales page editions" className="grid gap-3 md:grid-cols-2">
-            {SALES_PAGE_PAIRS.map(({ original, v2 }) => (
+            {SALES_PAGE_EDITIONS.map(({ original, v2, v3 }) => (
               <li key={original.path} className="rounded-xl border border-white/10 bg-dojo-dark/60 p-3">
                 <span className="mb-2 block text-sm font-semibold text-white">{original.short}</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {[original, v2].map((page, index) => (
-                    <Link key={page.path} to={page.path} onClick={() => setOpen(false)} title={page.blurb} aria-label={`${original.short} — ${index ? '2.0' : 'Original'}`} aria-current={pathname === page.path ? 'page' : undefined} className={`rounded-lg border px-3 py-2.5 text-xs transition-colors ${pathname === page.path ? 'border-dojo-gold/50 bg-dojo-gold/10 text-dojo-gold' : 'border-white/10 text-gray-300 hover:border-white/30 hover:text-white'}`}>
-                      {index ? '2.0' : 'Original'} <span aria-hidden="true">↗</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[original, v2, v3].map((page, index) => (
+                    <Link key={page.path} to={page.path} onClick={() => setOpen(false)} title={page.blurb} aria-label={`${original.short} — ${EDITION_NAMES[index]}`} aria-current={pathname === page.path ? 'page' : undefined} className={`rounded-lg border px-3 py-2.5 text-xs transition-colors ${pathname === page.path ? 'border-dojo-gold/50 bg-dojo-gold/10 text-dojo-gold' : 'border-white/10 text-gray-300 hover:border-white/30 hover:text-white'}`}>
+                      {EDITION_NAMES[index]} <span aria-hidden="true">↗</span>
                     </Link>
                   ))}
                 </div>

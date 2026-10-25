@@ -87,19 +87,42 @@ const V2_BLURBS: Record<string, string> = {
   '/pricing': 'Know the full first payment and give the monthly fee a useful job.',
 };
 
-/** Keep the original nine-page sequence intact; pair editions for navigation. */
-export const SALES_PAGE_PAIRS = [
+const V3_BLURBS: Record<string, string> = {
+  '/how-it-works': 'Four callers in one evening, and the different answer each one needs.',
+  '/missed-call-recovery': 'Grade your own phone like a belt test: four calls, seven criteria.',
+  '/no-show-recovery': 'Keep the reason a family booked alive until they reach the mat.',
+  '/revenue-math': 'Climb from one answered call to a second instructor, rung by rung.',
+  '/objections': 'Plain answers for the partner or co-owner who missed the demo.',
+  '/keeps-your-front-desk': 'Turn the hours the phone gives back into enrollment work.',
+  '/pricing-and-launch': 'Pick a launch window from your own school calendar.',
+  '/founder': 'What Ammar does on the day something goes wrong.',
+  '/first-30-days': 'What a month of recorded calls will tell you about your school.',
+  '/pricing': 'Compare every way schools cover the phone, then see the price.',
+};
+
+/** Display names for each topic's editions, in the order they are listed. */
+export const EDITION_NAMES = ['Original', '2.0', '3.0'] as const;
+
+function edition(original: SitePageLink, version: '2.0' | '3.0', blurbs: Record<string, string>): SitePageLink {
+  const suffix = version === '2.0' ? '-v2' : '-v3';
+  return {
+    ...original,
+    path: `${original.path}${suffix}`,
+    short: `${original.short} ${version}`,
+    label: `${original.short} ${version}`,
+    blurb: blurbs[original.path],
+  };
+}
+
+/** Keep the original nine-page sequence intact; group each topic's editions for navigation. */
+export const SALES_PAGE_EDITIONS = [
   ...SITE_PAGES,
   { path: '/pricing', short: 'Pricing', label: 'Pricing', blurb: 'The offer, regional options and secure checkout.' },
 ].map((original) => ({
   original,
-  v2: {
-    ...original,
-    path: `${original.path}-v2`,
-    short: `${original.short} 2.0`,
-    label: `${original.short} 2.0`,
-    blurb: V2_BLURBS[original.path],
-  },
+  v2: edition(original, '2.0', V2_BLURBS),
+  v3: edition(original, '3.0', V3_BLURBS),
 }));
 
-export const V2_SITE_PAGES: SitePageLink[] = SALES_PAGE_PAIRS.map(({ v2 }) => v2);
+export const V2_SITE_PAGES: SitePageLink[] = SALES_PAGE_EDITIONS.map(({ v2 }) => v2);
+export const V3_SITE_PAGES: SitePageLink[] = SALES_PAGE_EDITIONS.map(({ v3 }) => v3);

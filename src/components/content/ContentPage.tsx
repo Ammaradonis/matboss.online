@@ -7,10 +7,10 @@ import BookingCalendar from '../BookingCalendar';
 import Blocks from './Blocks';
 import { useReveal } from '../../hooks/useReveal';
 import { PAGE_CONTENT } from '../../data/pageContent';
-import { SITE_PAGES, V2_SITE_PAGES } from '../../data/sitePages';
+import { SITE_PAGES, V2_SITE_PAGES, V3_SITE_PAGES } from '../../data/sitePages';
 
 /**
- * Renders the original deep pages and separate 2.0 editions from `PAGE_CONTENT`.
+ * Renders the original deep pages and separate 2.0 and 3.0 editions from `PAGE_CONTENT`.
  *
  * Each page carries its own booking section so every route has a real
  * `#booking` anchor, the same one the homepage CTAs point at. The nav is
@@ -39,7 +39,8 @@ export default function ContentPage({ path }: { path: string }) {
     );
   }
 
-  const sequence = content.edition ? V2_SITE_PAGES : SITE_PAGES;
+  // "Next up" stays inside the edition the reader is browsing.
+  const sequence = [SITE_PAGES, V2_SITE_PAGES, V3_SITE_PAGES].find((pages) => pages.some((p) => p.path === path)) ?? SITE_PAGES;
   const index = sequence.findIndex((p) => p.path === path);
   const next = sequence[(index + 1) % sequence.length];
 
@@ -77,9 +78,16 @@ export default function ContentPage({ path }: { path: string }) {
           </nav>
 
           {content.edition && (
-            <Link to={content.edition.originalPath} className="mb-5 block w-fit text-xs text-gray-400 underline underline-offset-4 hover:text-white">
-              Read the original version
-            </Link>
+            <div className="mb-5 flex flex-wrap gap-x-5 gap-y-2">
+              <Link to={content.edition.originalPath} className="block w-fit text-xs text-gray-400 underline underline-offset-4 hover:text-white">
+                Read the original version
+              </Link>
+              {content.edition.previousEditionPath && (
+                <Link to={content.edition.previousEditionPath} className="block w-fit text-xs text-gray-400 underline underline-offset-4 hover:text-white">
+                  Read the 2.0 edition
+                </Link>
+              )}
+            </div>
           )}
 
           <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-dojo-red/20 bg-dojo-red/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-dojo-red">

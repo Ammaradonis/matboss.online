@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SALES_PAGE_PAIRS } from '../data/sitePages';
+import { SALES_PAGE_EDITIONS } from '../data/sitePages';
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -22,18 +22,19 @@ export default function Footer() {
             </p>
           </div>
 
-          {/* Original and 2.0 editions of all ten sales pages */}
+          {/* Original, 2.0 and 3.0 editions of all ten sales pages */}
           <div className="text-center md:text-left">
             <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
               Go Deeper
             </h4>
             <ul className="space-y-2 text-xs text-gray-500">
-              {SALES_PAGE_PAIRS.map(({ original, v2 }) => (
+              {SALES_PAGE_EDITIONS.map(({ original, v2, v3 }) => (
                 <li key={original.path}>
                   <span className="block text-gray-400">{original.short}</span>
                   <div className="mt-1 flex justify-center gap-3 md:justify-start">
                     <Link to={original.path} aria-label={`${original.short} — Original`} className="py-1 hover:text-white transition-colors">Original</Link>
                     <Link to={v2.path} aria-label={`${original.short} — 2.0`} className="py-1 text-dojo-gold hover:text-white transition-colors">2.0</Link>
+                    <Link to={v3.path} aria-label={`${original.short} — 3.0`} className="py-1 text-red-400 hover:text-white transition-colors">3.0</Link>
                   </div>
                 </li>
               ))}
