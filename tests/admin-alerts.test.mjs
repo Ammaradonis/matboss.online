@@ -16,7 +16,7 @@ globalThis.__adminAlertsTestDb = db;
 const password = process.env.PASSWORD;
 const pushes = [];
 const pushStatus = new Map();
-let adminPush, adminSession, bookSlot, getAvailability, alerts;
+let adminPush, adminSession, bookSlot, getAvailability, alerts, holidays;
 
 async function load(file, instance = '') {
   const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
@@ -110,6 +110,7 @@ before(async () => {
   bookSlot = (await load('netlify/functions/book-slot.ts')).default;
   getAvailability = (await load('netlify/functions/get-availability.ts')).default;
   alerts = await load('netlify/functions/lib/admin-alerts.ts');
+  holidays = await load('netlify/functions/lib/vienna-holidays.ts');
   mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const endpoint = String(input);
     const browser = browsers.get(endpoint);
@@ -343,4 +344,80 @@ test('Turning a device off stops its alerts', async () => {
   const res = await (await admin('test')).json();
   assert.equal(res.result.devices, 0);
   assert.equal(pushes.length, 0);
+});
+
+// ─── Vienna holiday reminders ─────────────────────────────────────────────────
+
+test('Every Vienna public holiday until New Year 2028 gets a reminder a week ahead, except Sundays', () => {
+  const rows = holidays.holidayReminders('2026-10-27').map(r => `${r.date} ${r.remindOn}${r.sunday ? ' sunday' : ''}`);
+  assert.deepEqual(rows, [
+    '2026-11-01 2026-10-25 sunday', '2026-11-15 2026-11-08 sunday', '2026-12-08 2026-12-01',
+    '2026-12-25 2026-12-18', '2026-12-26 2026-12-19', '2027-01-01 2026-12-25', '2027-01-06 2026-12-30',
+    '2027-03-29 2027-03-22', '2027-05-01 2027-04-24', '2027-05-06 2027-04-29', '2027-05-17 2027-05-10',
+    '2027-05-27 2027-05-20', '2027-08-15 2027-08-08 sunday', '2027-10-26 2027-10-19', '2027-11-01 2027-10-25',
+    '2027-11-15 2027-11-08', '2027-12-08 2027-12-01', '2027-12-25 2027-12-18', '2027-12-26 2027-12-19 sunday',
+    '2028-01-01 2027-12-25',
+  ]);
+  const year = holidays.viennaHolidays(2027);
+  assert.equal(year.filter(h => h.statutory).length, 13);
+  assert.deepEqual(year.filter(h => !h.statutory).map(h => `${h.date} ${h.localName}`), ['2027-11-15 Leopolditag']);
+});
+
+test('A holiday reminder is due from 9:00 Vienna time, in winter and summer time, until the holiday begins', () => {
+  const due = (iso) => holidays.dueHolidayReminders(new Date(iso)).map(r => r.date);
+  assert.deepEqual(due('2026-12-01T07:59:00Z'), [], '08:59 CET');
+  assert.deepEqual(due('2026-12-01T08:00:00Z'), ['2026-12-08'], '09:00 CET');
+  assert.deepEqual(due('2027-10-19T06:59:00Z'), [], '08:59 CEST');
+  assert.deepEqual(due('2027-10-19T07:00:00Z'), ['2027-10-26'], '09:00 CEST');
+  assert.deepEqual(due('2026-12-07T22:59:00Z'), ['2026-12-08'], 'a missed reminder stays due until the holiday');
+  assert.deepEqual(due('2026-12-07T23:00:00Z'), [], 'midnight in Vienna: the holiday has begun');
+  assert.deepEqual(due('2026-10-25T08:00:00Z'), [], 'All Saints\' Day 2026 is a Sunday');
+  assert.deepEqual(due('2027-12-19T12:00:00Z'), [], 'nothing is sent on a Sunday, not even a late reminder');
+  assert.deepEqual(due('2027-12-20T12:00:00Z'), ['2027-12-25']);
+  assert.deepEqual(due('2027-12-25T08:00:00Z'), ['2028-01-01'], 'the last reminder');
+  assert.deepEqual(due('2028-01-02T12:00:00Z'), [], 'reminders end with New Year\'s Day 2028');
+});
+
+test('A due holiday reminder reaches the phone once, naming the holiday and its date', async () => {
+  await subscribe('phone');
+  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T07:59:00Z')), { due: 0, retry: 0 });
+  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T08:00:00Z')), { due: 1, retry: 0 });
+  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T09:00:00Z')), { due: 1, retry: 0 });
+  assert.equal(pushes.length, 1, 'later hourly runs do not repeat it');
+  const { kind, tag, title, body } = pushes[0].payload;
+  assert.deepEqual({ kind, tag, title, body }, {
+    kind: 'holiday', tag: 'holiday:2026-12-08', title: 'Public holiday in 7 days',
+    body: 'Immaculate Conception (Mariä Empfängnis)\nTuesday, December 8, 2026',
+  });
+});
+
+test("St. Leopold's Day is announced as Vienna's school holiday, and a late reminder counts the days left", async () => {
+  await subscribe('phone');
+  await holidays.sendDueHolidayReminders(new Date('2027-11-08T08:00:00Z'));
+  await holidays.sendDueHolidayReminders(new Date('2027-12-06T12:00:00Z'));
+  assert.deepEqual(pushes.map(p => [p.payload.title, p.payload.body]), [
+    ['Vienna holiday in 7 days', "St. Leopold's Day (Leopolditag)\nMonday, November 15, 2027\nSchools close; not a statutory day off"],
+    ['Public holiday in 2 days', 'Immaculate Conception (Mariä Empfängnis)\nWednesday, December 8, 2027'],
+  ]);
+});
+
+test('The holiday reminders function is scheduled hourly and runs cleanly', async () => {
+  const reminders = await load('netlify/functions/holiday-reminders.ts');
+  assert.equal(reminders.config.schedule, '@hourly');
+  assert.equal((await reminders.default()).status, 204);
+});
+
+test('The admin status lists the coming holidays and marks the reminders sent', async (t) => {
+  await subscribe('phone');
+  const coming = (await (await admin('status')).json()).holidays;
+  for (const holiday of coming) {
+    assert.equal(holiday.sunday, new Date(`${holiday.date}T00:00:00Z`).getUTCDay() === 0, holiday.date);
+    assert.equal(holiday.sentAt, null);
+  }
+  const next = coming.find(h => !h.sunday);
+  if (!next) return t.skip('Holiday reminders ended on 1 January 2028');
+  await holidays.sendDueHolidayReminders(new Date(`${next.remindOn}T12:00:00Z`));
+  const sent = (await (await admin('status')).json()).holidays.find(h => h.date === next.date);
+  assert.equal(sent.delivered, 1);
+  assert(Date.parse(sent.sentAt) > 0);
 });

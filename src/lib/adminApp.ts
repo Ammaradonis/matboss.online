@@ -19,7 +19,7 @@ export interface AdminDevice {
 
 export interface AdminAlertRecord {
   alert_key: string;
-  kind: 'booking' | 'payment' | 'renewal' | 'test';
+  kind: 'booking' | 'payment' | 'renewal' | 'holiday' | 'test';
   title: string;
   body: string;
   created_at: string;
@@ -27,10 +27,23 @@ export interface AdminAlertRecord {
   failed: number;
 }
 
+/** A coming Vienna public holiday and its phone reminder, a week ahead. */
+export interface HolidayReminderRecord {
+  date: string; // YYYY-MM-DD
+  name: string;
+  localName: string;
+  statutory: boolean;
+  remindOn: string; // YYYY-MM-DD
+  sunday: boolean;
+  sentAt: string | null;
+  delivered: number;
+}
+
 export interface AdminAlertsState {
   publicKey: string;
   devices: AdminDevice[];
   alerts: AdminAlertRecord[];
+  holidays: HolidayReminderRecord[];
   result?: { devices: number; delivered: number; failed: number };
 }
 

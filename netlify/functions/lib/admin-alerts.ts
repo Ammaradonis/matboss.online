@@ -5,7 +5,8 @@ import { generateVapidKeys, sendWebPush, type PushSubscriptionKeys, type VapidKe
 
 export { hasDatabaseConfig } from './database';
 
-// Admin phone alerts: every booked call, checkout payment and renewal charge is
+// Admin phone alerts: every booked call, checkout payment and renewal charge, and
+// a reminder a week before each Vienna public holiday (lib/vienna-holidays), is
 // pushed to each device the admin turned alerts on for in the MatBoss Admin app.
 // The alert key makes each event alert once, however many times a webhook or a
 // retry reports it; an alert that reached no device is retried by the next report.
@@ -17,7 +18,7 @@ export { hasDatabaseConfig } from './database';
 const VAPID_SUBJECT = 'https://matboss.online/admin';
 const RETRY_AFTER_SECONDS = 30;
 
-export type AlertKind = 'booking' | 'payment' | 'renewal' | 'test';
+export type AlertKind = 'booking' | 'payment' | 'renewal' | 'holiday' | 'test';
 
 export interface AdminAlert {
   key: string;
@@ -109,6 +110,13 @@ export async function recentAlerts(limit = 25) {
   await ensureAdminAlertTables();
   return (await pool.query(`SELECT alert_key, kind, title, body, created_at, delivered, failed
     FROM admin_alerts ORDER BY created_at DESC LIMIT $1`, [limit])).rows;
+}
+
+export async function alertsByKey(keys: string[]) {
+  if (!keys.length) return [];
+  await ensureAdminAlertTables();
+  return (await pool.query<{ alert_key: string; created_at: Date; delivered: number }>(
+    'SELECT alert_key, created_at, delivered FROM admin_alerts WHERE alert_key = ANY($1)', [keys])).rows;
 }
 
 /** Sends the alert to every device. Returns false when no device got it and a retry could help. */

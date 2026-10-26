@@ -11,6 +11,7 @@ import {
   type AdminAlertRecord,
   type AdminAlertsState,
 } from '../../lib/adminApp';
+import HolidayReminders from './HolidayReminders';
 
 // 'install' | 'enable' | 'test' | 'disable', or the endpoint of a device being removed.
 type Busy = string | null;
@@ -24,6 +25,7 @@ const KIND_STYLE: Record<AdminAlertRecord['kind'], string> = {
   booking: 'border-dojo-gold/30 bg-dojo-gold/10 text-dojo-gold',
   payment: 'border-green-500/30 bg-green-500/10 text-green-300',
   renewal: 'border-sky-400/30 bg-sky-400/10 text-sky-300',
+  holiday: 'border-violet-400/30 bg-violet-400/10 text-violet-300',
   test: 'border-white/15 bg-white/[0.04] text-gray-300',
 };
 
@@ -114,8 +116,8 @@ export default function PhoneAlertsPanel() {
       </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400">
         Bookings from every calendar on the site, every successful Stripe or PayPal checkout, and every monthly renewal
-        charge trigger an alert. Alerts come only from the installed MatBoss Admin app, so Chrome's own notifications can
-        stay blocked.
+        charge trigger an alert, and a reminder arrives a week before each public holiday in Vienna. Alerts come only
+        from the installed MatBoss Admin app, so Chrome's own notifications can stay blocked.
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -195,6 +197,8 @@ export default function PhoneAlertsPanel() {
           </ul>
         </div>
       )}
+
+      {state && <HolidayReminders holidays={state.holidays} />}
 
       <div className="mt-6">
         <h3 className="text-[11px] font-mono uppercase tracking-[0.3em] text-gray-400">Recent alerts</h3>
