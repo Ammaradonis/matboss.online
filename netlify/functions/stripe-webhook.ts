@@ -1,7 +1,7 @@
 import './envLoader';
 import type { Context } from '@netlify/functions';
 import Stripe from 'stripe';
-import { notifyAdmin, paymentAlert } from './lib/admin-alerts';
+import { notifyAdmin, paymentAlert, paymentIssueAlert } from './lib/admin-alerts';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-03-25.dahlia' });
 const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET!;
@@ -213,6 +213,28 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
   return typeof subscription === 'string' ? subscription : subscription.id;
 }
 
+// Problem alerts (failed charges, refunds, disputes, cancellations) are keyed by
+// the Stripe event id, so a redelivered event alerts once.
+function issueAlert(event: Stripe.Event, issue: Omit<Parameters<typeof paymentIssueAlert>[0], 'key' | 'provider'>) {
+  return notifyAdmin(paymentIssueAlert({ ...issue, key: `stripe:${event.id}`, provider: 'stripe' }));
+}
+
+/** The current state of a PaymentIntent; events can arrive out of order. Null when it cannot be read. */
+async function currentPaymentIntent(id: string): Promise<Stripe.PaymentIntent | null> {
+  try {
+    return await stripe.paymentIntents.retrieve(id);
+  } catch {
+    return null;
+  }
+}
+
+/** The checkout metadata (school, owner) behind a charge, from its PaymentIntent. */
+async function chargeMetadata(paymentIntent: string | Stripe.PaymentIntent | null | undefined): Promise<Stripe.Metadata> {
+  if (!paymentIntent) return {};
+  if (typeof paymentIntent !== 'string') return paymentIntent.metadata ?? {};
+  return (await currentPaymentIntent(paymentIntent))?.metadata ?? {};
+}
+
 function getInvoicePaymentIntentId(invoice: Stripe.Invoice): string | null {
   const legacyPaymentIntent = (invoice as Stripe.Invoice & {
     payment_intent?: string | Stripe.PaymentIntent;
@@ -272,6 +294,12 @@ export default async (req: Request, _context: Context) => {
       console.log(
         `Bank transfer instructions issued: ${pi.id} — ${meta.school_name} (${meta.email}) — amount remaining $${((instructions?.amount_remaining ?? pi.amount) / 100).toFixed(2)}`,
       );
+      await issueAlert(event, {
+        title: 'Awaiting bank transfer', severity: 'normal', status: 'requires_action', reference: pi.id,
+        detail: 'Bank transfer instructions were issued; the payment completes when the money arrives.',
+        owner_name: meta.owner_name, school_name: meta.school_name,
+        amountMinor: instructions?.amount_remaining ?? pi.amount, currency: pi.currency,
+      });
       break;
     }
 
@@ -289,6 +317,11 @@ export default async (req: Request, _context: Context) => {
       console.log(
         `Bank transfer partially funded: ${pi.id} — ${meta.school_name} (${meta.email}) — received $${(amountReceived / 100).toFixed(2)}, remaining $${(amountRemaining / 100).toFixed(2)}`,
       );
+      await issueAlert(event, {
+        title: 'Bank transfer partly received', severity: 'normal', status: 'partially_funded', reference: pi.id,
+        detail: `Still due: ${(amountRemaining / 100).toFixed(2)} ${pi.currency.toUpperCase()}.`,
+        owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: amountReceived, currency: pi.currency,
+      });
       break;
     }
 
@@ -304,6 +337,11 @@ export default async (req: Request, _context: Context) => {
       console.log(
         `Payment processing: ${pi.id} — ${meta.school_name} (${meta.email}) — waiting on bank settlement`,
       );
+      await issueAlert(event, {
+        title: 'Payment processing', severity: 'low', status: 'processing', reference: pi.id,
+        detail: 'Waiting for the bank to settle it; another alert follows when it succeeds or fails.',
+        owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: pi.amount, currency: pi.currency,
+      });
       break;
     }
 
@@ -383,6 +421,12 @@ export default async (req: Request, _context: Context) => {
         const pi = await stripe.paymentIntents.retrieve(piId);
         pm = await resolvePaymentMethod(pi, true);
       }
+
+      await issueAlert(event, {
+        title: 'Renewal payment failed', severity: 'high', status: 'invoice_payment_failed', reference: invoice.id ?? subId,
+        detail: `Stripe retries the card on its schedule${invoice.next_payment_attempt ? `; next attempt ${new Date(invoice.next_payment_attempt * 1000).toISOString().slice(0, 10)}` : ''}.`,
+        owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: invoice.amount_due, currency: invoice.currency,
+      });
 
       if (FAILURE_WEBHOOK_URL) {
         await forwardToMakeWebhook(FAILURE_WEBHOOK_URL, {
@@ -536,6 +580,15 @@ export default async (req: Request, _context: Context) => {
 
       const pm = await resolvePaymentMethod(pi, true);
 
+      // A failed attempt reported after the payment went through (out of order) is no longer news.
+      if ((await currentPaymentIntent(pi.id))?.status !== 'succeeded') {
+        await issueAlert(event, {
+          title: 'Payment failed', severity: 'high', status: 'payment_failed', reference: pi.id,
+          detail: [getPaymentMethodLabelForMetadata(pm, meta), pi.last_payment_error?.message].filter(Boolean).join(': '),
+          owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: pi.amount, currency: pi.currency,
+        });
+      }
+
       if (FAILURE_WEBHOOK_URL) {
         await forwardToMakeWebhook(FAILURE_WEBHOOK_URL, {
           school_name: meta.school_name || '',
@@ -569,6 +622,12 @@ export default async (req: Request, _context: Context) => {
         `Subscription canceled: ${sub.id} — ${meta.school_name} (${meta.email}) — reason=${sub.cancellation_details?.reason ?? 'unknown'}`,
       );
 
+      await issueAlert(event, {
+        title: 'Subscription cancelled', severity: 'high', status: 'canceled', reference: sub.id,
+        detail: `Reason: ${(sub.cancellation_details?.reason ?? 'not given').replace(/_/g, ' ')}.`,
+        owner_name: meta.owner_name, school_name: meta.school_name,
+      });
+
       if (FAILURE_WEBHOOK_URL) {
         await forwardToMakeWebhook(FAILURE_WEBHOOK_URL, {
           school_name: meta.school_name || '',
@@ -600,6 +659,45 @@ export default async (req: Request, _context: Context) => {
       console.log(
         `Subscription status: ${sub.id} — ${meta.school_name} — ${previous.status} → ${sub.status}`,
       );
+      const late = sub.status === 'past_due' || sub.status === 'unpaid';
+      await issueAlert(event, {
+        title: late ? 'Subscription past due' : `Subscription ${sub.status.replace(/_/g, ' ')}`,
+        severity: late ? 'high' : 'low', status: sub.status, reference: sub.id,
+        detail: `Was ${String(previous.status).replace(/_/g, ' ')}.`,
+        owner_name: meta.owner_name, school_name: meta.school_name,
+      });
+      break;
+    }
+
+    // ── Refunds (full or partial), issued from the Stripe Dashboard or the API ──
+    case 'charge.refunded': {
+      const charge = event.data.object as Stripe.Charge;
+      const meta = { ...(await chargeMetadata(charge.payment_intent)), ...charge.metadata };
+      const full = charge.amount_refunded >= charge.amount;
+      await issueAlert(event, {
+        title: full ? 'Refund issued' : 'Partial refund issued', severity: 'normal', status: full ? 'refunded' : 'partially_refunded',
+        reference: typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.id,
+        detail: full ? 'The whole payment was refunded.' : `${(charge.amount_refunded / 100).toFixed(2)} of ${(charge.amount / 100).toFixed(2)} ${charge.currency.toUpperCase()} refunded.`,
+        owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: charge.amount_refunded, currency: charge.currency,
+      });
+      break;
+    }
+
+    // ── Disputes and chargebacks ──
+    case 'charge.dispute.created':
+    case 'charge.dispute.closed': {
+      const dispute = event.data.object as Stripe.Dispute;
+      const meta = await chargeMetadata(dispute.payment_intent);
+      const opened = event.type === 'charge.dispute.created';
+      const respondBy = dispute.evidence_details?.due_by ? new Date(dispute.evidence_details.due_by * 1000).toISOString().slice(0, 10) : null;
+      await issueAlert(event, {
+        title: opened ? 'Chargeback opened' : `Dispute closed: ${dispute.status.replace(/_/g, ' ')}`,
+        severity: opened ? 'critical' : 'normal', status: dispute.status, reference: dispute.id,
+        detail: opened
+          ? `Reason: ${dispute.reason.replace(/_/g, ' ')}.${respondBy ? ` Respond in the Stripe Dashboard by ${respondBy}.` : ''}`
+          : `Reason: ${dispute.reason.replace(/_/g, ' ')}.`,
+        owner_name: meta.owner_name, school_name: meta.school_name, amountMinor: dispute.amount, currency: dispute.currency,
+      });
       break;
     }
 

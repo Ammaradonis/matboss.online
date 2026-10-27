@@ -4,7 +4,8 @@ import { isAdminRequest } from './lib/admin-auth';
 import {
   getVapidKeys, hasDatabaseConfig, listDevices, recentAlerts, removeDevice, saveDevice, sendTestAlert,
 } from './lib/admin-alerts';
-import { holidayReminderSchedule } from './lib/vienna-holidays';
+import { holidayReminderSchedule } from './lib/holidays';
+import { loadNotificationSettings } from './lib/notify-settings';
 
 // Admin phone alerts: device registration, the alert log, the holiday reminder
 // schedule, and test pushes. Every action requires an admin session (or the /admin password).
@@ -39,7 +40,7 @@ function parseSubscription(value: any) {
 
 async function state(): Promise<Record<string, unknown>> {
   const [keys, devices, alerts, holidays] = await Promise.all([
-    getVapidKeys(), listDevices(), recentAlerts(), holidayReminderSchedule(),
+    getVapidKeys(), listDevices(), recentAlerts(), loadNotificationSettings().then((settings) => holidayReminderSchedule(settings)),
   ]);
   return { publicKey: keys.publicKey, devices, alerts, holidays };
 }

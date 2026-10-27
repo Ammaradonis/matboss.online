@@ -49,10 +49,19 @@ quiet week simply shows fewer lines. To compare without saving, open `/homepage?
 
 ---
 
-## 4. Phone Alerts for Bookings and Payments
+## 4. Phone Alerts and the Notification Center
 
-The admin pages install on your phone as the **MatBoss Admin** app, which alerts you for every booked call, every successful
-Stripe or PayPal checkout, and every monthly renewal charge.
+The admin pages install on your phone as the **MatBoss Admin** app. It alerts you for:
+
+- booked calls, and reminders a day, an hour and 15 minutes before each call;
+- payments and renewals;
+- failed payments, refunds and chargebacks;
+- reminders before holidays (Vienna by default);
+- preorders, new products, price changes and offers on the official Apple and Samsung sites.
+
+Every alert is also kept at **Admin → Notifications**, with filters, search and *Acknowledge / Archive / Dismiss*. Choose what pings the phone
+at **Admin → Alert settings**: per category, quiet hours, a daily digest, and what the lock screen shows (no customer names by default).
+The Apple and Samsung sources are at **Admin → Monitors**. Details are in `guides/NOTIFICATION_ENGINE.md`.
 
 1. Open `matboss.online/admin` in Chrome on your phone → ⋮ → **Add to home screen** → **Install** (not *Create shortcut*).
 2. Open **MatBoss Admin** from the home screen, unlock, tap **Turn on alerts** and allow notifications.
@@ -66,10 +75,16 @@ recovers (marked "Alert delayed by a site error").
 
 ---
 
-## 5. Viewing Bookings
+## 5. Viewing, Cancelling and Moving Booked Calls
 
-Bookings are not stored in the database. Each booking goes to the Make.com scenario (which sends the confirmation emails) and to
-your phone alert. **Admin → Reports & alerts → Recent alerts** lists the latest bookings and payments.
+Bookings are saved in the database and also go to the Make.com scenario, which sends the confirmation emails.
+**Admin → Notifications → Upcoming calls** lists the next 60 days with each call's reminders.
+
+- **Cancel** a call there to stop its reminders and reopen the time on the calendar.
+- **Move** a call there to give it a new time. Its reminders follow the new time.
+
+MatBoss does not email the attendee about either change, so let them know yourself. Changes made only in Google Calendar or
+Make.com are not seen by MatBoss.
 
 ---
 
@@ -88,6 +103,8 @@ Set these in **Netlify > Site Settings > Environment Variables**:
 | `DB_SSL`      | `true` for most remote DBs   |
 | `MATBOSS_SYNTHETIC_PROOF` | `off` to stop showing invented activity to visitors |
 | `PASSWORD`    | Your admin password (locks `/admin`) |
+| `ADMIN_ALERT_EMAIL` | Optional: where important alerts are emailed when no phone received them (needs Resend or SMTP, and *Email fallback* on in Alert settings) |
+| `NOTIFY_ENGINE_IDLE_MINUTES` | Optional, 5–60 (default 15): how often the idle notification engine checks the database |
 
 Use either `DATABASE_URL` or the discrete `DB_*` variables. On Netlify, `DATABASE_URL` is usually the cleanest option.
 

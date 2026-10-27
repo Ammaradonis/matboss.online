@@ -1,24 +1,38 @@
 import { randomUUID } from 'crypto';
 import pool from '../db';
 import { hasDatabaseConfig } from './database';
-import { generateVapidKeys, sendWebPush, type PushSubscriptionKeys, type VapidKeys } from './web-push';
+import { applyRoute, decideRoute, pushEvent, type DeliveryResult } from './notify-delivery';
+import { effectiveSeverity, type SourceRouting } from './notify-rules';
+import { loadNotificationSettings } from './notify-settings';
+import { ensureAdminAlertTables, type AlertRow } from './notify-store';
+import { isWebUrl, type Category, type Confidence, type Severity, type Verification } from '../../../src/lib/notificationModel';
 
 export { hasDatabaseConfig } from './database';
+export {
+  alertsByKey, ensureAdminAlertTables, getVapidKeys, listDevices, recentAlerts, removeDevice, saveDevice,
+} from './notify-store';
+export type { DeliveryResult } from './notify-delivery';
 
-// Admin phone alerts: every booked call, checkout payment and renewal charge, and
-// a reminder a week before each Vienna public holiday (lib/vienna-holidays), is
-// pushed to each device the admin turned alerts on for in the MatBoss Admin app.
+// Admin phone alerts: the one entry point every event goes through. Bookings,
+// payments and renewals, call and holiday reminders, website monitor findings
+// and system health are all recorded in the alert log (the notification center at
+// /admin/notifications) and pushed to each device the admin turned alerts on
+// for in the MatBoss Admin app, as the notification settings allow.
+//
 // The alert key makes each event alert once, however many times a webhook or a
-// retry reports it; an alert that reached no device is retried by the next report.
+// retry reports it; an alert that reached no device is retried, by the next
+// report and by the notification engine. Events that share a thread (one product's
+// price, one page's offers) update a single entry instead of piling up.
 //
 // The VAPID key pair is generated on first use and kept in the database, so
 // there is nothing to configure. Replacing it disconnects every device until
 // alerts are turned on again from /admin.
 
-const VAPID_SUBJECT = 'https://matboss.online/admin';
 const RETRY_AFTER_SECONDS = 30;
+const MAX_HISTORY = 20;
 
-export type AlertKind = 'booking' | 'payment' | 'renewal' | 'holiday' | 'test';
+export type AlertKind =
+  | 'booking' | 'payment' | 'renewal' | 'holiday' | 'test' | 'meeting' | 'monitor' | 'system' | 'digest';
 
 export interface AdminAlert {
   key: string;
@@ -26,156 +40,112 @@ export interface AdminAlert {
   title: string;
   body: string;
   url?: string;
+  category?: Category;
+  severity?: Severity;
+  /** Lock-screen-safe wording, pushed instead of title and body while lock-screen detail is private. */
+  push?: { title: string; body: string };
+  /** Events with the same thread update one entry; `fingerprint` tells a real change from a repeat. */
+  thread?: string;
+  fingerprint?: string;
+  /** An important state change (not orderable → orderable): bypasses cooldowns and rate limits. */
+  transition?: boolean;
+  source?: { id?: string; name?: string; url?: string; routing?: SourceRouting | null };
+  verification?: Verification;
+  confidence?: Confidence;
+  occurredAt?: Date | null;
+  effectiveAt?: Date | null;
+  /** After this the alert is pointless (a reminder for a call that has started): not held or retried past it. */
+  expiresAt?: Date | null;
+  details?: Record<string, unknown>;
+  /** The admin chose this severity for the source, so it may stay critical even when unverified. */
+  explicitSeverity?: boolean;
+  /** Push now, whatever the rules say (test alerts, the digest). */
+  force?: boolean;
 }
 
-export interface DeliveryResult {
-  devices: number;
-  delivered: number;
-  failed: number;
+const DEFAULT_CATEGORY: Record<AlertKind, Category> = {
+  booking: 'booking', meeting: 'booking', payment: 'payment', renewal: 'payment', holiday: 'holiday',
+  test: 'system', monitor: 'website_change', system: 'system', digest: 'system',
+};
+const DEFAULT_SEVERITY: Record<AlertKind, Severity> = {
+  booking: 'high', meeting: 'normal', payment: 'high', renewal: 'normal', holiday: 'normal',
+  test: 'normal', monitor: 'normal', system: 'normal', digest: 'normal',
+};
+const DEFAULT_VERIFICATION: Partial<Record<AlertKind, Verification>> = {
+  booking: 'verified', payment: 'verified', renewal: 'verified', holiday: 'scheduled', meeting: 'scheduled',
+  test: 'verified', system: 'verified', digest: 'verified',
+};
+
+function prepare(alert: AdminAlert) {
+  const verification = alert.verification ?? DEFAULT_VERIFICATION[alert.kind] ?? null;
+  const severity = effectiveSeverity(alert.severity ?? DEFAULT_SEVERITY[alert.kind], verification ?? undefined, alert.explicitSeverity);
+  return [
+    alert.key, alert.kind, alert.title, alert.body, alert.category ?? DEFAULT_CATEGORY[alert.kind], severity,
+    alert.push?.title ?? null, alert.push?.body ?? null, alert.url?.startsWith('/admin') ? alert.url : null,
+    alert.thread ?? null, alert.fingerprint ?? null, alert.source?.id ?? null, alert.source?.name ?? null,
+    isWebUrl(alert.source?.url) ? alert.source.url : null, verification, alert.confidence ?? null,
+    JSON.stringify(alert.details ?? {}), alert.source?.routing ? JSON.stringify(alert.source.routing) : null,
+    alert.occurredAt ?? null, alert.effectiveAt ?? null, alert.expiresAt ?? null,
+  ];
 }
 
-let tablesPromise: Promise<void> | undefined;
-export function ensureAdminAlertTables(): Promise<void> {
-  if (!tablesPromise) tablesPromise = (async () => {
-    await pool.query(`CREATE TABLE IF NOT EXISTS admin_push_keys (
-      id SMALLINT PRIMARY KEY CHECK (id = 1),
-      public_key TEXT NOT NULL,
-      private_key TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )`);
-    await pool.query(`CREATE TABLE IF NOT EXISTS admin_push_devices (
-      endpoint TEXT PRIMARY KEY,
-      p256dh TEXT NOT NULL,
-      auth TEXT NOT NULL,
-      label TEXT NOT NULL DEFAULT '',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      last_success_at TIMESTAMPTZ,
-      last_failure_at TIMESTAMPTZ,
-      last_status INTEGER
-    )`);
-    await pool.query(`CREATE TABLE IF NOT EXISTS admin_alerts (
-      alert_key TEXT PRIMARY KEY,
-      kind TEXT NOT NULL,
-      title TEXT NOT NULL,
-      body TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      delivered INTEGER NOT NULL DEFAULT 0,
-      failed INTEGER NOT NULL DEFAULT 0,
-      needs_retry BOOLEAN NOT NULL DEFAULT FALSE
-    )`);
-    // Retry tracking; the first deployed version of the table predates it.
-    await pool.query(`ALTER TABLE admin_alerts
-      ADD COLUMN IF NOT EXISTS attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      ADD COLUMN IF NOT EXISTS needs_retry BOOLEAN NOT NULL DEFAULT FALSE`);
-  })().catch(error => { tablesPromise = undefined; throw error; });
-  return tablesPromise;
-}
+const COLUMNS = `alert_key, kind, title, body, category, severity, push_title, push_body, url, thread_key, fingerprint,
+  source_id, source_name, source_url, verification, confidence, details, routing, occurred_at, effective_at, expires_at`;
 
-export async function getVapidKeys(): Promise<VapidKeys> {
-  await ensureAdminAlertTables();
-  const read = async () => (await pool.query<{ public_key: string; private_key: string }>(
-    'SELECT public_key, private_key FROM admin_push_keys WHERE id = 1',
-  )).rows[0];
-  let row = await read();
-  if (!row) {
-    const generated = generateVapidKeys();
-    // Concurrent first requests both insert; whichever lands first is kept.
-    await pool.query(`INSERT INTO admin_push_keys (id, public_key, private_key) VALUES (1, $1, $2)
-      ON CONFLICT (id) DO NOTHING`, [generated.publicKey, generated.privateKey]);
-    row = await read();
-  }
-  return { publicKey: row.public_key, privateKey: row.private_key };
-}
-
-export async function saveDevice(subscription: PushSubscriptionKeys, label: string): Promise<void> {
-  await ensureAdminAlertTables();
-  await pool.query(`INSERT INTO admin_push_devices (endpoint, p256dh, auth, label) VALUES ($1, $2, $3, $4)
-    ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, label = EXCLUDED.label`,
-  [subscription.endpoint, subscription.p256dh, subscription.auth, label]);
-}
-
-export async function removeDevice(endpoint: string): Promise<void> {
-  await ensureAdminAlertTables();
-  await pool.query('DELETE FROM admin_push_devices WHERE endpoint = $1', [endpoint]);
-}
-
-export async function listDevices() {
-  await ensureAdminAlertTables();
-  return (await pool.query(`SELECT endpoint, label, created_at, last_success_at, last_failure_at, last_status
-    FROM admin_push_devices ORDER BY created_at`)).rows;
-}
-
-export async function recentAlerts(limit = 25) {
-  await ensureAdminAlertTables();
-  return (await pool.query(`SELECT alert_key, kind, title, body, created_at, delivered, failed
-    FROM admin_alerts ORDER BY created_at DESC LIMIT $1`, [limit])).rows;
-}
-
-export async function alertsByKey(keys: string[]) {
-  if (!keys.length) return [];
-  await ensureAdminAlertTables();
-  return (await pool.query<{ alert_key: string; created_at: Date; delivered: number }>(
-    'SELECT alert_key, created_at, delivered FROM admin_alerts WHERE alert_key = ANY($1)', [keys])).rows;
-}
-
-/** Sends the alert to every device. Returns false when no device got it and a retry could help. */
-async function deliver(alert: AdminAlert): Promise<DeliveryResult & { retry: boolean }> {
-  const keys = await getVapidKeys();
-  const devices = (await pool.query<PushSubscriptionKeys>('SELECT endpoint, p256dh, auth FROM admin_push_devices')).rows;
-  const payload = JSON.stringify({
-    title: alert.title, body: alert.body, kind: alert.kind, tag: alert.key,
-    url: alert.url ?? '/admin', sentAt: new Date().toISOString(),
+/** A newer state of an open thread updates its entry; null when there is no such entry. */
+async function updateThread(alert: AdminAlert, now: Date): Promise<boolean | null> {
+  const settings = await loadNotificationSettings();
+  const existing = (await pool.query<AlertRow>(`SELECT * FROM admin_alerts WHERE thread_key = $1
+      AND archived_at IS NULL AND dismissed_at IS NULL AND created_at > $2::timestamptz - make_interval(days => $3::int)
+    ORDER BY created_at DESC LIMIT 1`, [alert.thread, now, settings.limits.dedupeDays])).rows[0];
+  if (!existing) return null;
+  if (alert.fingerprint && existing.fingerprint === alert.fingerprint) return true; // the same state, seen again
+  const v = prepare(alert);
+  const history = [{
+    version: existing.version, at: new Date(existing.updated_at).toISOString(), title: existing.title, body: existing.body,
+  }, ...(Array.isArray(existing.history) ? existing.history : [])].slice(0, MAX_HISTORY);
+  const updated = (await pool.query<AlertRow>(`UPDATE admin_alerts SET title = $2, body = $3, severity = $4,
+      push_title = $5, push_body = $6, fingerprint = $7, details = $8::jsonb, source_url = COALESCE($9, source_url),
+      verification = COALESCE($10, verification), confidence = COALESCE($11, confidence),
+      effective_at = COALESCE($12, effective_at), expires_at = $13, version = version + 1, history = $14::jsonb,
+      updated_at = NOW(), read_at = NULL, acknowledged_at = NULL
+    WHERE id = $1 RETURNING *`,
+  [existing.id, v[2], v[3], v[5], v[6], v[7], v[10], v[16], v[13], v[14], v[15], v[19], v[20], JSON.stringify(history)])).rows[0];
+  const route = await decideRoute(updated, settings, now, {
+    isUpdate: true, transition: alert.transition, lastThreadPushAt: existing.last_push_at ? new Date(existing.last_push_at) : null,
   });
-
-  const outcomes = await Promise.all(devices.map(async (device): Promise<'ok' | 'gone' | 'error'> => {
-    let status = 0;
-    try {
-      status = await sendWebPush(device, payload, keys, VAPID_SUBJECT);
-    } catch (error) {
-      console.error('Admin push request failed', error instanceof Error ? error.message : error);
-    }
-    if (status === 404 || status === 410) {
-      // The browser dropped this subscription (app uninstalled, site data cleared).
-      await pool.query('DELETE FROM admin_push_devices WHERE endpoint = $1', [device.endpoint]);
-      return 'gone';
-    }
-    const ok = status >= 200 && status < 300;
-    await pool.query(`UPDATE admin_push_devices SET last_status = $2,
-        last_success_at = CASE WHEN $3::boolean THEN NOW() ELSE last_success_at END,
-        last_failure_at = CASE WHEN $3::boolean THEN last_failure_at ELSE NOW() END
-      WHERE endpoint = $1`, [device.endpoint, status, ok]);
-    if (!ok) console.error('Admin push rejected', status, new URL(device.endpoint).host);
-    return ok ? 'ok' : 'error';
-  }));
-
-  const delivered = outcomes.filter(o => o === 'ok').length;
-  const retry = delivered === 0 && outcomes.includes('error');
-  const result = { devices: devices.length, delivered, failed: outcomes.length - delivered, retry };
-  await pool.query('UPDATE admin_alerts SET delivered = $2, failed = $3, needs_retry = $4 WHERE alert_key = $1',
-    [alert.key, result.delivered, result.failed, retry]);
-  return result;
+  return applyRoute(updated, route, settings, 'update');
 }
 
 /**
- * Pushes the alert to every admin device, once per alert key. Never throws.
- * Returns false when the alert should be reported again later (it could not be
- * recorded, or no device received it); true once it is delivered or nothing is left to do.
+ * Records the event and alerts the admin's devices as the settings allow. Never throws.
+ * Returns false when the event should be reported again later (it could not be
+ * recorded, or no device received it); true once it is handled: pushed, held for
+ * quiet hours, queued for the digest, or kept in the app.
  */
-export async function notifyAdmin(alert: AdminAlert): Promise<boolean> {
+export async function notifyAdmin(alert: AdminAlert, now = new Date()): Promise<boolean> {
   if (!hasDatabaseConfig()) return true;
   try {
     await ensureAdminAlertTables();
+    if (alert.thread) {
+      const handled = await updateThread(alert, now);
+      if (handled !== null) return handled;
+    }
+    const values = prepare(alert);
     // Claim the alert: a new key, or an earlier attempt that reached no device.
-    const claimed = await pool.query(`INSERT INTO admin_alerts (alert_key, kind, title, body) VALUES ($1, $2, $3, $4)
+    const claimed = (await pool.query<AlertRow & { inserted: boolean }>(`INSERT INTO admin_alerts (${COLUMNS})
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18::jsonb, $19, $20, $21)
       ON CONFLICT (alert_key) DO UPDATE SET attempted_at = NOW()
-        WHERE admin_alerts.needs_retry AND admin_alerts.attempted_at < NOW() - make_interval(secs => $5::int)
-      RETURNING alert_key`, [alert.key, alert.kind, alert.title, alert.body, RETRY_AFTER_SECONDS]);
-    if (!claimed.rows.length) {
+        WHERE admin_alerts.needs_retry AND admin_alerts.attempted_at < NOW() - make_interval(secs => $22::int)
+      RETURNING *, (xmax = 0) AS inserted`, [...values, RETRY_AFTER_SECONDS])).rows[0];
+    if (!claimed) {
       const existing = (await pool.query('SELECT needs_retry FROM admin_alerts WHERE alert_key = $1', [alert.key])).rows[0];
       return !existing?.needs_retry;
     }
-    return !(await deliver(alert)).retry;
+    const settings = await loadNotificationSettings();
+    if (!claimed.inserted) return !(await pushEvent(claimed, settings, 'retry')).retry;
+    const route = await decideRoute(claimed, settings, now, { force: alert.force, transition: alert.transition });
+    return await applyRoute(claimed, route, settings);
   } catch (error) {
     console.error('Admin alert failed', alert.kind, error instanceof Error ? error.message : error);
     return false;
@@ -183,16 +153,12 @@ export async function notifyAdmin(alert: AdminAlert): Promise<boolean> {
 }
 
 export async function sendTestAlert(): Promise<DeliveryResult> {
-  const alert: AdminAlert = {
-    key: `test:${randomUUID()}`,
-    kind: 'test',
-    title: 'MatBoss alerts are on',
-    body: 'Test alert. New bookings and payments will show up here.',
-  };
   await ensureAdminAlertTables();
-  await pool.query('INSERT INTO admin_alerts (alert_key, kind, title, body) VALUES ($1, $2, $3, $4)',
-    [alert.key, alert.kind, alert.title, alert.body]);
-  const { retry: _retry, ...result } = await deliver(alert);
+  const key = `test:${randomUUID()}`;
+  const row = (await pool.query<AlertRow>(`INSERT INTO admin_alerts (alert_key, kind, title, body, category, severity, verification, url)
+    VALUES ($1, 'test', $2, $3, 'system', 'normal', 'verified', '/admin') RETURNING *`,
+  [key, 'MatBoss alerts are on', 'Test alert. Bookings, payments and the alerts you set up will show up here.'])).rows[0];
+  const { retry: _retry, ...result } = await pushEvent(row, await loadNotificationSettings());
   return result;
 }
 
@@ -213,6 +179,9 @@ export function formatMoney(minor: number, currency: string): string {
   }
 }
 
+/** A short, non-identifying reference for a lock screen: "…X7Ab". */
+export const shortRef = (value: string) => (value.length > 8 ? `…${value.slice(-6)}` : value);
+
 /** `key` identifies the booking request, so retries of the same booking alert once. */
 export function bookingAlert(booking: {
   key: string; owner_name?: unknown; school_name?: unknown; start: Date; timeZone: string; late?: boolean;
@@ -221,24 +190,59 @@ export function bookingAlert(booking: {
     timeZone: booking.timeZone, weekday: 'short', month: 'short', day: 'numeric',
     hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(booking.start);
+  const late = booking.late ? '\nAlert delayed by a site error' : '';
   return {
     key: `booking:${booking.key}`,
     kind: 'booking',
     title: 'New call booked',
-    body: `${who(booking.owner_name, booking.school_name)}\n${when}${booking.late ? '\nAlert delayed by a site error' : ''}`,
+    body: `${who(booking.owner_name, booking.school_name)}\n${when}${late}`,
+    push: { title: 'New call booked', body: `${when}${late}\nOpen MatBoss Admin for who booked.` },
+    effectiveAt: booking.start,
+    details: { start: booking.start.toISOString(), timeZone: booking.timeZone, late: Boolean(booking.late) },
   };
 }
 
 export function paymentAlert(payment: {
   key: string; owner_name?: unknown; school_name?: unknown; amountMinor: number; currency: string; method?: string;
-  renewal?: boolean;
+  renewal?: boolean; provider?: string; reference?: string;
 }): AdminAlert {
   const method = clean(payment.method);
   const label = payment.renewal ? 'Renewal paid' : 'Payment received';
+  const title = `${label}: ${formatMoney(payment.amountMinor, payment.currency)}`;
+  const reference = payment.reference ?? payment.key.split(':').slice(1).join(':');
   return {
     key: payment.key,
     kind: payment.renewal ? 'renewal' : 'payment',
-    title: `${label}: ${formatMoney(payment.amountMinor, payment.currency)}`,
+    title,
     body: `${who(payment.owner_name, payment.school_name)}${method ? `\nPaid by ${method}` : ''}`,
+    push: { title, body: [method ? `Paid by ${method}` : '', reference ? `Ref ${shortRef(reference)}` : ''].filter(Boolean).join(' · ') },
+    details: {
+      outcome: 'paid', amountMinor: payment.amountMinor, currency: String(payment.currency).toUpperCase(),
+      provider: payment.provider ?? payment.key.split(':')[0], reference, method: method || null,
+    },
+  };
+}
+
+/** Payment problems and changes: failures, refunds, disputes, cancellations. */
+export function paymentIssueAlert(issue: {
+  key: string; title: string; detail?: string; severity: Severity; owner_name?: unknown; school_name?: unknown;
+  amountMinor?: number | null; currency?: string | null; provider: string; reference: string; status: string;
+}): AdminAlert {
+  const amount = typeof issue.amountMinor === 'number' && issue.currency ? formatMoney(issue.amountMinor, issue.currency) : null;
+  const title = amount ? `${issue.title}: ${amount}` : issue.title;
+  const lines = [who(issue.owner_name, issue.school_name), issue.detail].filter(Boolean).join('\n');
+  return {
+    key: issue.key,
+    kind: 'payment',
+    category: 'payment',
+    severity: issue.severity,
+    title,
+    body: lines,
+    push: { title, body: [issue.detail, `Ref ${shortRef(issue.reference)}`].filter(Boolean).join(' · ') },
+    verification: 'verified',
+    details: {
+      outcome: 'issue', provider: issue.provider, reference: issue.reference, status: issue.status,
+      amountMinor: issue.amountMinor ?? null, currency: issue.currency ? issue.currency.toUpperCase() : null,
+    },
   };
 }

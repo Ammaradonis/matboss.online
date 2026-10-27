@@ -1,7 +1,7 @@
 import './envLoader';
 import type { Context } from '@netlify/functions';
 import { paypalFailure, paypalJson, paypalRequest } from './lib/paypal';
-import { applyCaptureUpdate, ensurePayPalTables } from './lib/paypal-store';
+import { alertPayPalDispute, applyCaptureUpdate, ensurePayPalTables } from './lib/paypal-store';
 
 // PAYMENT.CAPTURE.REFUNDED carries the refund; its "up" link names the capture.
 function captureIdFromEvent(event: any): string | null {
@@ -30,6 +30,10 @@ export default async (req: Request, _context: Context) => {
       method: 'POST', body: { ...signature, webhook_id: webhookId, webhook_event: event },
     });
     if (verification.verification_status !== 'SUCCESS') return paypalJson(400, { error: 'Invalid webhook signature.' });
+    if (event.event_type.startsWith('CUSTOMER.DISPUTE.')) {
+      await alertPayPalDispute(event);
+      return paypalJson(200, { received: true });
+    }
     const captureId = captureIdFromEvent(event);
     if (typeof captureId !== 'string' || !/^[A-Z0-9]{10,40}$/.test(captureId)) return paypalJson(200, { received: true });
     await ensurePayPalTables();

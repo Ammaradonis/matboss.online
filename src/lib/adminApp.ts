@@ -3,7 +3,7 @@ import { adminRequest } from './adminSession';
 import { isInstalledAdmin } from './installedAdmin';
 
 // The installable admin app (scope /admin only): service worker, Chrome's
-// install prompt, and push alerts for bookings and payments.
+// install prompt, and push alerts from the notification engine.
 
 const SW_URL = '/admin-sw.js';
 const SW_SCOPE = '/admin';
@@ -18,22 +18,33 @@ export interface AdminDevice {
 }
 
 export interface AdminAlertRecord {
+  id: string;
   alert_key: string;
-  kind: 'booking' | 'payment' | 'renewal' | 'holiday' | 'test';
+  kind: 'booking' | 'payment' | 'renewal' | 'holiday' | 'test' | 'meeting' | 'monitor' | 'system' | 'digest';
+  category: string;
+  severity: string;
   title: string;
   body: string;
   created_at: string;
   delivered: number;
   failed: number;
+  delivery: string;
 }
 
-/** A coming Vienna public holiday and its phone reminder, a week ahead. */
+/** A coming holiday from the holiday calendars in the notification settings, and its phone reminder. */
 export interface HolidayReminderRecord {
+  key: string;
+  calendarId: string;
+  calendarLabel: string;
   date: string; // YYYY-MM-DD
   name: string;
   localName: string;
+  type: string;
   statutory: boolean;
+  note: string | null;
+  sourceUrl: string;
   remindOn: string; // YYYY-MM-DD
+  sendAt: string; // HH:MM
   sunday: boolean;
   sentAt: string | null;
   delivered: number;

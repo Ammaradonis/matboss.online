@@ -4,7 +4,7 @@ import {
   addMonths, orderCapture, paypalRequest, PayPalError, PAYPAL_MONTHLY_MINOR, PAYPAL_MARKETS, PAYPAL_TOTAL_MINOR,
   RENEWAL_MAX_ATTEMPTS, RENEWAL_RETRY_DAYS, renewalOrderBody, type PayPalMarket,
 } from './paypal';
-import { notifyAdmin, paymentAlert } from './admin-alerts';
+import { notifyAdmin, paymentAlert, paymentIssueAlert } from './admin-alerts';
 
 // Card subscriptions are billed by MatBoss, not by a PayPal billing plan:
 // the first charge saves the card in PayPal's vault and the renewal job
@@ -117,6 +117,33 @@ function renewalAlert(checkout: PayPalCheckout, cycle: number) {
   });
 }
 
+// Problems and changes PayPal reports for a capture: each status alerts once per capture.
+const CAPTURE_ISSUES: Record<string, { title: string; severity: 'critical' | 'high' | 'normal' | 'low'; detail: string }> = {
+  DECLINED: { title: 'Card payment declined', severity: 'high', detail: 'PayPal declined the card payment.' },
+  FAILED: { title: 'Card payment failed', severity: 'high', detail: 'PayPal reported the card payment as failed.' },
+  PENDING: { title: 'Card payment pending', severity: 'low', detail: 'PayPal is still settling it; another alert follows when it completes.' },
+  REFUNDED: { title: 'Refund completed', severity: 'normal', detail: 'The payment was refunded in full.' },
+  PARTIALLY_REFUNDED: { title: 'Partial refund completed', severity: 'normal', detail: 'Part of the payment was refunded.' },
+  REVERSED: { title: 'Payment reversed (chargeback)', severity: 'critical', detail: 'The card holder disputed the payment and it was reversed. Respond in PayPal.' },
+};
+
+function captureIssueAlert(checkout: PayPalCheckout, captureId: string, status: string, amountMinor: number, cycle: number) {
+  const issue = CAPTURE_ISSUES[status];
+  if (!issue) return null;
+  return paymentIssueAlert({
+    key: `paypal:capture:${captureId}:${status}`, provider: 'paypal', reference: captureId, status,
+    title: cycle > 1 ? issue.title.replace('Card payment', 'Renewal') : issue.title, severity: issue.severity,
+    detail: cycle > 1 ? `${issue.detail} (monthly renewal ${cycle})` : issue.detail,
+    owner_name: checkout.profile?.owner_name, school_name: checkout.profile?.school_name,
+    amountMinor, currency: PAYPAL_MARKETS[checkout.market].currency,
+  });
+}
+
+async function alertCaptureIssue(checkout: PayPalCheckout, captureId: string, status: string, amountMinor: number, cycle: number) {
+  const alert = captureIssueAlert(checkout, captureId, status, amountMinor, cycle);
+  if (alert) await notifyAdmin(alert);
+}
+
 async function markPaid(checkoutId: string, captureId: string): Promise<PayPalCheckout> {
   const paidAt = new Date();
   const paid = (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts
@@ -150,6 +177,7 @@ export async function recordInitialOrder(checkout: PayPalCheckout, order: any): 
     typeof card.brand === 'string' ? card.brand : null, typeof card.last_digits === 'string' ? card.last_digits.slice(-4) : null, capture.id]);
   if (order.status === 'COMPLETED' && capture.status === 'COMPLETED') return markPaid(checkout.checkout_id, capture.id);
   const status = capture.status === 'PENDING' ? 'PENDING' : 'DECLINED';
+  await alertCaptureIssue(checkout, capture.id, status, PAYPAL_TOTAL_MINOR, 1);
   return (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts SET status = $2, updated_at = NOW() WHERE checkout_id = $1 RETURNING *`,
     [checkout.checkout_id, status])).rows[0];
 }
@@ -175,10 +203,15 @@ export async function syncPayPalCheckout(checkout: PayPalCheckout): Promise<PayP
 async function applyInitialCaptureStatus(checkout: PayPalCheckout, status: string): Promise<PayPalCheckout> {
   if (checkout.capture_id) {
     await pool.query('UPDATE paypal_charges SET status = $2, updated_at = NOW() WHERE capture_id = $1', [checkout.capture_id, status]);
+    // Refunds and chargebacks can come long after the checkout settled.
+    if (['REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED'].includes(status)) {
+      await alertCaptureIssue(checkout, checkout.capture_id, status, PAYPAL_TOTAL_MINOR, 1);
+    }
   }
   if (checkout.status !== 'PENDING') return checkout;
   if (status === 'COMPLETED') return markPaid(checkout.checkout_id, checkout.capture_id!);
   if (['DECLINED', 'FAILED'].includes(status)) {
+    await alertCaptureIssue(checkout, checkout.capture_id!, status, PAYPAL_TOTAL_MINOR, 1);
     return (await pool.query<PayPalCheckout>(`UPDATE paypal_checkouts SET status = 'DECLINED', updated_at = NOW()
       WHERE checkout_id = $1 RETURNING *`, [checkout.checkout_id])).rows[0];
   }
@@ -193,6 +226,7 @@ export async function applyCaptureUpdate(captureId: string, status: string): Pro
   if (charge.cycle === 1) { await applyInitialCaptureStatus({ ...checkout, capture_id: captureId }, status); return; }
   await pool.query('UPDATE paypal_charges SET status = $2, updated_at = NOW() WHERE capture_id = $1', [captureId, status]);
   if (status === 'COMPLETED') await notifyAdmin(renewalAlert(checkout, charge.cycle));
+  else await alertCaptureIssue(checkout, captureId, status, charge.amount_minor, charge.cycle);
   if (['DECLINED', 'FAILED'].includes(status) && checkout.cycles_paid === charge.cycle && checkout.paid_at) {
     // A renewal that looked settled was refused afterwards: bill that cycle again.
     await renewalFailed(checkout, charge.cycle, checkout.renewal_attempts + 1, 'CAPTURE_DECLINED', {
@@ -211,6 +245,33 @@ async function renewalFailed(checkout: PayPalCheckout, cycle: number, attempt: n
     WHERE checkout_id = $1`,
   [checkout.checkout_id, suspended ? 'SUSPENDED' : 'PAST_DUE', attempt, RENEWAL_RETRY_DAYS,
     rollback?.cycles_paid ?? null, rollback?.next_billing_time ?? null]);
+  await notifyAdmin(paymentIssueAlert({
+    key: `paypal:${checkout.checkout_id}:cycle-${cycle}:attempt-${attempt}`, provider: 'paypal', reference: checkout.checkout_id,
+    status: suspended ? 'SUSPENDED' : 'PAST_DUE', severity: 'high',
+    title: suspended ? 'Card subscription suspended' : 'Renewal declined',
+    detail: suspended
+      ? (code === 'NO_SAVED_CARD' ? 'No saved card to charge, so renewals stopped.' : `Renewal ${cycle} was declined ${attempt} times, so renewals stopped.`)
+      : `Renewal ${cycle} was declined (${code}); it is retried in ${RENEWAL_RETRY_DAYS} days.`,
+    owner_name: checkout.profile?.owner_name, school_name: checkout.profile?.school_name,
+    amountMinor: PAYPAL_MONTHLY_MINOR, currency: PAYPAL_MARKETS[checkout.market].currency,
+  }));
+}
+
+/** A PayPal dispute (chargeback claim) opened or settled on one of the site's captures. */
+export async function alertPayPalDispute(event: { id: string; event_type: string; resource: any }): Promise<void> {
+  const dispute = event.resource ?? {};
+  const id = typeof dispute.dispute_id === 'string' ? dispute.dispute_id : event.id;
+  const opened = event.event_type === 'CUSTOMER.DISPUTE.CREATED';
+  const amount = dispute.dispute_amount;
+  const minor = amount?.value ? Math.round(Number(amount.value) * 100) : null;
+  const reason = typeof dispute.reason === 'string' ? dispute.reason.replace(/_/g, ' ').toLowerCase() : 'not given';
+  await notifyAdmin(paymentIssueAlert({
+    key: `paypal:dispute:${id}:${event.event_type}`, provider: 'paypal', reference: id,
+    status: String(dispute.status ?? event.event_type), severity: opened ? 'critical' : 'normal',
+    title: opened ? 'PayPal dispute opened' : event.event_type === 'CUSTOMER.DISPUTE.RESOLVED' ? 'PayPal dispute resolved' : 'PayPal dispute updated',
+    detail: `Reason: ${reason}.${opened ? ' Respond in the PayPal Resolution Center.' : ''}`,
+    amountMinor: Number.isFinite(minor) ? minor : null, currency: typeof amount?.currency_code === 'string' ? amount.currency_code : null,
+  }));
 }
 
 export function isTransient(error: unknown): boolean {

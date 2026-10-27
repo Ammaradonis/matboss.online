@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   adminAlertsRequest,
   currentSubscription,
@@ -23,9 +24,13 @@ const secondaryButton =
 
 const KIND_STYLE: Record<AdminAlertRecord['kind'], string> = {
   booking: 'border-dojo-gold/30 bg-dojo-gold/10 text-dojo-gold',
+  meeting: 'border-dojo-gold/30 bg-dojo-gold/10 text-dojo-gold',
   payment: 'border-green-500/30 bg-green-500/10 text-green-300',
   renewal: 'border-sky-400/30 bg-sky-400/10 text-sky-300',
   holiday: 'border-violet-400/30 bg-violet-400/10 text-violet-300',
+  monitor: 'border-fuchsia-400/30 bg-fuchsia-400/10 text-fuchsia-300',
+  system: 'border-white/15 bg-white/[0.04] text-gray-300',
+  digest: 'border-white/15 bg-white/[0.04] text-gray-300',
   test: 'border-white/15 bg-white/[0.04] text-gray-300',
 };
 
@@ -53,7 +58,8 @@ export default function PhoneAlertsPanel() {
   const installed = isInstalledApp();
 
   const apply = useCallback(async (next: AdminAlertsState) => {
-    setState(next);
+    // A server from before a field existed (mid-deploy, or an older test fixture) leaves it out.
+    setState({ ...next, devices: next.devices ?? [], alerts: next.alerts ?? [], holidays: next.holidays ?? [] });
     setLocalEndpoint((await currentSubscription())?.endpoint ?? null);
   }, []);
 
@@ -112,12 +118,13 @@ export default function PhoneAlertsPanel() {
     <section className="mt-6 rounded-[1.75rem] border border-dojo-gold/20 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-6">
       <p className="text-[11px] font-mono uppercase tracking-[0.3em] text-dojo-gold">Phone alerts</p>
       <h2 className="mt-2 font-heading text-3xl tracking-wide text-white sm:text-4xl">
-        A ping for every booked call and every payment.
+        A ping for what matters, on this phone.
       </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-400">
-        Bookings from every calendar on the site, every successful Stripe or PayPal checkout, and every monthly renewal
-        charge trigger an alert, and a reminder arrives a week before each public holiday in Vienna. Alerts come only
-        from the installed MatBoss Admin app, so Chrome's own notifications can stay blocked.
+        Booked calls and their reminders, payments, refunds and disputes, holiday reminders, and preorders, launches and
+        offers from the monitored Apple and Samsung sources. Choose what pings you in <Link to="/admin/notification-settings"
+        className="text-dojo-gold underline underline-offset-2">Alert settings</Link>. Alerts come only from the installed
+        MatBoss Admin app, so Chrome's own notifications can stay blocked.
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -163,6 +170,11 @@ export default function PhoneAlertsPanel() {
             </li>
             <li>Open <span className="text-gray-300">MatBoss Admin</span> from the home screen, unlock, tap <span className="text-gray-300">Turn on alerts</span> and allow.</li>
           </ol>
+          <p className="mt-2">
+            On an iPhone (iOS 16.4 or later): open the page in Safari, tap Share → <span className="text-gray-300">Add to Home Screen</span>,
+            then open MatBoss Admin from the Home Screen and turn alerts on there. Web alerts on iPhone work only from the Home
+            Screen app.
+          </p>
         </div>
       )}
       {blocked && (
@@ -201,7 +213,10 @@ export default function PhoneAlertsPanel() {
       {state && <HolidayReminders holidays={state.holidays} />}
 
       <div className="mt-6">
-        <h3 className="text-[11px] font-mono uppercase tracking-[0.3em] text-gray-400">Recent alerts</h3>
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-[11px] font-mono uppercase tracking-[0.3em] text-gray-400">Recent alerts</h3>
+          <Link to="/admin/notifications" className="text-xs text-dojo-gold underline underline-offset-2">Open the notification center</Link>
+        </div>
         {state && state.alerts.length === 0 && (
           <p className="mt-3 text-sm text-gray-500">No alerts yet. They appear here as bookings and payments come in.</p>
         )}

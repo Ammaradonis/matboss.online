@@ -16,7 +16,7 @@ globalThis.__adminAlertsTestDb = db;
 const password = process.env.PASSWORD;
 const pushes = [];
 const pushStatus = new Map();
-let adminPush, adminSession, bookSlot, getAvailability, alerts, holidays;
+let adminPush, adminSession, adminNotifications, bookSlot, getAvailability, alerts, holidays, model;
 
 async function load(file, instance = '') {
   const output = await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', write: false,
@@ -35,6 +35,11 @@ const post = (body, headers = {}) => new Request('https://matboss.example.invali
   method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
 });
 const admin = async (action, extra = {}) => adminPush(post({ password, action, ...extra }), {});
+/** Saves notification settings through the admin endpoint, as the settings page does. */
+async function saveSettings(patch) {
+  const res = await adminNotifications(post({ password, action: 'save-settings', settings: patch }), {});
+  assert.equal(res.status, 200, await res.clone().text());
+}
 
 /** A browser-side push subscription with the private half kept for decryption. */
 function browserSubscription(id) {
@@ -107,10 +112,12 @@ before(async () => {
   mock.method(console, 'log', () => {});
   adminPush = (await load('netlify/functions/admin-push.ts')).default;
   adminSession = (await load('netlify/functions/admin-session.ts')).default;
+  adminNotifications = (await load('netlify/functions/admin-notifications.ts')).default;
   bookSlot = (await load('netlify/functions/book-slot.ts')).default;
   getAvailability = (await load('netlify/functions/get-availability.ts')).default;
   alerts = await load('netlify/functions/lib/admin-alerts.ts');
-  holidays = await load('netlify/functions/lib/vienna-holidays.ts');
+  holidays = await load('netlify/functions/lib/holidays.ts');
+  model = await load('src/lib/notificationModel.ts');
   mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const endpoint = String(input);
     const browser = browsers.get(endpoint);
@@ -126,9 +133,12 @@ before(async () => {
 });
 beforeEach(async () => {
   await alerts.ensureAdminAlertTables();
-  await db.exec('DELETE FROM admin_push_devices; DELETE FROM admin_alerts;');
+  await db.exec('DELETE FROM admin_push_devices; DELETE FROM admin_alerts; DELETE FROM admin_alert_deliveries;');
   if ((await db.query("SELECT to_regclass('call_reservations') AS name")).rows[0].name) {
     await db.exec('DELETE FROM call_reserved_minutes; DELETE FROM call_reservations;');
+  }
+  if ((await db.query("SELECT to_regclass('notification_settings') AS name")).rows[0].name) {
+    await db.exec('DELETE FROM notification_settings;');
   }
   pushes.length = 0;
   pushStatus.clear();
@@ -223,16 +233,29 @@ test('A test alert reaches every subscribed device, signed and decryptable', asy
   assert.equal(res.alerts[0].delivered, 2);
 });
 
-test('A booked call alerts the admin with who booked and when, in the schedule zone', async () => {
+test('A booked call alerts the admin with when it is; who booked stays off the lock screen', async () => {
   await subscribe('phone');
   const res = await bookSlot(post(booking(await bookableSlot())), {});
   assert.equal(res.status, 201);
   assert.equal((await res.json()).alerted, true);
   assert.equal(pushes.length, 1);
-  const { title, body, kind } = pushes[0].payload;
+  const { title, body, kind, url, id } = pushes[0].payload;
   assert.equal(kind, 'booking');
   assert.equal(title, 'New call booked');
-  assert.match(body, /^Quinn Owner · QA Dojo\n\w{3}, \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M P[DS]T$/);
+  assert.match(body, /^\w{3}, \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M P[DS]T\nOpen MatBoss Admin for who booked\.$/);
+  assert.doesNotMatch(body, /Quinn|QA Dojo/);
+  assert.equal(url, `/admin/notifications?event=${id}`);
+  // The full details are in the admin app, behind the unlock.
+  const { rows } = await db.query('SELECT body, category, severity FROM admin_alerts WHERE id = $1', [id]);
+  assert.match(rows[0].body, /^Quinn Owner · QA Dojo\n\w{3}, \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M P[DS]T$/);
+  assert.deepEqual([rows[0].category, rows[0].severity], ['booking', 'high']);
+});
+
+test('With detailed lock-screen alerts chosen, the push names who booked', async () => {
+  await subscribe('phone');
+  await saveSettings({ lockScreen: 'detailed' });
+  await bookSlot(post(booking(await bookableSlot())), {});
+  assert.match(pushes[0].payload.body, /^Quinn Owner · QA Dojo\n/);
 });
 
 test('Retries of the same booking request alert once', async () => {
@@ -254,7 +277,7 @@ test('A booking the server never saw is alerted when the browser re-sends it', a
   assert.equal(res.status, 202);
   assert.deepEqual(await res.json(), { recorded: true, alerted: true });
   assert.equal(pushes.length, 1);
-  assert.match(pushes[0].payload.body, /\nAlert delayed by a site error$/);
+  assert.match(pushes[0].payload.body, /\nAlert delayed by a site error\nOpen MatBoss Admin for who booked\.$/);
   assert.equal((await bookSlot(post(booking({ id: 12345 }, { recovered: true })), {})).status, 400);
 });
 
@@ -301,7 +324,9 @@ test('A payment reported twice (webhook retry) alerts once', async () => {
   await alerts.notifyAdmin(alerts.paymentAlert(payment));
   assert.equal(pushes.length, 1);
   assert.equal(pushes[0].payload.title, 'Payment received: £197.00');
-  assert.equal(pushes[0].payload.body, 'Quinn Owner · QA Dojo\nPaid by Visa');
+  assert.equal(pushes[0].payload.body, 'Paid by Visa · Ref …ixture');
+  const { rows } = await db.query(`SELECT body FROM admin_alerts WHERE alert_key = 'stripe:pi_fixture'`);
+  assert.equal(rows[0].body, 'Quinn Owner · QA Dojo\nPaid by Visa');
 });
 
 test('A renewal charge alerts as a renewal', async () => {
@@ -335,6 +360,10 @@ test('The alert log created by the first deployed version is upgraded in place',
   assert.equal(pushes.length, 1);
   const { rows } = await db.query(`SELECT alert_key, needs_retry FROM admin_alerts ORDER BY alert_key`);
   assert.deepEqual(rows, [{ alert_key: 'booking:old', needs_retry: false }, { alert_key: 'stripe:pi_upgrade', needs_retry: false }]);
+  // Alerts from before the notification center are filed by kind and count as already seen.
+  const old = (await db.query(`SELECT category, severity, read_at, push_count FROM admin_alerts WHERE alert_key = 'booking:old'`)).rows[0];
+  assert.deepEqual([old.category, old.severity, old.push_count], ['booking', 'high', 1]);
+  assert(old.read_at);
 });
 
 test('Turning a device off stops its alerts', async () => {
@@ -347,9 +376,13 @@ test('Turning a device off stops its alerts', async () => {
 });
 
 // ─── Vienna holiday reminders ─────────────────────────────────────────────────
+// The default holiday calendar: Vienna until New Year's Day 2028, a week ahead at 9:00, skipping Sundays.
+
+const settingsWith = (calendar = {}) => ({ ...model.DEFAULT_NOTIFICATION_SETTINGS, holidays: [{ ...model.VIENNA_CALENDAR, ...calendar }] });
+const vienna = () => model.VIENNA_CALENDAR;
 
 test('Every Vienna public holiday until New Year 2028 gets a reminder a week ahead, except Sundays', () => {
-  const rows = holidays.holidayReminders('2026-10-27').map(r => `${r.date} ${r.remindOn}${r.sunday ? ' sunday' : ''}`);
+  const rows = holidays.holidayReminders(vienna(), '2026-10-27').map(r => `${r.date} ${r.remindOn}${r.sunday ? ' sunday' : ''}`);
   assert.deepEqual(rows, [
     '2026-11-01 2026-10-25 sunday', '2026-11-15 2026-11-08 sunday', '2026-12-08 2026-12-01',
     '2026-12-25 2026-12-18', '2026-12-26 2026-12-19', '2027-01-01 2026-12-25', '2027-01-06 2026-12-30',
@@ -358,53 +391,88 @@ test('Every Vienna public holiday until New Year 2028 gets a reminder a week ahe
     '2027-11-15 2027-11-08', '2027-12-08 2027-12-01', '2027-12-25 2027-12-18', '2027-12-26 2027-12-19 sunday',
     '2028-01-01 2027-12-25',
   ]);
-  const year = holidays.viennaHolidays(2027);
+  const year = holidays.calendarHolidays(vienna(), 2027);
   assert.equal(year.filter(h => h.statutory).length, 13);
   assert.deepEqual(year.filter(h => !h.statutory).map(h => `${h.date} ${h.localName}`), ['2027-11-15 Leopolditag']);
+  assert.deepEqual(year.map(h => h.localName), ['Neujahr', 'Heilige Drei Könige', 'Ostermontag', 'Staatsfeiertag',
+    'Christi Himmelfahrt', 'Pfingstmontag', 'Fronleichnam', 'Mariä Himmelfahrt', 'Nationalfeiertag', 'Allerheiligen',
+    'Leopolditag', 'Mariä Empfängnis', 'Christtag', 'Stefanitag']);
+  assert.equal(holidays.calendarTimeZone(vienna()), 'Europe/Vienna');
 });
 
 test('A holiday reminder is due from 9:00 Vienna time, in winter and summer time, until the holiday begins', () => {
-  const due = (iso) => holidays.dueHolidayReminders(new Date(iso)).map(r => r.date);
+  const due = (iso) => holidays.dueHolidayReminders(vienna(), new Date(iso)).map(r => r.date);
   assert.deepEqual(due('2026-12-01T07:59:00Z'), [], '08:59 CET');
   assert.deepEqual(due('2026-12-01T08:00:00Z'), ['2026-12-08'], '09:00 CET');
   assert.deepEqual(due('2027-10-19T06:59:00Z'), [], '08:59 CEST');
   assert.deepEqual(due('2027-10-19T07:00:00Z'), ['2027-10-26'], '09:00 CEST');
   assert.deepEqual(due('2026-12-07T22:59:00Z'), ['2026-12-08'], 'a missed reminder stays due until the holiday');
   assert.deepEqual(due('2026-12-07T23:00:00Z'), [], 'midnight in Vienna: the holiday has begun');
-  assert.deepEqual(due('2026-10-25T08:00:00Z'), [], 'All Saints\' Day 2026 is a Sunday');
+  assert.deepEqual(due('2026-10-25T08:00:00Z'), [], "All Saints' Day 2026 is a Sunday");
   assert.deepEqual(due('2027-12-19T12:00:00Z'), [], 'nothing is sent on a Sunday, not even a late reminder');
   assert.deepEqual(due('2027-12-20T12:00:00Z'), ['2027-12-25']);
   assert.deepEqual(due('2027-12-25T08:00:00Z'), ['2028-01-01'], 'the last reminder');
-  assert.deepEqual(due('2028-01-02T12:00:00Z'), [], 'reminders end with New Year\'s Day 2028');
+  assert.deepEqual(due('2028-01-02T12:00:00Z'), [], "reminders end with New Year's Day 2028");
 });
 
 test('A due holiday reminder reaches the phone once, naming the holiday and its date', async () => {
   await subscribe('phone');
-  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T07:59:00Z')), { due: 0, retry: 0 });
-  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T08:00:00Z')), { due: 1, retry: 0 });
-  assert.deepEqual(await holidays.sendDueHolidayReminders(new Date('2026-12-01T09:00:00Z')), { due: 1, retry: 0 });
-  assert.equal(pushes.length, 1, 'later hourly runs do not repeat it');
-  const { kind, tag, title, body } = pushes[0].payload;
-  assert.deepEqual({ kind, tag, title, body }, {
-    kind: 'holiday', tag: 'holiday:2026-12-08', title: 'Public holiday in 7 days',
+  const settings = settingsWith();
+  assert.deepEqual(await holidays.sendDueHolidayReminders(settings, new Date('2026-12-01T07:59:00Z')), { due: 0, retry: 0 });
+  assert.deepEqual(await holidays.sendDueHolidayReminders(settings, new Date('2026-12-01T08:00:00Z')), { due: 1, retry: 0 });
+  assert.deepEqual(await holidays.sendDueHolidayReminders(settings, new Date('2026-12-01T09:00:00Z')), { due: 1, retry: 0 });
+  assert.equal(pushes.length, 1, 'later runs do not repeat it');
+  const { kind, category, tag, title, body } = pushes[0].payload;
+  assert.deepEqual({ kind, category, tag, title, body }, {
+    kind: 'holiday', category: 'holiday', tag: 'holiday:AT-9:2026-12-08:immaculate-conception', title: 'Public holiday in 7 days',
     body: 'Immaculate Conception (Mariä Empfängnis)\nTuesday, December 8, 2026',
   });
+  const { rows } = await db.query(`SELECT source_url, verification, details FROM admin_alerts WHERE kind = 'holiday'`);
+  assert.equal(rows[0].source_url, 'https://www.wien.gv.at/amtshelfer/feiertage/');
+  assert.equal(rows[0].verification, 'scheduled');
+  assert.match(rows[0].details.data, /^date-holidays \d+\.\d+\.\d+$/);
 });
 
 test("St. Leopold's Day is announced as Vienna's school holiday, and a late reminder counts the days left", async () => {
   await subscribe('phone');
-  await holidays.sendDueHolidayReminders(new Date('2027-11-08T08:00:00Z'));
-  await holidays.sendDueHolidayReminders(new Date('2027-12-06T12:00:00Z'));
+  await holidays.sendDueHolidayReminders(settingsWith(), new Date('2027-11-08T08:00:00Z'));
+  await holidays.sendDueHolidayReminders(settingsWith(), new Date('2027-12-06T12:00:00Z'));
   assert.deepEqual(pushes.map(p => [p.payload.title, p.payload.body]), [
     ['Vienna holiday in 7 days', "St. Leopold's Day (Leopolditag)\nMonday, November 15, 2027\nSchools close; not a statutory day off"],
     ['Public holiday in 2 days', 'Immaculate Conception (Mariä Empfängnis)\nWednesday, December 8, 2027'],
   ]);
 });
 
-test('The holiday reminders function is scheduled hourly and runs cleanly', async () => {
-  const reminders = await load('netlify/functions/holiday-reminders.ts');
-  assert.equal(reminders.config.schedule, '@hourly');
-  assert.equal((await reminders.default()).status, 204);
+test('Another region is a setting: Bavaria, three days ahead at 18:00, Sundays included, bank holidays added', () => {
+  const bavaria = { ...model.VIENNA_CALENDAR, id: 'DE-BY', country: 'DE', region: 'BY', label: 'Bavaria, Germany',
+    types: ['public', 'bank'], daysAhead: 3, sendAt: '18:00', skipSundays: false, until: null };
+  const year = holidays.calendarHolidays(bavaria, 2027);
+  assert(year.some(h => h.date === '2027-03-26' && h.name === 'Good Friday' && h.statutory), 'Good Friday is statutory in Germany');
+  assert(year.some(h => h.date === '2027-12-24' && h.type === 'bank' && !h.statutory), 'Christmas Eve as a bank holiday');
+  assert(!year.some(h => h.type === 'observance'));
+  assert.equal(holidays.calendarTimeZone(bavaria), 'Europe/Berlin');
+  const due = (iso) => holidays.dueHolidayReminders(bavaria, new Date(iso)).map(r => r.date);
+  assert.deepEqual(due('2027-03-23T16:59:00Z'), [], '17:59 CET');
+  assert.deepEqual(due('2027-03-23T17:00:00Z'), ['2027-03-26'], '18:00 CET, three days before Good Friday');
+});
+
+test('Recomputing the holiday data never sends a reminder twice', async () => {
+  await subscribe('phone');
+  const now = new Date('2026-12-01T08:00:00Z');
+  await holidays.sendDueHolidayReminders(settingsWith(), now);
+  await holidays.sendDueHolidayReminders(settingsWith({ label: 'Vienna (renamed)' }), now);
+  assert.equal(pushes.length, 1);
+});
+
+test('The notification engine is scheduled every 5 minutes and runs cleanly', async () => {
+  const engine = await load('netlify/functions/notification-engine.ts');
+  assert.equal(engine.config.schedule, '*/5 * * * *');
+  // No starter monitors here: this suite never reaches real websites.
+  await db.query(`INSERT INTO notification_jobs (name, last_success_at) VALUES ('monitor-presets', NOW()) ON CONFLICT DO NOTHING`);
+  assert.equal((await engine.default()).status, 204);
+  const job = (await db.query(`SELECT runs, last_error FROM notification_jobs WHERE name = 'notification-engine'`)).rows[0];
+  assert.equal(job.runs, 1);
+  assert.equal(job.last_error, null);
 });
 
 test('The admin status lists the coming holidays and marks the reminders sent', async (t) => {
@@ -416,7 +484,7 @@ test('The admin status lists the coming holidays and marks the reminders sent', 
   }
   const next = coming.find(h => !h.sunday);
   if (!next) return t.skip('Holiday reminders ended on 1 January 2028');
-  await holidays.sendDueHolidayReminders(new Date(`${next.remindOn}T12:00:00Z`));
+  await holidays.sendDueHolidayReminders(settingsWith(), new Date(`${next.remindOn}T12:00:00Z`));
   const sent = (await (await admin('status')).json()).holidays.find(h => h.date === next.date);
   assert.equal(sent.delivered, 1);
   assert(Date.parse(sent.sentAt) > 0);

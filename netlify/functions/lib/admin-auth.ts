@@ -70,6 +70,19 @@ export function isRememberToken(token: unknown, device: unknown): boolean {
     && sameSecret(payload.device, createHash('sha256').update(device).digest('hex'));
 }
 
+// A notification's "Acknowledge" button acts on that one alert without an admin
+// session (the service worker has none): the push carries a token bound to the alert id.
+export function alertActionToken(alertId: string): string | null {
+  const key = sessionKey();
+  return key ? createHmac('sha256', key).update(`alert-action:${alertId}`).digest('base64url') : null;
+}
+
+export function isAlertActionToken(alertId: unknown, token: unknown): boolean {
+  if (typeof alertId !== 'string' || typeof token !== 'string' || token.length > 128) return false;
+  const expected = alertActionToken(alertId);
+  return expected !== null && sameSecret(token, expected);
+}
+
 /** Accepts `Authorization: Bearer <session token>`, or the password itself in the body. */
 export function isAdminRequest(req: Request, body: { password?: unknown } | null): boolean {
   const header = req.headers.get('authorization') ?? '';

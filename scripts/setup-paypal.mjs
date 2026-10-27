@@ -74,7 +74,9 @@ const save = (name, value) => {
 // Card checkout needs capture events only; billing plans and PayPal
 // subscriptions are no longer used (the renewal job charges the saved card).
 const WEBHOOK_EVENTS = ['PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.PENDING',
-  'PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED'];
+  'PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED',
+  // Disputes alert the admin's phone (see paypal-webhook).
+  'CUSTOMER.DISPUTE.CREATED', 'CUSTOMER.DISPUTE.UPDATED', 'CUSTOMER.DISPUTE.RESOLVED'];
 
 try {
   api.paypalConfig();

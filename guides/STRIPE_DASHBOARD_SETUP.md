@@ -52,6 +52,12 @@ This is the most important step. Stripe needs to know where to send payment even
    - `invoice.payment_failed` — recurring $197 charge declined
    - `customer.subscription.deleted` — subscription canceled (manual or dunning)
    - `customer.subscription.updated` — subscription status change (past_due, paused, resumed)
+   - `charge.refunded` — a refund (full or partial) was issued; alerts the admin's phone
+   - `charge.dispute.created` — a chargeback was opened; a critical phone alert with the response deadline
+   - `charge.dispute.closed` — a chargeback was won or lost
+
+   On an endpoint created before these were added, open it, choose **Update details → Select events**,
+   and tick the three `charge.*` events: Stripe only sends the events an endpoint lists.
 
 5. Click **"Add endpoint"**.
 

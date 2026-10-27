@@ -40,7 +40,8 @@ export default async (req: Request, context: Context) => {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json(400, { error: 'Invalid request' });
     const {
       slot_id,
       school_name,
@@ -102,7 +103,16 @@ export default async (req: Request, context: Context) => {
     const reservation = await reserveCall({ requestId, start: match.start, duration: config.slot_duration_minutes,
       email: String(email), school: String(school_name), owner: String(owner_name), slot: match.slot,
       profile: bookerProfile(body, context) });
-    if (reservation.conflict) return json(409, { error: 'This time has just been booked. Please choose another slot.' });
+    if (reservation.conflict) {
+      // Two people wanted the same time: worth knowing, not worth a ping.
+      await notifyAdmin({
+        key: `booking-conflict:${requestId}`, kind: 'booking', category: 'booking', severity: 'low',
+        title: 'Booking conflict', body: `A visitor picked ${match.start.toISOString().slice(0, 16).replace('T', ' ')} UTC, which had just been booked, and was asked to choose another time.`,
+        source: { name: 'Booking calendar', routing: { severity: null, push: 'never', quietBypass: false, maxPerHour: null, cooldownMinutes: null } },
+        details: { slotStart: match.start.toISOString() },
+      });
+      return json(409, { error: 'This time has just been booked. Please choose another slot.' });
+    }
 
     const alerted = await notifyAdmin(bookingAlert({
       key: requestId, owner_name, school_name, start: match.start, timeZone: config.timezone,
@@ -114,6 +124,12 @@ export default async (req: Request, context: Context) => {
     });
   } catch (err: any) {
     console.error('Booking error:', err?.message || err);
+    // One alert per hour at most: a broken booking path needs fixing, not a flood.
+    await notifyAdmin({
+      key: `booking-error:${new Date().toISOString().slice(0, 13)}`, kind: 'system', category: 'system', severity: 'high',
+      title: 'A booking attempt failed', body: `The calendar could not save a booking: ${String(err?.message || err).slice(0, 200)}\nThe visitor was asked to try again.`,
+      push: { title: 'A booking attempt failed', body: 'The calendar could not save a booking. Open MatBoss Admin for details.' },
+    });
     return json(500, { error: 'Booking failed. Please try again.' });
   }
 };

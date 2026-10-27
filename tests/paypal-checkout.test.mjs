@@ -298,6 +298,42 @@ test('Webhooks reject missing or invalid signatures before changing payment stat
   signatureValid = false;
   assert.equal((await webhook(webhookRequest(event), {})).status, 400);
 });
+test('PayPal problems alert once each: declined renewals, suspension, refunds, chargebacks and disputes', async () => {
+  const alerts = async (pattern) => (await db.query(`SELECT alert_key, title, severity, push_body FROM admin_alerts
+    WHERE alert_key LIKE $1 ORDER BY created_at, alert_key`, [pattern])).rows;
+  const body = await paidCheckout();
+  renewalOutcome = 'decline';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await db.query("UPDATE paypal_checkouts SET next_billing_time = NOW() - INTERVAL '1 minute', retry_at = NULL WHERE checkout_id = $1", [body.checkoutId]);
+    await renewals();
+  }
+  assert.deepEqual((await alerts(`paypal:${body.checkoutId}:cycle-%`)).map(a => [a.title, a.severity]), [
+    ['Renewal declined: $197.00', 'high'], ['Renewal declined: $197.00', 'high'], ['Card subscription suspended: $197.00', 'high'],
+  ]);
+
+  const captureId = (await row(body)).capture_id;
+  captures.get(captureId).status = 'REFUNDED';
+  const refund = { id: 'WH-REFUND', event_type: 'PAYMENT.CAPTURE.REFUNDED', resource: { id: 'REFUND00000001',
+    links: [{ rel: 'up', href: `https://api-m.paypal.com/v2/payments/captures/${captureId}` }] } };
+  assert.equal((await webhook(webhookRequest(refund), {})).status, 200);
+  assert.equal((await webhook(webhookRequest(refund), {})).status, 200);
+  captures.get(captureId).status = 'REVERSED';
+  await webhook(webhookRequest({ id: 'WH-REVERSED', event_type: 'PAYMENT.CAPTURE.REVERSED', resource: { id: captureId } }), {});
+  assert.deepEqual((await alerts(`paypal:capture:${captureId}:%`)).map(a => [a.title, a.severity]), [
+    ['Refund completed: $316.00', 'normal'], ['Payment reversed (chargeback): $316.00', 'critical'],
+  ]);
+
+  const dispute = { id: 'WH-DISPUTE', event_type: 'CUSTOMER.DISPUTE.CREATED', resource: { dispute_id: 'PP-D-12345', status: 'OPEN',
+    reason: 'MERCHANDISE_OR_SERVICE_NOT_RECEIVED', dispute_amount: { currency_code: 'USD', value: '316.00' } } };
+  assert.equal((await webhook(webhookRequest(dispute), {})).status, 200);
+  assert.equal((await webhook(webhookRequest(dispute), {})).status, 200);
+  const disputes = await alerts('paypal:dispute:%');
+  assert.deepEqual(disputes.map(a => [a.title, a.severity]), [['PayPal dispute opened: $316.00', 'critical']]);
+  assert.equal(disputes[0].push_body, 'Reason: merchandise or service not received. Respond in the PayPal Resolution Center. · Ref …-12345');
+  signatureValid = false;
+  assert.equal((await webhook(webhookRequest({ ...dispute, id: 'WH-FORGED', resource: { ...dispute.resource, dispute_id: 'PP-D-FORGED' } }), {})).status, 400);
+  assert.equal((await alerts('paypal:dispute:PP-D-FORGED%')).length, 0, 'an unsigned dispute changes nothing');
+});
 test('Verified webhooks apply current capture state and report retryable API failures', async () => {
   const { body } = await startCheckout();
   captureOutcome = 'pending';

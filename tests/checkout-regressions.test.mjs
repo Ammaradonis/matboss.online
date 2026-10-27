@@ -26,6 +26,7 @@ const emails = [];
 const notifications = [];
 const subscriptions = [];
 const subscriptionRequests = new Map();
+const intentStatus = new Map();
 let failingOperation;
 let attachedCustomer;
 let loseCreateResponse;
@@ -56,6 +57,9 @@ globalThis.__checkoutRegressionStripe = class {
     attach: operation('method.attach', (_id, params) => { attachedCustomer = params.customer; return {}; }),
   };
   customers = { update: operation('customer.update', () => ({})) };
+  paymentIntents = {
+    retrieve: operation('intent.retrieve', (id) => ({ id, status: intentStatus.get(id) ?? 'requires_payment_method', metadata: { ...details } })),
+  };
   subscriptions = {
     list: operation('subscription.list', ({ status }) => ({ data: subscriptions.filter(s => s.status === status) })),
     retrieve: operation('subscription.retrieve', (id) => ({ id, metadata: { ...details } })),
@@ -138,6 +142,7 @@ beforeEach(async () => {
   await db.exec('TRUNCATE users CASCADE');
   calls.length = emails.length = notifications.length = subscriptions.length = 0;
   subscriptionRequests.clear();
+  intentStatus.clear();
   failingOperation = undefined; attachedCustomer = null; loseCreateResponse = false;
 });
 after(async () => { await db.close(); mock.restoreAll(); });
@@ -281,4 +286,39 @@ test('Invalid webhook signatures are still rejected before any Stripe or automat
   const req = request(successEvent()); req.headers.set('stripe-signature', 'invalid');
   assert.equal((await webhook(req, {})).status, 400);
   assert.equal(calls.length, 0); assert.equal(notifications.length, 0);
+});
+
+test('Payment problems alert once per Stripe event, without card details, and a stale failure is skipped', async () => {
+  await db.query(`DELETE FROM admin_alerts WHERE alert_key LIKE 'stripe:evt_%'`).catch(() => {});
+  const event = (id, type, object) => ({ id, created: Math.floor(Date.now() / 1000), type, data: { object } });
+  const failure = (id, pi) => event(id, 'payment_intent.payment_failed', {
+    id: pi, amount: 19700, currency: 'gbp', payment_method: null, metadata: { ...details },
+    last_payment_error: { message: 'Your card was declined.', payment_method: { type: 'card', card: { brand: 'visa' } } },
+  });
+  assert.equal((await deliver(failure('evt_fail_1', 'pi_failing'))).status, 200);
+  assert.equal((await deliver(failure('evt_fail_1', 'pi_failing'))).status, 200, 'Stripe redelivers the same event');
+  intentStatus.set('pi_settled', 'succeeded');
+  assert.equal((await deliver(failure('evt_fail_late', 'pi_settled'))).status, 200);
+  await deliver(event('evt_refund', 'charge.refunded', { id: 'ch_1', amount: 19700, amount_refunded: 5000, currency: 'gbp', payment_intent: 'pi_refunded', metadata: {} }));
+  await deliver(event('evt_dispute', 'charge.dispute.created', { id: 'dp_1', amount: 19700, currency: 'gbp', reason: 'fraudulent',
+    status: 'needs_response', payment_intent: 'pi_disputed', evidence_details: { due_by: 1893456000 } }));
+  await deliver(event('evt_cancel', 'customer.subscription.deleted', { id: 'sub_1', metadata: { ...details }, cancellation_details: { reason: 'payment_failed' } }));
+  await deliver(event('evt_past_due', 'customer.subscription.updated', { id: 'sub_1', status: 'past_due', metadata: { ...details } }));
+  const rows = (await db.query(`SELECT alert_key, title, severity, body, push_body, details FROM admin_alerts
+    WHERE alert_key LIKE 'stripe:evt_%' ORDER BY created_at`)).rows;
+  assert.deepEqual(rows.map(r => [r.alert_key, r.title, r.severity]), [
+    ['stripe:evt_fail_1', 'Payment failed: £197.00', 'high'],
+    ['stripe:evt_refund', 'Partial refund issued: £50.00', 'normal'],
+    ['stripe:evt_dispute', 'Chargeback opened: £197.00', 'critical'],
+    ['stripe:evt_cancel', 'Subscription cancelled', 'high'],
+  ], 'the late failure for a settled payment is skipped');
+  assert.equal(rows[0].body, 'Original Owner · QA Academy\nVisa card: Your card was declined.');
+  assert.equal(rows[0].push_body, 'Visa card: Your card was declined. · Ref …ailing', 'the lock screen gets no name');
+  assert.match(rows[2].body, /Reason: fraudulent\. Respond in the Stripe Dashboard by 2030-01-01\./);
+  assert.equal(rows[2].details.outcome, 'issue');
+  // The updated event carries no previous status, so it is not a status change: nothing to say.
+  await deliver({ ...event('evt_past_due_2', 'customer.subscription.updated', { id: 'sub_1', status: 'past_due', metadata: { ...details } }),
+    data: { object: { id: 'sub_1', status: 'past_due', metadata: { ...details } }, previous_attributes: { status: 'active' } } });
+  const pastDue = (await db.query(`SELECT title, severity FROM admin_alerts WHERE alert_key = 'stripe:evt_past_due_2'`)).rows[0];
+  assert.deepEqual(pastDue, { title: 'Subscription past due', severity: 'high' });
 });

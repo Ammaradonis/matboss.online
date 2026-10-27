@@ -31,7 +31,7 @@ This integration is **Live-only**. The server rejects sandbox mode and sends Pay
 
 The PayPal business account must have **Advanced Credit and Debit Card Payments** approved, with card vaulting (save payment methods) enabled on the REST app. Without it, PayPal reports the card fields as ineligible. The page then shows "The secure card form could not load" and logs a console warning naming the missing capability.
 
-`npm run paypal:setup` reads the Live credentials from the ignored `env.txt`. It registers the webhook for `PAYMENT.CAPTURE.COMPLETED/DENIED/PENDING/REFUNDED/REVERSED`, or updates the event list on an existing registration, and saves the IDs to `env.txt` and `.env`. It does not copy variables to Netlify or deploy. The old `PAYPAL_PRODUCT_ID` and `PAYPAL_*_PLAN_ID` variables are no longer used.
+`npm run paypal:setup` reads the Live credentials from the ignored `env.txt`. It registers the webhook for `PAYMENT.CAPTURE.COMPLETED/DENIED/PENDING/REFUNDED/REVERSED` and `CUSTOMER.DISPUTE.CREATED/UPDATED/RESOLVED` (disputes alert the admin's phone), or updates the event list on an existing registration, and saves the IDs to `env.txt` and `.env`. It does not copy variables to Netlify or deploy. The old `PAYPAL_PRODUCT_ID` and `PAYPAL_*_PLAN_ID` variables are no longer used.
 
 ## Checkout and recovery
 
@@ -41,6 +41,7 @@ The PayPal business account must have **Advanced Credit and Debit Card Payments*
 4. `paypal-card-order` (`create`) opens a PayPal order for the server's own amount; browser-supplied amounts are ignored. `paypal-card-order` (`capture`) accepts only the latest order of the owning checkout. It claims the row (`CAPTURING`) so two tabs cannot charge twice, checks the 3-D Secure outcome, then captures. The capture must match the amount, currency and checkout before onboarding is granted.
 5. A lost capture response is reconciled by `verify-paypal-subscription`, which reads the order back from PayPal instead of charging again. Pending captures are polled until they settle.
 6. Signed webhooks re-read the capture from PayPal before applying it, so redelivered or stale events cannot apply an outdated status. Invalid signatures are rejected. Provider failures return HTTP 503 so delivery is retried.
+7. Declines, pending captures, refunds, reversals, declined renewals, suspensions and disputes each raise one admin alert. They are keyed by capture and status, or by dispute, so redelivery never repeats one. See `guides/NOTIFICATION_ENGINE.md`.
 
 ## Verification
 
