@@ -9,3 +9,5 @@ dist
 /env.txt
 /test-results/
 /playwright-report/
+__pycache__/
+*.pyc

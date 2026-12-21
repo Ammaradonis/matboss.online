@@ -4,6 +4,7 @@ import SiteNav from '../components/SiteNav';
 import AnnouncementBar from '../components/AnnouncementBar';
 import FOMOTicker from '../components/FOMOTicker';
 import HeroSection from '../components/HeroSection';
+import CallProofHero from '../components/CallProofHero';
 import HomeDiagnostic from '../components/home/HomeDiagnostic';
 import SectionNoShow from '../components/SectionNoShow';
 import SectionAdminOverload from '../components/SectionAdminOverload';
@@ -95,6 +96,7 @@ export default function HomePage() {
       <SiteNav />
       <AnnouncementBar />
       <FOMOTicker />
+      <CallProofHero />
       <HeroSection />
 
       <div className="section-divider" />

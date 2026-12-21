@@ -360,3 +360,13 @@
 @media (prefers-reduced-motion: reduce) {
   .booking-details-step, .booking-calendar-step, .fomo-line { animation: none !important; }
 }
+
+/* Call-proof hero: each call's school card comes in like a cut in a montage. */
+@keyframes cpIn {
+  from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.cp-in { animation: cpIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .cp-in { animation: none; }
+}
