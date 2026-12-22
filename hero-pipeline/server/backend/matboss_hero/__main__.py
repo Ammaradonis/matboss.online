@@ -5,6 +5,7 @@
   sync-sheet                     read the spreadsheet again
   reprocess <CallSid>            re-scan one call
   status                         counts, as JSON
+  headlines <file> [--count 19]  homepage headlines written by the Ollama model from a notes file
 """
 
 from __future__ import annotations
@@ -46,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     again = sub.add_parser("reprocess")
     again.add_argument("call_id")
     sub.add_parser("status")
+    heads = sub.add_parser("headlines", help="homepage headlines from a notes file, by the Ollama model")
+    heads.add_argument("path")
+    heads.add_argument("--count", type=int, default=19)
+    heads.add_argument("--limit", type=int, default=None, help="read at most this many pieces (a test run)")
     sub.add_parser("fill-numbers", help="look up the dialed number of every call that has none (needs Twilio)")
     recut = sub.add_parser("recut", help="cut a pick's clips again (current cutter, the reviewer's caption)")
     recut.add_argument("pick_id")
@@ -65,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
         except pipeline.Busy as error:
             print(json.dumps({"skipped": str(error)}))
             return 0
+    elif args.cmd == "headlines":
+        from . import headlines
+        result = headlines.generate(args.path, args.count, args.limit)
     elif args.cmd == "publish":
         result = publish.publish()
     elif args.cmd == "sync-sheet":

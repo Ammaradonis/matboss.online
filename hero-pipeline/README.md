@@ -112,8 +112,6 @@ How accurate it is, measured on 84 word onsets where the audio is clearly silent
 rises.) A loudness-based check and a second Deepgram pass on the clip were tried as automatic judges and dropped:
 fed captions shifted on purpose by ±150 ms, neither could tell.
 
-## The call time
-
 ## The school
 
 Nothing is typed or guessed. Every recording in R2 is filed under its Twilio CallSid
@@ -132,22 +130,6 @@ This runs for every pick (pending, approved and rejected) after every sheet read
 known, and when the rule changes (`MATCH_RULE`); the scan reads the sheets again every hour, so rows added later are
 found too. A school chosen by hand is kept unless the number dialed belongs to another row (the card then says
 which choice it replaced). A live pair whose school changes is published again.
-
-## The call time
-
-## The school
-
-Nothing is typed by hand. The school is looked up in the connected spreadsheets:
-1. The **dialed number**, in the workbook of its country code (+1 U.S. Conquest, +44 The Official UK): a phone match is
-   certain.
-2. Otherwise the **time logged** in the sheet against the recording: within a minute, with no other row within four,
-   is certain; so is a logged time within 10 minutes with the school's name heard on the call.
-3. Anything less leaves the pick on "No school chosen" with the candidates listed, best first.
-
-The dialed number is in the recording's metadata only for dialer calls (87 of 789). The softphone's browser
-recordings (.webm) carry none, but they are filed under their Twilio CallSid: with `TWILIO_ACCOUNT_SID` and
-`TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY` + `TWILIO_API_SECRET`) in `matboss.env`, each sync looks the number up once
-(the outgoing leg's "to", read-only) and the pick is matched again. `fill-numbers` does them all at once.
 
 ## The call time
 
@@ -176,6 +158,29 @@ and the meaning of each column are found from the header text. "How each tab was
 workbook with UK/England/Britain in its title is read as UK: dates are day-first, numbers in national form, and
 London time is tried for the logged call times. The sheet is the source of truth: the school's details are read
 again from it at every publish.
+
+## Homepage headlines
+
+The homepage's rotating headline (`src/data/heroHeadlines.ts`, typed by `TypewriterHeadline`, a new one every
+1.7 s, reshuffled every round) is written by the server's Ollama model from the founder's notes (`master.txt`, kept
+out of this public repo): `headlines <file>`. The model's window is 4,096 tokens on the shared runner, so the file is
+read in pieces of 9,000 characters and the model drafts three headlines for each; answers are kept on disk
+(`<data>/headlines/<file hash>/`), so a stopped run resumes and a re-run only chooses again.
+
+Dropped before choosing: over 64 characters (too long to type and read in one beat), duplicates and near-duplicates,
+markdown, money, percentages and counts (in the notes they are worked examples: one school's tuition, the founder's
+own revenue; on the homepage they would read as facts), call windows other than the 4-8 pm the page states, and
+lines saying the AI fails. The same model then keeps the strongest of each batch of 36 until about 2.5 x the count
+is left, ranks those, and the final pick skips near-duplicates, a third line opening with the same two words, and
+any line the model, asked one at a time, says is not spoken to a school owner about their own school (the notes are
+advice to the founder, and drafts often are too). Result in `headlines.json`, every candidate in `candidates.json`.
+Reading takes 20-40 s a piece on the shared box: 184 pieces for the 1.4 MB file is one to two hours. Run it in the
+background:
+
+```
+systemd-run --unit=matboss-headlines --collect -p Nice=10 -p WorkingDirectory=/opt/rumble-intelligence \
+  /opt/rumble-intelligence/venv/bin/python -m backend.matboss_hero headlines <path to master.txt>
+```
 
 ## Calls that are never used
 
@@ -231,6 +236,7 @@ venv/bin/python -m backend.matboss_hero reprocess <CallSid>
 venv/bin/python -m backend.matboss_hero recut <pick_id>             # cut a pick again from the recording
 venv/bin/python -m backend.matboss_hero recut-all --status pending  # every pick (comma list: pending,rejected)
 venv/bin/python -m backend.matboss_hero fill-numbers                # dialed numbers from Twilio (needs its keys)
+venv/bin/python -m backend.matboss_hero headlines <notes.txt> --count 19   # homepage headlines (below)
 journalctl -u ri-matboss --since today
 ```
 
