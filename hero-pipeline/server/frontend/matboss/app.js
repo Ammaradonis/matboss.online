@@ -134,7 +134,7 @@ function renderSheet(sh) {
   const box = $('#sheet');
   const books = (sh && sh.workbooks) || [];
   if (!books.length) {
-    box.replaceChildren(h('p', { class: 'note' }, 'Choose "U.S. Conquest", add it, then "The Official UK". Every tab is read (all 50 states); each school is then found by the number dialed, the call time logged in the sheet, and the name heard on the call.'));
+    box.replaceChildren(h('p', { class: 'note' }, 'Choose "U.S. Conquest", add it, then "The Official UK". Every tab is read (all 50 states); the school of every pick is then the row carrying the number dialed (looked up from the Twilio call of the recording).'));
     return;
   }
   const rows = books.map((b) => h('tr', {},
@@ -238,12 +238,19 @@ function calledLine(at) {
 }
 
 function schoolBlock(sch, at) {
-  if (!sch || !sch.chosen) return [h('span', { class: 'error' }, 'No school chosen: pick one below or search the sheet.')];
+  if (!sch || !sch.chosen) {
+    return [h('span', { class: 'error' }, sch && sch.note
+      ? `${sch.note} No school is guessed: search the sheet below if you know it.`
+      : 'No school chosen: pick one below or search the sheet.')];
+  }
   const c = sch.chosen;
+  const how = sch.chosen_by === 'phone' ? 'matched by the number dialed'
+    : sch.chosen_by === 'reviewer' ? 'chosen by you' : `${sch.confidence || 'no'} confidence`;
   return [
     h('span', { class: 'name' }, c.name || '(no name)'),
-    h('span', { class: `conf ${sch.chosen_by === 'reviewer' ? 'high' : sch.confidence || 'none'}` },
-      sch.chosen_by === 'reviewer' ? 'chosen by you' : `${sch.confidence || 'no'} confidence`),
+    h('span', { class: `conf ${sch.chosen_by === 'reviewer' || sch.chosen_by === 'phone' ? 'high' : sch.confidence || 'none'}` }, how),
+    sch.replaced ? h('div', { class: 'ev' }, `Replaces your choice "${sch.replaced}": the number dialed belongs to this row.`) : null,
+    sch.note ? h('div', { class: 'ev' }, sch.note) : null,
     h('div', {}, [c.phone, c.address].filter(Boolean).join(' · ')),
     calledLine(at),
     h('div', { class: 'ev' }, `${c.workbook ? c.workbook + ' › ' : ''}${c.tab} row ${c.row}`),
@@ -401,7 +408,7 @@ $('#sheet-form').addEventListener('submit', async (ev) => {
   try {
     const r = await api('/sheet', { method: 'POST', body: { link: id } });
     await loadStatus(); await loadSheetPicker(true); loadQueue();
-    if (r.schools) flash($('#sheet-msg'), `Read. Schools found for ${r.schools.school_found} of ${r.schools.rematched} picks waiting for one; the others list their best candidates.`);
+    if (r.schools) flash($('#sheet-msg'), `Read. ${r.schools.by_phone} of ${r.schools.rematched} picks matched by the number dialed.`);
   }
   catch (err) { flash($('#sheet-msg'), err.message, true); }
   finally { btn.disabled = false; btn.textContent = label; }
@@ -418,7 +425,7 @@ $('#sheet-sync').addEventListener('click', async (ev) => {
   try {
     const r = await api('/sheet/sync', { method: 'POST' });
     await loadStatus(); loadQueue();
-    if (r.schools) flash($('#sheet-msg'), `Read again. Schools found for ${r.schools.school_found} of ${r.schools.rematched} picks matched again.`);
+    if (r.schools) flash($('#sheet-msg'), `Read again. ${r.schools.by_phone} of ${r.schools.rematched} picks matched by the number dialed.`);
   }
   catch (err) { flash($('#sheet-msg'), err.message, true); }
   finally { ev.target.disabled = false; }

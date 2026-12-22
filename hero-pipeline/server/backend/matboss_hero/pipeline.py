@@ -11,6 +11,7 @@ import logging
 import re
 import shutil
 import time
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -135,10 +136,15 @@ def process_call(call: dict[str, Any]) -> dict[str, Any]:
         store.add_pick({
             "id": pick_id, "call_id": cid, "score": m["score"], "theme": m["theme"], "why": m["why"],
             "question": {**question, **m["question"]}, "answer": {**answer, **m["answer"]},
+            # The school is the row carrying the number dialed (sheet.match); stamped so rematch() knows what
+            # this was matched against.
             "school": {"chosen": match.get("best") if match.get("confidence") == "high" else None,
                        "confidence": match.get("confidence"),
-                       "candidates": match.get("candidates") or [], "chosen_by": "auto",
-                       "matched_with": (store.kv_get("sheet_meta") or {}).get("synced_at")},
+                       "candidates": match.get("candidates") or [],
+                       "chosen_by": "phone" if match.get("by_phone") else "auto",
+                       "matched_with": (store.kv_get("sheet_meta") or {}).get("synced_at"),
+                       "matched_number": call.get("to_number") or "", "rule": MATCH_RULE,
+                       "note": match.get("note", "")},
         })
         made += 1
         # Auto-publish (off unless switched on in the dashboard): only a strong pick whose school is certain (the
@@ -165,7 +171,11 @@ def run(limit: int = 30, *, sync: bool = True) -> dict[str, Any]:
         try:
             if sync:
                 summary["sync"] = sync_calls()
-            if sheet.linked() and not store.kv_get("schools"):
+            # The spreadsheets are read again every hour, so rows added to them are found for new and old calls.
+            synced_at = (store.kv_get("sheet_meta") or {}).get("synced_at") or ""
+            stale = not synced_at or (datetime.now(timezone.utc)
+                                      - datetime.fromisoformat(synced_at)).total_seconds() > SHEET_REFRESH_S
+            if sheet.linked() and (not store.kv_get("schools") or stale):
                 try:
                     sheet.sync()
                 except Exception as error:  # noqa: BLE001
@@ -210,40 +220,67 @@ def run(limit: int = 30, *, sync: bool = True) -> dict[str, Any]:
         return summary
 
 
+MATCH_RULE = 2      # bumped when the matching rule changes: every pick is matched again once
+SHEET_REFRESH_S = 3600
+
+
 def rematch(pick: dict[str, Any]) -> dict[str, Any] | None:
-    """A pick queued before the spreadsheet was read (or before it changed) gets its school candidates now. Runs at
-    most once per spreadsheet read, and never over a school the reviewer chose."""
+    """The pick's school from the spreadsheets: again after every spreadsheet read, when the call's dialed number
+    becomes known, and when the rule changes. The number dialed decides (``sheet.match``); a school the reviewer
+    chose is kept unless the dialed number belongs to another row. Returns the new school, or None if unchanged."""
     synced = (store.kv_get("sheet_meta") or {}).get("synced_at")
-    school = pick.get("school") or {}
-    if not synced or school.get("chosen_by") == "reviewer" or school.get("chosen"):
+    if not synced:
         return None
+    school = pick.get("school") or {}
     call = store.get_call(pick["call_id"]) or {}
-    # Again after every spreadsheet read, and when the call's dialed number becomes known (Twilio lookup).
-    if school.get("matched_with") == synced and school.get("matched_number", "") == (call.get("to_number") or ""):
+    number = call.get("to_number") or ""
+    if (school.get("matched_with") == synced and school.get("matched_number", "") == number
+            and school.get("rule") == MATCH_RULE):
         return None
     turns = (call.get("transcript") or {}).get("turns") or []
     match = sheet.match(call, " ".join(t["text"] for t in turns if t.get("start", 99) < 25))
-    school = {"chosen": match.get("best") if match.get("confidence") == "high" else None,
-              "confidence": match.get("confidence"), "candidates": match.get("candidates") or [],
-              "chosen_by": "auto", "matched_with": synced, "matched_number": call.get("to_number") or ""}
+    stamp = {"matched_with": synced, "matched_number": number, "rule": MATCH_RULE, "note": match.get("note", "")}
+    mine = school.get("chosen") if school.get("chosen_by") == "reviewer" else None
+    if mine:
+        best = match.get("best") or {}
+        if (match.get("by_phone") and best.get("ref") != mine.get("ref")
+                and sheet.phone_key(number) not in sheet.phones_in(mine.get("phone"))):
+            school = {"chosen": best, "confidence": "high", "candidates": match.get("candidates") or [],
+                      "chosen_by": "phone", "replaced": mine.get("name"), **stamp}
+        else:
+            school = {**school, **stamp}
+    else:
+        by_phone = bool(match.get("by_phone"))
+        school = {"chosen": match.get("best") if match.get("confidence") == "high" else None,
+                  "confidence": match.get("confidence"), "candidates": match.get("candidates") or [],
+                  "chosen_by": "phone" if by_phone else "auto", **stamp}
     store.update_pick(pick["id"], school=school)
     store.update_call(call["id"], match=match)
     return school
 
 
-def rematch_all() -> dict[str, int]:
-    """Every pending pick matched again where the spreadsheet or the dialed number changed since its last match."""
-    done = chosen = 0
-    for pick in store.list_picks("pending", 5000, 0):
-        try:
-            school = rematch(pick)
-        except Exception as error:  # noqa: BLE001
-            log.warning("rematch %s: %s", pick["id"], error)
-            continue
-        if school is not None:
-            done += 1
-            chosen += bool(school.get("chosen"))
-    return {"rematched": done, "school_found": chosen}
+def rematch_all() -> dict[str, Any]:
+    """Every pick (pending, approved, rejected) matched again where the spreadsheet, the dialed number or the rule
+    changed since its last match. A live pair whose school changed is published again."""
+    done = chosen = by_phone = 0
+    republish = False
+    for status in ("pending", "approved", "rejected"):
+        for pick in store.list_picks(status, 5000, 0):
+            try:
+                school = rematch(pick)
+            except Exception as error:  # noqa: BLE001
+                log.warning("rematch %s: %s", pick["id"], error)
+                continue
+            if school is not None:
+                done += 1
+                chosen += bool(school.get("chosen"))
+                by_phone += school.get("chosen_by") == "phone"
+                old = (pick.get("school") or {}).get("chosen") or {}
+                republish |= status == "approved" and old.get("ref") != (school.get("chosen") or {}).get("ref")
+    out: dict[str, Any] = {"rematched": done, "school_found": chosen, "by_phone": by_phone}
+    if republish:
+        out["published"] = publish.publish()
+    return out
 
 
 def _source(call: dict[str, Any]) -> tuple[Any, int, list[list[dict[str, Any]]]]:

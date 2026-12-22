@@ -131,12 +131,21 @@ def country_of(title: str) -> str:
 
 
 def _norm_header(value: Any) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9/ ]+", " ", str(value or "").lower())).strip()
+    # camelCase headers (the scraper's export: phoneNumber, websiteUrl, decisionMaker) become words first.
+    value = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(value or ""))
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9/ ]+", " ", value.lower())).strip()
+
+
+# Scraper columns that look like a known role but are not it: social and map links, the contact form, Google's
+# business status, ad and quality data, the email's type and source.
+IGNORED_HEADER = re.compile(
+    r"\b(facebook|instagram|twitter|linkedin|youtube|tiktok|place|maps?|form|meta|quality|geography|rating|review|"
+    r"category|target|relevance)\b|^business status$|^email (type|source)$")
 
 
 def role_of(header: Any) -> Optional[str]:
     h = _norm_header(header)
-    if not h:
+    if not h or IGNORED_HEADER.search(h):
         return None
     if "email" in h or "e mail" in h:
         return "email"
@@ -502,14 +511,29 @@ def match(call: dict[str, Any], heard: str, limit: int = 3) -> dict[str, Any]:
     # The country code of the dialed number says which workbook to look in (+1 U.S. Conquest, +44 The Official UK).
     raw = digits(call.get("to_number"))
     country = "UK" if raw.startswith(("44", "0044")) else "US" if raw.startswith("1") and len(raw) == 11 else None
+    everywhere = rows
     if country and any(r.get("country") == country for r in rows):
         rows = [r for r in rows if r.get("country") == country]
+    if dialed:
+        # The number dialed decides, nothing else: the row of that country's workbook that carries it (any workbook
+        # if that one has none). Several rows can carry one number (a school listed in two tabs, a head office):
+        # the one whose name was heard on the call first. A number in no row is said so; no school is guessed.
+        hits = [r for r in rows if dialed in r["phones"]] or [r for r in everywhere if dialed in r["phones"]]
+        if hits:
+            ranked = sorted(hits, key=lambda r: -name_score(r["name"], heard)[0])
+            candidates = [{"school": public(r), "score": 10.0, "name": round(name_score(r["name"], heard)[0], 2),
+                           "time": 0.0, "evidence": ["the number dialed is this school's number"]}
+                          for r in ranked[:limit]]
+            return {"best": candidates[0]["school"], "candidates": candidates, "confidence": "high",
+                    "by_phone": True, "note": "" if len(hits) == 1 else f"{len(hits)} rows carry this number"}
+        book = {"UK": "The Official UK", "US": "U.S. Conquest"}.get(country or "", "the spreadsheets")
+        shown = call.get("to_number") or dialed
+        return {"best": None, "candidates": [], "confidence": "none", "by_phone": False,
+                "note": f"The number dialed, {shown}, is in no row of {book}."}
+    # No number known for the call: the time logged in the sheet and the name heard, as evidence.
     scored = []
     for row in rows:
         evidence, total = [], 0.0
-        if dialed and dialed in row["phones"]:
-            evidence.append("the dialed number is this school's number")
-            total += 10
         t, why_t = _time_score(row, span, s.time_window_min, s.sheet_timezone) if span else (0.0, "")
         n, hits = name_score(row["name"], heard)
         if t > 0:

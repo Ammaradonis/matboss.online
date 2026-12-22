@@ -244,8 +244,7 @@ def picks(status: str = Query("pending", pattern="^(pending|approved|rejected|al
         changed = {role: p[role] for role in ("question", "answer") if p.get(role) and captions.ensure(p[role])}
         if changed:
             store.update_pick(p["id"], **changed)
-        if p["status"] == "pending":
-            p["school"] = pipeline.rematch(p) or p.get("school")
+        p["school"] = pipeline.rematch(p) or p.get("school")
         call = store.get_call(p["call_id"]) or {}
         p["call"] = {"id": call.get("id"), "recorded_at": call.get("recorded_at"), "uploaded": call.get("uploaded"),
                      "duration": call.get("duration"), "to_number": call.get("to_number")}

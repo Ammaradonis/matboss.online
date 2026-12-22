@@ -116,6 +116,27 @@ fed captions shifted on purpose by ±150 ms, neither could tell.
 
 ## The school
 
+Nothing is typed or guessed. Every recording in R2 is filed under its Twilio CallSid
+(`recordings/<y>/<m>/<CallSid>/…`); each sync looks that call up at Twilio once (read-only, `TWILIO_ACCOUNT_SID` +
+`TWILIO_AUTH_TOKEN` in `matboss.env`) and keeps the number dialed: the outgoing leg's "to". Dialer calls also carry
+it in R2's `twilio-backfill-*.json`.
+
+The school is the spreadsheet row that carries that number, in the workbook of its country code (+1 U.S.
+Conquest, +44 The Official UK; the other workbook if that one has none). The sheets' phone column is the scraper's
+`phoneNumber` (plus `morePhoneNumbers` in some tabs); camelCase headers are read as words. When several rows carry
+one number, the one whose name is heard on the call comes first. A number that is in no row is said so on the card
+("The number dialed, …, is in no row of …"): no school is guessed. Only a call without any known number falls back
+to the time logged in the sheet and the name heard.
+
+This runs for every pick (pending, approved and rejected) after every sheet read, whenever a call's number becomes
+known, and when the rule changes (`MATCH_RULE`); the scan reads the sheets again every hour, so rows added later are
+found too. A school chosen by hand is kept unless the number dialed belongs to another row (the card then says
+which choice it replaced). A live pair whose school changes is published again.
+
+## The call time
+
+## The school
+
 Nothing is typed by hand. The school is looked up in the connected spreadsheets:
 1. The **dialed number**, in the workbook of its country code (+1 U.S. Conquest, +44 The Official UK): a phone match is
    certain.
