@@ -17,6 +17,7 @@
     "test:timezone": "node --test tests/timezone.test.mjs",
     "test:proof": "node --test tests/booking-proof.test.mjs",
     "test:fomo": "node --test tests/synthetic-proof.test.mjs",
+    "test:christmas": "node --test tests/holiday-looks.test.mjs",
     "test:zones": "node --test tests/timezone-zones.test.mjs tests/locality-zone.test.mjs",
     "test:booking-ui": "playwright test",
     "schools:import": "node scripts/import-school-addresses.mjs",

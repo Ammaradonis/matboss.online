@@ -4,16 +4,17 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Channel values are set in src/index.css; src/holiday.css swaps them.
         dojo: {
-          black: '#0a0a0a',
-          dark: '#111111',
-          carbon: '#1a1a1a',
-          slate: '#222222',
-          red: '#dc2626',
-          crimson: '#b91c1c',
-          blood: '#991b1b',
-          gold: '#d4a017',
-          amber: '#f59e0b',
+          black: 'rgb(var(--dojo-black) / <alpha-value>)',
+          dark: 'rgb(var(--dojo-dark) / <alpha-value>)',
+          carbon: 'rgb(var(--dojo-carbon) / <alpha-value>)',
+          slate: 'rgb(var(--dojo-slate) / <alpha-value>)',
+          red: 'rgb(var(--dojo-red) / <alpha-value>)',
+          crimson: 'rgb(var(--dojo-crimson) / <alpha-value>)',
+          blood: 'rgb(var(--dojo-blood) / <alpha-value>)',
+          gold: 'rgb(var(--dojo-gold) / <alpha-value>)',
+          amber: 'rgb(var(--dojo-amber) / <alpha-value>)',
         },
       },
       fontFamily: {

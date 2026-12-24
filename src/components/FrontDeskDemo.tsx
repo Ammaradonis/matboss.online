@@ -187,7 +187,7 @@ export default function FrontDeskDemo() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <div className="relative overflow-hidden rounded-2xl border border-dojo-red/20 bg-dojo-dark/80 p-5 shadow-[0_0_60px_-20px_rgba(220,38,38,0.45)] sm:p-6">
+      <div className="relative overflow-hidden rounded-2xl border border-dojo-red/20 bg-dojo-dark/80 p-5 shadow-[0_0_60px_-20px_rgb(var(--dojo-red)/0.45)] sm:p-6">
         <div className="pointer-events-none absolute -top-24 right-0 h-48 w-48 rounded-full bg-dojo-red/10 blur-[80px]" />
 
         <div className="relative">

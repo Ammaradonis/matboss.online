@@ -60,7 +60,7 @@ export default function FomoBanner({ messages }: { messages: ProofMessage[] }) {
   return (
     <aside
       aria-label="Live booking activity"
-      className="mb-4 overflow-hidden rounded-2xl border border-dojo-red/30 bg-gradient-to-br from-dojo-red/15 via-dojo-dark/80 to-dojo-dark/80 shadow-[0_0_30px_rgba(220,38,38,0.12)]"
+      className="mb-4 overflow-hidden rounded-2xl border border-dojo-red/30 bg-gradient-to-br from-dojo-red/15 via-dojo-dark/80 to-dojo-dark/80 shadow-[0_0_30px_rgb(var(--dojo-red)/0.12)]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

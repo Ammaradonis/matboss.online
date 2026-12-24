@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/admin/monitors', label: 'Monitors' },
   { to: '/admin/notification-settings', label: 'Alert settings' },
   { to: '/admin/availability-config', label: 'Availability' },
+  { to: '/admin/christmas', label: 'Christmas looks' },
 ];
 
 export default function AdminNav() {

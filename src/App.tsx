@@ -26,6 +26,7 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const PayLinkPage = lazy(() => import('./pages/PayLinkPage'));
 const BankTransferPage = lazy(() => import('./pages/BankTransferPage'));
 const AvailabilityConfigPage = lazy(() => import('./pages/AvailabilityConfigPage'));
+const ChristmasLooksPage = lazy(() => import('./pages/ChristmasLooksPage'));
 const NotificationCenterPage = lazy(() => import('./pages/NotificationCenterPage'));
 const MonitorsPage = lazy(() => import('./pages/MonitorsPage'));
 const NotificationSettingsPage = lazy(() => import('./pages/NotificationSettingsPage'));
@@ -59,6 +60,7 @@ export default function App() {
       <Route path="/news/:category/:slug" element={<BlogPostPage />} />
       <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
       <Route path="/admin/availability-config" element={<RequireAdmin><AvailabilityConfigPage /></RequireAdmin>} />
+      <Route path="/admin/christmas" element={<RequireAdmin><ChristmasLooksPage /></RequireAdmin>} />
       <Route path="/admin/notifications" element={<RequireAdmin><NotificationCenterPage /></RequireAdmin>} />
       <Route path="/admin/monitors" element={<RequireAdmin><MonitorsPage /></RequireAdmin>} />
       <Route path="/admin/notification-settings" element={<RequireAdmin><NotificationSettingsPage /></RequireAdmin>} />

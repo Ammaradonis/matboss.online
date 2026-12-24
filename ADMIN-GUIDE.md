@@ -207,7 +207,24 @@ want an address gone, use **Forget**, or delete the row from `visitor_profiles`.
 
 ---
 
-## 10. Quick Reference: Time Format
+## 10. Christmas Looks on the Homepage
+
+**Admin → Christmas looks** has seven looks: Snow on the Mat, String Lights, Candy Cane,
+Evergreen & Gold, Northern Lights, Gift Wrap and Fireside.
+
+- **Turn all Christmas looks off** brings the normal homepage back in one tap.
+- Each look has its own switch. **Only this one** switches the others off.
+- With several on, each visit gets one of them at random and keeps it until the tab closes.
+- Changes save straight away and reach new page loads within about 5 seconds. A page that
+  is already open changes when it is reloaded.
+- **Preview** opens a look for you only, even when it is off (`/homepage?look=snowfall`).
+
+All seven are on until you change them, and they do **not** switch off by themselves
+after Christmas. Only the homepage changes.
+
+---
+
+## 11. Quick Reference: Time Format
 
 The availability page uses your phone's time picker. Stored times are **24-hour** in the **schedule time zone** you chose:
 - `07:00` = 7:00 AM
@@ -220,6 +237,6 @@ delete one thinking it is a duplicate.
 
 ---
 
-## 11. Need Help?
+## 12. Need Help?
 
 Contact: alkhederammar147@gmail.com

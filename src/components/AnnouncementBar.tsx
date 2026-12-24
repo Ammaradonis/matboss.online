@@ -1,6 +1,6 @@
 import { formatZonedClock, useNow, useVisitorTimeZone } from '../lib/timezone';
 
-export default function AnnouncementBar() {
+export default function AnnouncementBar({ christmas = false }: { christmas?: boolean }) {
   const { timeZone } = useVisitorTimeZone();
   const now = useNow(30_000);
   const clock = formatZonedClock(now, timeZone);
@@ -15,9 +15,13 @@ export default function AnnouncementBar() {
     <div className="announcement-bar px-3 py-2.5 text-center shadow-[0_1px_0_rgba(255,255,255,0.06)] sm:px-4">
       <p className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] font-semibold leading-relaxed tracking-wide text-white sm:text-sm">
         <span className="inline-block animate-pulse" aria-hidden="true">
-          &#9888;
+          {christmas ? <>&#10052;</> : <>&#9888;</>}
         </span>
-        {inPeakWindow ? (
+        {christmas ? (
+          <>
+            Merry Christmas from MatBoss. It&rsquo;s {clock} where you are, and parents still call.{' '}
+          </>
+        ) : inPeakWindow ? (
           <>
             It&rsquo;s {clock} where you are. This is peak call time — and peak class time.{' '}
           </>

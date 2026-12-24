@@ -13,8 +13,13 @@ import SectionCityAuthority from '../components/SectionCityAuthority';
 import HomeNextSteps from '../components/home/HomeNextSteps';
 import HomeFounderNote from '../components/home/HomeFounderNote';
 import Footer from '../components/Footer';
+import { HolidayBackdrop, HolidayTopper } from '../components/home/HolidayScene';
+import { useHolidayLook } from '../lib/useHolidayLook';
+import '../holiday.css';
 
 export default function HomePage() {
+  const look = useHolidayLook();
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -33,7 +38,8 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-dojo-black dojo-mat-bg">
+    <div className={`min-h-screen bg-dojo-black dojo-mat-bg${look ? ' relative isolate' : ''}`}>
+      {look && <HolidayBackdrop look={look} />}
       <SEO
         title="Enrollment Automation for Martial Arts Schools"
         description="Parents call between 4 and 8pm — the exact hours you're on the mat. MatBoss answers in your school's name, handles the questions your front desk fields all week, and books the trial into your schedule while you teach. Book a free Leakage Diagnosis Call."
@@ -93,9 +99,12 @@ export default function HomePage() {
         ]}
       />
       <SiteNav />
-      <AnnouncementBar />
+      <AnnouncementBar christmas={look !== null} />
       <FOMOTicker />
-      <HeroSection />
+      <div className="relative">
+        {look && <HolidayTopper look={look} />}
+        <HeroSection />
+      </div>
 
       <div className="section-divider" />
       <HomeDiagnostic />

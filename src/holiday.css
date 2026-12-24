@@ -1,0 +1,84 @@
+/* Christmas looks for the homepage. <html data-look="…"> is set by useHolidayLook
+   and only on the homepage. Each look swaps the dojo palette (channel triplets, see
+   index.css); accents keep white button text at 4.5:1 or better. */
+:root[data-look='snowfall'] {
+  --dojo-black: 6 13 28; --dojo-dark: 11 21 41; --dojo-carbon: 17 30 56; --dojo-slate: 24 40 72;
+  --dojo-red: 48 112 236; --dojo-crimson: 37 99 235; --dojo-blood: 30 64 175; --dojo-gold: 147 197 253; --dojo-amber: 191 219 254;
+}
+:root[data-look='lights'] {
+  --dojo-black: 14 8 24; --dojo-dark: 23 14 38; --dojo-carbon: 33 21 53; --dojo-slate: 44 29 69;
+  --dojo-red: 220 38 38; --dojo-crimson: 185 28 28; --dojo-blood: 153 27 27; --dojo-gold: 250 204 21; --dojo-amber: 253 224 71;
+}
+:root[data-look='candy'] {
+  --dojo-black: 18 12 14; --dojo-dark: 28 18 21; --dojo-carbon: 40 26 30; --dojo-slate: 52 34 39;
+  --dojo-red: 225 29 72; --dojo-crimson: 190 18 60; --dojo-blood: 159 18 57; --dojo-gold: 255 228 230; --dojo-amber: 255 255 255;
+}
+:root[data-look='evergreen'] {
+  --dojo-black: 4 20 13; --dojo-dark: 7 31 20; --dojo-carbon: 11 43 28; --dojo-slate: 17 56 37;
+  --dojo-red: 22 135 63; --dojo-crimson: 21 115 55; --dojo-blood: 20 83 45; --dojo-gold: 234 179 8; --dojo-amber: 250 204 21;
+}
+:root[data-look='aurora'] {
+  --dojo-black: 5 8 26; --dojo-dark: 11 16 41; --dojo-carbon: 18 25 58; --dojo-slate: 27 35 76;
+  --dojo-red: 139 80 245; --dojo-crimson: 124 58 237; --dojo-blood: 76 29 149; --dojo-gold: 94 234 212; --dojo-amber: 153 246 228;
+}
+:root[data-look='gift'] {
+  --dojo-black: 46 6 14; --dojo-dark: 60 10 20; --dojo-carbon: 74 14 26; --dojo-slate: 90 20 34;
+  --dojo-red: 222 44 54; --dojo-crimson: 190 24 36; --dojo-blood: 140 16 28; --dojo-gold: 245 197 66; --dojo-amber: 253 230 138;
+}
+:root[data-look='fireside'] {
+  --dojo-black: 22 12 6; --dojo-dark: 34 19 10; --dojo-carbon: 47 27 15; --dojo-slate: 61 36 20;
+  --dojo-red: 200 70 14; --dojo-crimson: 170 56 12; --dojo-blood: 124 45 18; --dojo-gold: 251 191 36; --dojo-amber: 252 211 77;
+}
+
+.holiday-stripes,
+[data-look='candy'] .section-divider {
+  background: repeating-linear-gradient(-45deg, #fff 0 12px, #e11d48 12px 24px);
+}
+
+/* Santa hat on the logo tile */
+[data-look] .brand-mark { position: relative; }
+[data-look] .brand-mark::after {
+  content: '';
+  position: absolute; left: -7px; top: -11px; width: 25px; height: 19px; transform: rotate(-16deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 38'%3E%3Cpath d='M8 28Q12 4 28 4Q42 5 44 20L37 17Q38 22 40 28Z' fill='%23dc2626'/%3E%3Crect x='3' y='25' width='42' height='10' rx='5' fill='%23fff'/%3E%3Ccircle cx='43' cy='21' r='6' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Section dividers */
+[data-look='snowfall'] .section-divider { height: 3px; background: linear-gradient(90deg, transparent, #dbeafe, transparent); }
+[data-look='lights'] .section-divider { height: 6px; background: radial-gradient(circle, #ef4444 3px, transparent 3.5px) 0 0 / 96px 6px, radial-gradient(circle, #facc15 3px, transparent 3.5px) 32px 0 / 96px 6px, radial-gradient(circle, #22c55e 3px, transparent 3.5px) 64px 0 / 96px 6px; }
+[data-look='candy'] .section-divider { height: 8px; }
+[data-look='evergreen'] .section-divider { height: 6px; background: linear-gradient(90deg, #14532d, #eab308, #14532d); }
+[data-look='aurora'] .section-divider { height: 3px; background: linear-gradient(90deg, transparent, #34d399, #8b50f5, #5eead4, transparent); }
+[data-look='gift'] .section-divider, .holiday-ribbon { background: linear-gradient(180deg, #b7820f, #fde68a 35%, #f5c542 60%, #b7820f); }
+[data-look='gift'] .section-divider { height: 10px; }
+[data-look='fireside'] .section-divider { height: 4px; background: linear-gradient(90deg, transparent, #c8460e, #fbbf24, #c8460e, transparent); }
+
+/* Page backdrops */
+[data-look='snowfall'] .holiday-backdrop { background: linear-gradient(180deg, rgba(48, 112, 236, 0.22), transparent 60%); }
+[data-look='lights'] .holiday-backdrop { background: radial-gradient(circle at 12% 15%, rgba(239, 68, 68, 0.16), transparent 28%), radial-gradient(circle at 85% 25%, rgba(34, 197, 94, 0.13), transparent 28%), radial-gradient(circle at 25% 80%, rgba(59, 130, 246, 0.14), transparent 30%), radial-gradient(circle at 80% 85%, rgba(250, 204, 21, 0.12), transparent 28%); }
+[data-look='candy'] .holiday-backdrop { background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.035) 0 48px, rgba(225, 29, 72, 0.09) 48px 96px); }
+[data-look='evergreen'] .holiday-backdrop { background: radial-gradient(ellipse at 50% 0, rgba(234, 179, 8, 0.14), transparent 45%), radial-gradient(ellipse at 50% 100%, rgba(22, 135, 63, 0.3), transparent 55%); }
+[data-look='gift'] .holiday-backdrop {
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(245, 197, 66, 0.1) 0 calc(50% + 1px), transparent 0) 0 0 / 80px 80px,
+    linear-gradient(0deg, transparent calc(50% - 1px), rgba(245, 197, 66, 0.1) 0 calc(50% + 1px), transparent 0) 0 0 / 80px 80px,
+    radial-gradient(circle, rgba(245, 197, 66, 0.28) 2px, transparent 2.5px) 0 0 / 80px 80px;
+}
+[data-look='fireside'] .holiday-backdrop { background: radial-gradient(ellipse at 50% 110%, rgba(251, 146, 60, 0.38), rgba(200, 70, 14, 0.14) 40%, transparent 70%); }
+
+/* Still gradients: a blur filter or a moving full-screen layer is slow on older phones. */
+.aurora-band { position: absolute; left: -20%; width: 140%; height: 70%; }
+.aurora-band-a { top: -20%; background: radial-gradient(ellipse 32% 40% at 30% 50%, rgba(52, 211, 153, 0.42), transparent), radial-gradient(ellipse 30% 34% at 55% 42%, rgba(94, 234, 212, 0.3), transparent), radial-gradient(ellipse 30% 42% at 76% 55%, rgba(139, 80, 245, 0.45), transparent); }
+.aurora-band-b { top: 15%; background: radial-gradient(ellipse 35% 30% at 25% 50%, rgba(139, 80, 245, 0.26), transparent), radial-gradient(ellipse 35% 28% at 68% 45%, rgba(52, 211, 153, 0.2), transparent); }
+
+/* The candy look stripes the top bar's edge; its text keeps a plain background. */
+[data-look='candy'] .announcement-bar { border-bottom: 8px solid; border-image: repeating-linear-gradient(-45deg, #fff 0 12px, #e11d48 12px 24px) 8; }
+
+/* The booking calendar is the page's goal, so each look frames it. */
+[data-look] #booking { border-radius: 1.5rem; box-shadow: 0 0 0 2px rgb(var(--dojo-gold) / 0.45), 0 0 50px rgb(var(--dojo-gold) / 0.18); }
+
+.holiday-bulb { animation: holiday-twinkle 2.4s step-end infinite; }
+@keyframes holiday-twinkle { 0%, 100% { opacity: 1; } 60% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .holiday-bulb { animation: none; }
+}

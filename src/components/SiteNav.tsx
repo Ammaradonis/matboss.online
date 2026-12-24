@@ -37,7 +37,7 @@ export default function SiteNav() {
     <nav ref={navRef} aria-label="Main navigation" className="sticky top-0 z-50 border-b border-white/10 bg-dojo-black/95 backdrop-blur-md">
       <div className="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6">
         <Link to="/" aria-label="MatBoss home" className="flex shrink-0 items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-dojo-red font-heading text-sm text-white">M</span>
+          <span className="brand-mark flex h-7 w-7 items-center justify-center rounded-lg bg-dojo-red font-heading text-sm text-white">M</span>
           <span className="font-heading text-base tracking-wider text-white">MatBoss</span>
         </Link>
         {current && <span className="hidden truncate text-xs text-gray-400 md:block">{current.short}</span>}
