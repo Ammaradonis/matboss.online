@@ -4,6 +4,7 @@ import BookingCalendar from './BookingCalendar';
 import DojoBackground from './DojoBackground';
 import { HeroChart, HeroDiagram, HeroInteractive } from './visuals/HeroVisuals';
 import { useVisitorCurrency } from '../lib/currency';
+import { HERO_HEADLINES, HERO_HEADLINE_LABEL } from '../data/heroHeadlines';
 
 export default function HeroSection() {
   const { symbol } = useVisitorCurrency();
@@ -48,11 +49,11 @@ export default function HeroSection() {
         {/* Headline */}
         <div className="text-center mb-5">
           <TypewriterHeadline
-            text="Your phone rings during class. Now it gets answered."
+            texts={HERO_HEADLINES.length ? HERO_HEADLINES : [HERO_HEADLINE_LABEL]}
+            label={HERO_HEADLINE_LABEL}
             as="h1"
             className="text-[2.85rem] leading-[0.95] text-white sm:text-5xl md:text-6xl lg:text-7xl"
-            speed={22}
-            delay={120}
+            interval={1700}
           />
         </div>
 

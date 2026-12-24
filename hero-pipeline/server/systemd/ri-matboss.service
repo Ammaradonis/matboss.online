@@ -1,0 +1,11 @@
+[Unit]
+Description=MatBoss call-proof hero: scan new calls in R2 with Ollama and queue them for review (backend/matboss_hero)
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rumble-intelligence
+EnvironmentFile=-/etc/rumble-intelligence/secrets.env
+ExecStart=/usr/bin/nice -n 10 /opt/rumble-intelligence/venv/bin/python -m backend.matboss_hero scan --limit 30
+TimeoutStartSec=4h

@@ -11,7 +11,7 @@ for (const width of [390, 1366]) for (const look of LOOKS) test(`${look} renders
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`/homepage?look=${look}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('h1')).toContainText('gets answered');
+  await expect(page.locator('h1')).toBeVisible();
   expect(await attr(page)).toBe(look);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `test-results/look-${look}-${width}.png` });

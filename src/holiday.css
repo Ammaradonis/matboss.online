@@ -74,6 +74,11 @@
 /* The candy look stripes the top bar's edge; its text keeps a plain background. */
 [data-look='candy'] .announcement-bar { border-bottom: 8px solid; border-image: repeating-linear-gradient(-45deg, #fff 0 12px, #e11d48 12px 24px) 8; }
 
+/* The call-proof hero opens the page: let the scenery show through it, and keep its
+   phone-only sound button clear of the decorations. */
+[data-look] .holiday-hero > section { background-color: transparent; }
+[data-look] .holiday-hero > section button.absolute.top-3 { top: 3.25rem; }
+
 /* The booking calendar is the page's goal, so each look frames it. */
 [data-look] #booking { border-radius: 1.5rem; box-shadow: 0 0 0 2px rgb(var(--dojo-gold) / 0.45), 0 0 50px rgb(var(--dojo-gold) / 0.18); }
 

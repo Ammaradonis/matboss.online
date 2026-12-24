@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>MatBoss · Call-proof hero</title>
+  <link rel="stylesheet" href="/matboss/app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>MatBoss <span>call-proof hero</span></h1>
+      <p class="sub">Real calls with U.S. martial arts schools → reviewed question/answer pairs → the matboss.online hero.</p>
+    </div>
+    <div id="pills" class="pills"></div>
+  </header>
+
+  <main>
+    <section class="card" id="google-card">
+      <h2><b>1</b> Google account</h2>
+      <div id="google"></div>
+    </section>
+
+    <section class="card" id="sheet-card">
+      <h2><b>2</b> Prospect spreadsheets</h2>
+      <form id="sheet-form" class="row">
+        <select id="sheet-pick" aria-label="Spreadsheet"><option value="">Loading your spreadsheets…</option></select>
+        <button type="submit">Add &amp; read every tab</button>
+        <button type="button" id="sheet-sync" class="ghost">Read all again</button>
+      </form>
+      <details id="sheet-paste"><summary>Not in the list? Paste its link</summary>
+        <form id="sheet-link-form" class="row">
+          <input id="sheet-link" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+          <button type="submit" class="ghost">Add &amp; read</button>
+        </form>
+      </details>
+      <div id="sheet-msg"></div>
+      <div id="sheet"></div>
+    </section>
+
+    <section class="card" id="calls-card">
+      <h2><b>3</b> Calls in R2 → Ollama</h2>
+      <div id="calls"></div>
+      <form id="scan-form" class="row">
+        <label>Process up to <input id="scan-limit" type="number" min="1" max="200" value="30"> calls</label>
+        <button type="submit">Scan now</button>
+      </form>
+    </section>
+
+    <section class="card wide" id="queue-card">
+      <h2><b>4</b> Review queue</h2>
+      <nav class="tabs" id="tabs">
+        <button data-status="pending" class="on">Pending</button>
+        <button data-status="approved">Approved</button>
+        <button data-status="rejected">Rejected</button>
+      </nav>
+      <div id="queue"></div>
+      <button id="more" class="ghost" hidden>Load more</button>
+    </section>
+
+    <section class="card" id="publish-card">
+      <h2><b>5</b> Live on matboss.online</h2>
+      <div id="publish"></div>
+      <div id="auto" class="row"></div>
+      <div class="row">
+        <button id="publish-btn" class="ghost">Publish again now</button>
+        <a id="manifest-link" class="ghost-link" target="_blank" rel="noopener">manifest.json</a>
+      </div>
+    </section>
+  </main>
+
+  <template id="pick-tpl">
+    <article class="pick">
+      <header>
+        <span class="score"></span>
+        <strong class="theme"></strong>
+        <span class="meta"></span>
+      </header>
+      <p class="why"></p>
+      <div class="pair">
+        <div class="side q">
+          <div class="who">Ammar · question <span class="dur"></span></div>
+          <audio controls preload="none"></audio>
+          <textarea rows="2" spellcheck="true"></textarea>
+          <div class="cap" aria-label="Caption timing"></div>
+          <div class="capbar"><span class="capnote"></span><span class="grow"></span><button type="button" class="ghost nudge" data-d="-50" title="Captions earlier">−50 ms</button><span class="off"></span><button type="button" class="ghost nudge" data-d="50" title="Captions later">+50 ms</button></div>
+        </div>
+        <div class="side a">
+          <div class="who">School · answer <span class="dur"></span></div>
+          <audio controls preload="none"></audio>
+          <textarea rows="3" spellcheck="true"></textarea>
+          <div class="cap" aria-label="Caption timing"></div>
+          <div class="capbar"><span class="capnote"></span><span class="grow"></span><button type="button" class="ghost nudge" data-d="-50" title="Captions earlier">−50 ms</button><span class="off"></span><button type="button" class="ghost nudge" data-d="50" title="Captions later">+50 ms</button></div>
+        </div>
+      </div>
+      <div class="school">
+        <div class="chosen"></div>
+        <div class="cands"></div>
+        <div class="find">
+          <input type="search" placeholder="Search the sheet: name, city, state or phone">
+          <div class="results"></div>
+        </div>
+      </div>
+      <footer>
+        <button class="play">▶ Play pair</button>
+        <button class="save ghost">Save captions</button>
+        <span class="grow"></span>
+        <button class="reject danger">Reject</button>
+        <button class="reset ghost">Back to pending</button>
+        <button class="approve">Approve</button>
+      </footer>
+    </article>
+  </template>
+
+  <script src="/matboss/app.js"></script>
+</body>
+</html>
